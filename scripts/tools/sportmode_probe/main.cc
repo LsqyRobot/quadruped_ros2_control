@@ -58,7 +58,10 @@ int main(int argc, char** argv) {
     }
     last_count = c;
   }
-  sub.CloseChannel();
+  // The probe is read-only and short-lived. Skip the CycloneDDS-C++ teardown
+  // here: its process-exit destructor can assert after many rapid invocations.
+  // Flush the captured result and leave without running static destructors.
   std::printf("[sportmode] done: total_msgs=%d\n", g_count.load());
-  return g_count.load() > 0 ? 0 : 2;
+  std::fflush(stdout);
+  std::_Exit(g_count.load() > 0 ? 0 : 2);
 }

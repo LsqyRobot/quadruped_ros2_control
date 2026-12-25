@@ -1,0 +1,5 @@
+sources:
+  "2.0.0+be1afa8":
+    url: "https://github.com/unitreerobotics/unitree_sdk2/archive/be1afa825809fab7b0f1ebd42db6c25a6e080cdb.tar.gz"
+    sha256: "408d5f073238667bc610f1198bf5b6490037b2bc20ee282ce5fa189241dcca27"
+    commit: "be1afa825809fab7b0f1ebd42db6c25a6e080cdb"

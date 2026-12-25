@@ -1,0 +1,45 @@
+==> v0.0.2 test suite (ROS_DOMAIN_ID=43, Unitree DDS domain=1)
+==> Logs/artifacts: /home/lsqy_robot/quadruped_ros2_control/build/test_v002/
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-6.2.5, py-1.10.0, pluggy-0.13.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/lsqy_robot/quadruped_ros2_control, configfile: pytest.ini, testpaths: tests
+plugins: ament-xmllint-0.12.14, ament-lint-0.12.14, launch-testing-ros-0.19.12, ament-copyright-0.12.14, ament-pep257-0.12.14, ament-flake8-0.12.14, launch-testing-1.0.10, colcon-core-0.20.0, cov-3.0.0
+collecting ... collected 28 items
+
+tests/test_keyboard_teleop.py::test_10_keyboard_input_teleop PASSED      [  3%]
+tests/test_mujoco_e2e.py::test_01_startup_mujoco_4_2_0_and_ros_graph PASSED [  7%]
+tests/test_mujoco_e2e.py::test_02_passive_to_fixed_down_to_stand PASSED  [ 10%]
+tests/test_mujoco_e2e.py::test_03_free_stand_height_pitch_roll_yaw PASSED [ 14%]
+tests/test_mujoco_e2e.py::test_04_swing_test_front_right_leg PASSED      [ 17%]
+tests/test_mujoco_e2e.py::test_05_balance_test_body_control PASSED       [ 21%]
+tests/test_mujoco_e2e.py::test_06_trotting_forward PASSED                [ 25%]
+tests/test_mujoco_e2e.py::test_07_trotting_backward PASSED               [ 28%]
+tests/test_mujoco_e2e.py::test_08_trotting_lateral[right] PASSED         [ 32%]
+tests/test_mujoco_e2e.py::test_08_trotting_lateral[left] PASSED          [ 35%]
+tests/test_mujoco_e2e.py::test_09_trotting_yaw[left] PASSED              [ 39%]
+tests/test_mujoco_e2e.py::test_09_trotting_yaw[right] PASSED             [ 42%]
+tests/test_static_config.py::test_xacro_expands_to_go2_model PASSED      [ 46%]
+tests/test_static_config.py::test_hardware_block_declares_the_unitree_system PASSED [ 50%]
+tests/test_static_config.py::test_urdf_hardware_joint_and_sensor_interfaces PASSED [ 53%]
+tests/test_static_config.py::test_controller_manager_configuration PASSED [ 57%]
+tests/test_static_config.py::test_unitree_guide_controller_matches_the_hardware_contract PASSED [ 60%]
+tests/test_static_config.py::test_imu_broadcaster_configuration PASSED   [ 64%]
+tests/test_static_config.py::test_plugin_descriptions PASSED             [ 67%]
+tests/test_static_config.py::test_launch_arguments_default_to_rviz_and_go2 PASSED [ 71%]
+tests/test_static_config.py::test_use_rviz_env_disables_rviz_default[0] PASSED [ 75%]
+tests/test_static_config.py::test_use_rviz_env_disables_rviz_default[false] PASSED [ 78%]
+tests/test_static_config.py::test_use_rviz_env_disables_rviz_default[no] PASSED [ 82%]
+tests/test_static_config.py::test_use_rviz_env_disables_rviz_default[off] PASSED [ 85%]
+tests/test_static_config.py::test_use_rviz_env_disables_rviz_default[FALSE] PASSED [ 89%]
+tests/test_static_config.py::test_installed_mujoco_is_4_2_0 PASSED       [ 92%]
+tests/test_static_config.py::test_unitree_mujoco_go2_config PASSED       [ 96%]
+tests/test_static_config.py::test_unitree_mujoco_4_2_0_patch_is_applied PASSED [100%]
+
+=============================== warnings summary ===============================
+../../../opt/ros/humble/local/lib/python3.10/dist-packages/xacro/__init__.py:115
+  Warning: private variables, such as '_ConstructUnits__ConstructUnitsValue', will be normal attributes in 3.11
+
+-- Docs: https://docs.pytest.org/en/stable/warnings.html
+================== 28 passed, 1 warning in 242.48s (0:04:02) ===================
+PYTEST_RC=0

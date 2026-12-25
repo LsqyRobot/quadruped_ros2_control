@@ -10,6 +10,7 @@ WaveGenerator::WaveGenerator(const double period, const double st_ratio, const V
 
     phase_past_ << 0.5, 0.5, 0.5, 0.5;
     contact_past_.setZero();
+    switch_status_.setZero();
     status_past_ = WaveStatus::SWING_ALL;
     status_ = WaveStatus::SWING_ALL;
 

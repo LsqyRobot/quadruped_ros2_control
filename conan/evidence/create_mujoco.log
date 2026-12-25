@@ -1,0 +1,105 @@
+
+======== Exporting recipe to the cache ========
+mujoco/4.2.0 export
+Exporting package recipe: /home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/conanfile.py
+mujoco/4.2.0: exports: File 'conandata.yml' found. Exporting it...
+Copied 1 '.py' file: conanfile.py
+Copied 1 '.yml' file: conandata.yml
+Exported to cache folder: /home/lsqy_robot/.conan2/p/mujocfc920b07391d4/e
+Exported: mujoco/4.2.0#5e62413f07f1ec25faeda030bb856d8e (2026-12-25 22:27:46 UTC)
+
+======== Input profiles ========
+Profile host:
+[settings]
+arch=x86_64
+build_type=Release
+compiler=gcc
+compiler.libcxx=libstdc++11
+compiler.version=11
+os=Linux
+
+Profile build:
+[settings]
+arch=x86_64
+build_type=Release
+compiler=gcc
+compiler.libcxx=libstdc++11
+compiler.version=11
+os=Linux
+
+
+======== Computing dependency graph ========
+Graph root
+    cli
+Requirements
+    mujoco/4.2.0#5e62413f07f1ec25faeda030bb856d8e - Cache
+
+======== Computing necessary packages ========
+Requirements
+    mujoco/4.2.0#5e62413f07f1ec25faeda030bb856d8e:63fead0844576fc02943e16909f08fcdddd6f44b#243a910af02df56b75d3c74956269b4c - Cache
+
+======== Installing packages ========
+mujoco/4.2.0: Already installed! (1 of 1)
+
+======== Launching test_package ========
+
+======== Computing dependency graph ========
+Graph root
+    mujoco/4.2.0 (test package): /home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package/conanfile.py
+Requirements
+    mujoco/4.2.0#5e62413f07f1ec25faeda030bb856d8e - Cache
+
+======== Computing necessary packages ========
+Requirements
+    mujoco/4.2.0#5e62413f07f1ec25faeda030bb856d8e:63fead0844576fc02943e16909f08fcdddd6f44b#243a910af02df56b75d3c74956269b4c - Cache
+
+======== Installing packages ========
+mujoco/4.2.0: Already installed! (1 of 1)
+
+======== Testing the package ========
+Removing previously existing 'test_package' build folder: /home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package/build/gcc-11-x86_64-release
+mujoco/4.2.0 (test package): Test package build: build/gcc-11-x86_64-release
+mujoco/4.2.0 (test package): Test package build folder: /home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package/build/gcc-11-x86_64-release
+>>> Generate step for mujoco/4.2.0 (test package)
+Generators folder: /home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package/build/gcc-11-x86_64-release/generators
+Calling generate() method in recipe
+CMakeToolchain generated: conan_toolchain.cmake
+CMakeToolchain generated: /home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package/build/gcc-11-x86_64-release/generators/CMakePresets.json
+CMakeToolchain generated: /home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package/CMakeUserPresets.json
+CMakeDeps necessary find_package() and targets for your CMakeLists.txt
+    find_package(mujoco)
+    target_link_libraries(... mujoco::mujoco)
+Generating aggregated env files
+Generated aggregated env files: ['conanbuild.sh', 'conanbuild.ps1', 'conanrun.sh', 'conanrun.ps1']
+
+======== Testing the package: Building ========
+>>> Build step for mujoco/4.2.0 (test package)
+Calling build()
+Running CMake.configure()
+RUN: cmake -G "Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE="generators/conan_toolchain.cmake" -DCMAKE_INSTALL_PREFIX="/home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package" -DCMAKE_POLICY_DEFAULT_CMP0091="NEW" -DCMAKE_BUILD_TYPE="Release" "/home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package"
+-- Using Conan toolchain: /home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package/build/gcc-11-x86_64-release/generators/conan_toolchain.cmake
+-- Conan toolchain: Defining architecture flag: -m64
+-- The CXX compiler identification is GNU 11.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Conan: Target declared 'mujoco::mujoco'
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package/build/gcc-11-x86_64-release
+
+Running CMake.build()
+RUN: cmake --build "/home/lsqy_robot/quadruped_ros2_control/conan/recipes/mujoco/4.2.0/test_package/build/gcc-11-x86_64-release" -- -j24
+[ 50%] Building CXX object CMakeFiles/conan_test_mujoco.dir/main.cpp.o
+[100%] Linking CXX executable conan_test_mujoco
+[100%] Built target conan_test_mujoco
+
+
+======== Testing the package: Executing test ========
+mujoco/4.2.0 (test package): Running test()
+mujoco/4.2.0 (test package): RUN: ./conan_test_mujoco
+mujoco runtime version: 4.2.0
+model nq=1 nbody=2
+

@@ -1,27 +1,53 @@
 Quadruped ROS2 Control — Version Notes
 ======================================
 
-当前版本: v0.0.1
+当前版本: v0.0.2
 下一版本: 待定
-基线: upstream main@5434c58
-日期: 2026-12-25
-验证环境: WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 3.3.3
+基线: upstream main@5434c58 / v0.0.1 已合并到 LsqyRobot/main@36adc25
+日期: 2026-12-26
+验证环境: WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 + Conan 2.36.0
 
 本版本已解决
 ------------
-- WSL2 + ROS2 Humble 环境和依赖安装：unitree_sdk2、MuJoCo 3.3.3、unitree_mujoco。
-- Go2 MuJoCo 闭环：unitree_mujoco -> ros2_control -> unitree_guide_controller。
-- 完成 Humble 兼容回移；新增无头启动开关 use_rviz。
-- 验证 PASSIVE -> FIXEDDOWN -> FIXEDSTAND -> TROTTING -> FIXEDSTAND、
-  键盘遥控、RViz 可视化及里程计；自动验收 20/20 PASS。
-- 提供 setup/build/run/verify 脚本，重写 README 并归档实测记录。
+- MuJoCo C++ SDK 从 3.3.3 升级到 4.2.0；新增并自动应用
+  unitree_mujoco@ace9423 的 4.2.0 兼容补丁（simulate.cc / simulate.h）。
+  4.2.0 官方 tar 已自带 CMake config，不再需要 3.3.3 的 CMake shim。
+- 验证 4.2.0 下 Go2 模型兼容：loadXML 无警告，模型统计量一致；被动跌落轨迹
+  与 3.3.3 一致到 1e-6（唯一默认差异 ccd_iterations 50 → 35，未观察到影响）。
+- 引入 Conan 2 管理外部 native 依赖（默认路径，v0.0.2 起）：
+  mujoco/4.2.0（官方 Linux x86_64 二进制包）与
+  unitree_sdk2/2.0.0+be1afa8（固定 commit 的预编译 SDK + 自带 CycloneDDS）。
+  Conan 2.36.0 安装到用户 venv；CLI 用法、离线 tar 开关、约束与证据见 conan/README.md。
+  ROS2 / ros2_control / colcon / Boost / glfw / yaml-cpp 等仍由 apt + colcon 管理。
+- setup_env.sh 不再写 /opt、不再运行 ldconfig：Conan 包在 ~/.conan2，
+  工具链输出到 build/conan；env.sh 自动 source conanrun 并移除旧 /opt 路径，
+  build.sh 通过 Conan toolchain 构建，unitree_mujoco 也用 Conan 的 MuJoCo 4.2.0 构建。
+  运行时 ldd 显示 libmujoco.so.4.2.0 / libddsc.so.0 / libddscxx.so.0 全部来自 Conan cache。
+- 新增完整自动测试套件 tests/（pytest，28 项；16 项静态/契约 + 12 项 MuJoCo 4.2.0
+  实机集成）。覆盖 xacro/URDF、ros2_control 接口、控制器参数、插件 XML、launch 参数、
+  4.2.0 SDK / 补丁 / 配置；PASSIVE→FIXEDDOWN→FIXEDSTAND、FREE STAND、SWING TEST、
+  BALANCE TEST、TROTTING 前进/后退/左右侧移/左右转向、真实 keyboard_input（PTY）。
+  集成测试约 4–5 分钟，使用独立 ROS2 domain 43；每个 trot 方向从全新仿真/控制器
+  会话开始（日志按会话保存）。运行方式：bash scripts/run_tests.sh。
+- 修复测试发现的 TROTTING 进入状态问题：进入步态/重新起步时清除 yaw 指令滤波状态，
+  并把步态相位从任意控制器运行时刻改为从 phase 0 开始；修复 WaveGenerator
+  switch_status_ 未初始化。测试同时暴露 v0.0.1 步态在长时/高速转向和侧移下
+  偶发失稳，测试使用已验证安全输入包络并在每个方向间重启；根因与调参列入 todo.md。
+- 保留 verify_mujoco_sim.sh 的 20 项自动验收并更新到 MuJoCo 4.2.0 + Conan；
+  本次结果 20/20 PASS。pytest 集成 + 静态 28/28 PASS；conan_verify.sh PASS。
+- 更新 README、version.txt、todo.md；新增 docs/validation/v0.0.2/ 实测记录与
+  运行日志；保留 docs/validation/v0.0.1/ 历史记录。
+- 修复 sportmode_probe 在快速重复运行时偶发的 CycloneDDS 析构断言；只读探针
+  打印后直接 _Exit，避免进程退出时的不确定崩溃。
 
 下一版本待解决
 --------------
-- 适配并验收其他机型、OCS2 / RL 控制器、Gazebo / Isaac 等仿真器。
-- 硬件接口健壮性：DDS 回调线程安全、断连/过期数据处理、
-  去除 Go2 写死假设和遗留调试输出。
-- 扩展验证：转向、侧移、跌倒恢复、长时间稳定性、CI 与自动截图。
-- 依赖版本锁定、干净环境安装、实时性调优与真实 Go2 部署验证。
+- TROTTING 鲁棒性：长时/高速侧移、转向与连续模式切换的稳定性，跌倒检测/自动安全停控。
+- 补充 CI（干净 Ubuntu/WSL 安装、pytest 自动门禁）、故障注入、长时间稳定性与性能验收。
+- 适配并验收其他机型、OCS2 / RL 控制器、Gazebo / Isaac 等仿真器，以及真实 Go2 部署。
+- 硬件接口健壮性（DDS 线程安全、断连/超时）、参数化 FSM 时序、键盘体验等 v0.0.1 遗留项。
+- 清理旧 /opt、/usr/local 遗留依赖；持续跟进 unitree_mujoco 新版本与 MuJoCo 4.2 补丁维护。
 
 未完成问题清单: todo.md
+实测记录: docs/validation/v0.0.2/README.md
+Conan 专项说明: conan/README.md

@@ -1,0 +1,76 @@
+===== date =====
+2026-12-26T06:34:24+08:00
+===== repo =====
+v0.0.2
+36adc25c83bc31a27081308b3bd104c4a5f4200f
+===== system =====
+Linux zhangxiaolong 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64 x86_64 x86_64 GNU/Linux
+Ubuntu 22.04.5 LTS
+g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0
+cmake version 3.22.1
+===== venv =====
+Python 3.10.12
+===== conan =====
+Conan version 2.36.0
+===== profile =====
+Host profile:
+Build profile:
+[settings]
+arch=x86_64
+build_type=Release
+compiler=gcc
+compiler.libcxx=libstdc++11
+compiler.version=11
+os=Linux
+
+[settings]
+arch=x86_64
+build_type=Release
+compiler=gcc
+compiler.libcxx=libstdc++11
+compiler.version=11
+os=Linux
+
+===== packages =====
+Local Cache
+  mujoco
+    mujoco/4.2.0
+      revisions
+        5e62413f07f1ec25faeda030bb856d8e (2026-12-25 22:27:46 UTC)
+          packages
+            63fead0844576fc02943e16909f08fcdddd6f44b
+              info
+                settings
+                  arch: x86_64
+                  os: Linux
+Local Cache
+  unitree_sdk2
+    unitree_sdk2/2.0.0+be1afa8
+      revisions
+        61277281fb47a8586d8629719406cc35 (2026-12-25 22:27:47 UTC)
+          packages
+            63fead0844576fc02943e16909f08fcdddd6f44b
+              info
+                settings
+                  arch: x86_64
+                  os: Linux
+===== cache paths =====
+/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p
+/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p
+===== source tarball sha256 =====
+dcee29be206ff8a6505e976c92276943eefc5b7dc74a5ff3cd2522ef03df3152  /tmp/mujoco-4.2.0-linux-x86_64.tar.gz
+408d5f073238667bc610f1198bf5b6490037b2bc20ee282ce5fa189241dcca27  /tmp/conan_probe/unitree_sdk2-be1afa825809.tar.gz
+===== repo git status (untracked) =====
+ M scripts/build.sh
+ M scripts/env.sh
+ M scripts/setup_env.sh
+ M scripts/verify_mujoco_sim.py
+?? conan/
+?? pytest.ini
+?? scripts/conan_colcon.sh
+?? scripts/conan_env.sh
+?? scripts/conan_install.sh
+?? scripts/conan_verify.sh
+?? scripts/patches/unitree_mujoco_mujoco_4.2.0.patch
+?? scripts/run_tests.sh
+?? tests/

@@ -1,0 +1,12 @@
+# Pinned Conan 2 host/build profile for quadruped_ros2_control v0.0.2.
+# Both external packages wrap prebuilt binaries, so most settings only select
+# compatible package IDs (os/arch) and configure the generated toolchain.
+# compiler.cppstd is intentionally NOT pinned here: each consumer CMake project
+# chooses its own C++ standard (hardware_unitree_sdk2 and unitree_mujoco: C++17).
+[settings]
+os=Linux
+arch=x86_64
+compiler=gcc
+compiler.version=11
+compiler.libcxx=libstdc++11
+build_type=Release

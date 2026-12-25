@@ -1,0 +1,83 @@
+Starting >>> hardware_unitree_sdk2
+-- Using Conan toolchain: /home/lsqy_robot/quadruped_ros2_control/build/conan/conan_toolchain.cmake
+-- Conan toolchain: Defining architecture flag: -m64
+-- The C compiler identification is GNU 11.4.0
+-- The CXX compiler identification is GNU 11.4.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found ament_cmake: 1.3.12 (/opt/ros/humble/share/ament_cmake/cmake)
+-- Found Python3: /usr/bin/python3 (found version "3.10.12") found components: Interpreter 
+-- Override CMake install command with custom implementation using symlinks instead of copying resources
+-- Conan: Target declared 'unitree_sdk2'
+-- Found hardware_interface: 2.52.0 (/opt/ros/humble/share/hardware_interface/cmake)
+-- Found rosidl_generator_c: 3.1.7 (/opt/ros/humble/share/rosidl_generator_c/cmake)
+-- Found rosidl_adapter: 3.1.7 (/opt/ros/humble/share/rosidl_adapter/cmake)
+-- Found rosidl_generator_cpp: 3.1.7 (/opt/ros/humble/share/rosidl_generator_cpp/cmake)
+-- Using all available rosidl_typesupport_c: rosidl_typesupport_fastrtps_c;rosidl_typesupport_introspection_c
+-- Using all available rosidl_typesupport_cpp: rosidl_typesupport_fastrtps_cpp;rosidl_typesupport_introspection_cpp
+-- Found rmw_implementation_cmake: 6.1.2 (/opt/ros/humble/share/rmw_implementation_cmake/cmake)
+-- Found rmw_fastrtps_cpp: 6.2.8 (/opt/ros/humble/share/rmw_fastrtps_cpp/cmake)
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.2")  
+-- Found FastRTPS: /opt/ros/humble/include  
+-- Using RMW implementation 'rmw_fastrtps_cpp' as default
+-- Looking for pthread.h
+-- Looking for pthread.h - found
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+-- Found ament_lint_auto: 0.12.14 (/opt/ros/humble/share/ament_lint_auto/cmake)
+-- Added test 'cppcheck' to perform static code analysis on C / C++ code
+-- Configured cppcheck include dirs: $<BUILD_INTERFACE:/tmp/conan_probe/colcon_ws/src/quadruped_ros2_control/hardwares/hardware_unitree_sdk2/include>;/tmp/conan_probe/colcon_ws/src/quadruped_ros2_control/hardwares/hardware_unitree_sdk2/src
+-- Configured cppcheck exclude dirs and/or files: 
+-- Added test 'flake8' to check Python code syntax and style conventions
+-- Added test 'lint_cmake' to check CMake code style
+-- Added test 'pep257' to check Python code against some of the docstring style conventions in PEP 257
+-- Added test 'uncrustify' to check C / C++ code style
+-- Configured uncrustify additional arguments: 
+-- Added test 'xmllint' to check XML markup files
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /tmp/conan_probe/colcon_ws/build/hardware_unitree_sdk2
+[ 50%] Building CXX object CMakeFiles/hardware_unitree_sdk2.dir/src/HardwareUnitree.cpp.o
+[100%] Linking CXX shared library libhardware_unitree_sdk2.so
+[100%] Built target hardware_unitree_sdk2
+-- Install configuration: "Release"
+-- Execute custom install script
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2//HardwareUnitree.xml
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/include/hardware_unitree_sdk2/hardware_unitree_sdk2/HardwareUnitree.h
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/environment/library_path.sh
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/environment/library_path.dsv
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2//launch/visualize.launch.py
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/ament_index/resource_index/package_run_dependencies/hardware_unitree_sdk2
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/ament_index/resource_index/parent_prefix_path/hardware_unitree_sdk2
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/environment/ament_prefix_path.sh
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/environment/ament_prefix_path.dsv
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/environment/path.sh
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/environment/path.dsv
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/local_setup.bash
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/local_setup.sh
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/local_setup.zsh
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/local_setup.dsv
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/package.dsv
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/ament_index/resource_index/packages/hardware_unitree_sdk2
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/ament_index/resource_index/hardware_interface__pluginlib__plugin/hardware_unitree_sdk2
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/cmake/ament_cmake_export_dependencies-extras.cmake
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/cmake/ament_cmake_export_targets-extras.cmake
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/cmake/hardware_unitree_sdk2Config.cmake
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/cmake/hardware_unitree_sdk2Config-version.cmake
+-- Symlinking: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/package.xml
+-- Installing: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/lib/libhardware_unitree_sdk2.so
+-- Set runtime path of "/tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/lib/libhardware_unitree_sdk2.so" to ""
+-- Installing: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/cmake/export_hardware_unitree_sdk2Export.cmake
+-- Installing: /tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/share/hardware_unitree_sdk2/cmake/export_hardware_unitree_sdk2Export-release.cmake
+Finished <<< hardware_unitree_sdk2 [21.0s]
+
+Summary: 1 package finished [21.3s]

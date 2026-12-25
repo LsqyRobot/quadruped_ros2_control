@@ -1,0 +1,3 @@
+===== ldd build lib with ROS env only =====
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x0000731d75a00000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x0000731d75cef000)

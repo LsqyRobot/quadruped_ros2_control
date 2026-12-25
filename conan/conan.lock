@@ -1,0 +1,10 @@
+{
+    "version": "0.5",
+    "requires": [
+        "unitree_sdk2/2.0.0+be1afa8#61277281fb47a8586d8629719406cc35%1798237667.2295089",
+        "mujoco/4.2.0#5e62413f07f1ec25faeda030bb856d8e%1798237666.0268738"
+    ],
+    "build_requires": [],
+    "python_requires": [],
+    "config_requires": []
+}

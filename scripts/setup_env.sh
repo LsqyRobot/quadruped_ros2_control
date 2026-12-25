@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# Install the external dependencies required by the v0.0.1 MuJoCo stack:
-#   * ROS2 Humble packages used by the Go2 MuJoCo demo
-#   * unitree_sdk2  -> /opt/unitree_robotics
-#   * MuJoCo 3.3.3  -> /opt/mujoco
-#   * unitree_mujoco -> ~/quadruped_deps/unitree_mujoco (built in simulate/build)
+# v0.0.2 external dependency setup for WSL2 Ubuntu 22.04 + ROS2 Humble.
 #
-# Tested on WSL2 Ubuntu 22.04 with ROS2 Humble already installed.
-# Re-running is safe: existing installs and sources are reused.
+# What this script does:
+#   1. installs the ROS2 Humble packages and OS build dependencies used by the
+#      Go2 MuJoCo demo (apt / colcon remain the ROS2 package managers);
+#   2. clones and pins unitree_sdk2 and unitree_mujoco;
+#   3. applies the MuJoCo 4.2.0 compatibility patch to unitree_mujoco;
+#   4. installs Conan 2 in a user virtualenv and materializes the pinned
+#      external native dependencies (mujoco/4.2.0, unitree_sdk2/2.0.0+be1afa8
+#      plus its bundled CycloneDDS) in the Conan cache, generating
+#      build/conan/{conan_toolchain.cmake,conanrun.sh,*-config.cmake};
+#   5. builds unitree_mujoco against the Conan-provided MuJoCo 4.2.0;
+#   6. configures the simulator for Go2 on loopback / Unitree DDS domain 1.
+#
+# Re-running is safe. This script does NOT write /opt or run ldconfig; all
+# native dependency resolution is per-user through Conan and explained in
+# conan/README.md.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,17 +24,14 @@ REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 DEPS_ROOT="${QUADRUPED_DEPS_ROOT:-${HOME}/quadruped_deps}"
 SDK2_DIR="${DEPS_ROOT}/unitree_sdk2"
 MUJOCO_DIR="${DEPS_ROOT}/unitree_mujoco"
-SDK2_PREFIX="${UNITREE_SDK2_PREFIX:-/opt/unitree_robotics}"
-MUJOCO_PREFIX="${MUJOCO_PREFIX:-/opt/mujoco}"
 
 SDK2_URL="https://github.com/unitreerobotics/unitree_sdk2.git"
 SDK2_COMMIT="be1afa825809fab7b0f1ebd42db6c25a6e080cdb"
 MUJOCO_URL_REPO="https://github.com/legubiao/unitree_mujoco.git"
 MUJOCO_COMMIT="ace942311ffef188d6ce15fc6728a1aafceeba63"
-MUJOCO_VERSION="3.3.3"
-MUJOCO_TARBALL="mujoco-${MUJOCO_VERSION}-linux-x86_64.tar.gz"
-MUJOCO_URL="https://github.com/google-deepmind/mujoco/releases/download/${MUJOCO_VERSION}/${MUJOCO_TARBALL}"
-MUJOCO_SHA256="f67f69f74bd05b6ae93c12847bb85d2d84f7eae23d228b9d127df5bb9ea5743a"
+MUJOCO_VERSION="4.2.0"
+MUJOCO_PATCH="${REPO_ROOT}/scripts/patches/unitree_mujoco_mujoco_4.2.0.patch"
+TOOLCHAIN="${REPO_ROOT}/build/conan/conan_toolchain.cmake"
 
 say() { printf '\n==> %s\n' "$*"; }
 die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
@@ -37,30 +43,25 @@ if [ -r /etc/os-release ]; then
   # shellcheck disable=SC1091
   . /etc/os-release
   if [ "${VERSION_CODENAME:-}" != "jammy" ]; then
-    echo "WARNING: v0.0.1 was verified on Ubuntu 22.04 (jammy); detected: ${PRETTY_NAME:-unknown}" >&2
+    echo "WARNING: v0.0.2 was verified on Ubuntu 22.04 (jammy); detected: ${PRETTY_NAME:-unknown}" >&2
   fi
 fi
 
 if [ "$(id -u)" -eq 0 ]; then
   SUDO=""
 else
-  command -v sudo >/dev/null 2>&1 || die "sudo is required to install packages and files under /opt."
+  command -v sudo >/dev/null 2>&1 || die "sudo is required to install packages."
   SUDO="sudo"
 fi
 
-if [ -z "${SUDO}" ] || sudo -n true 2>/dev/null; then
-  :
-else
-  echo "sudo may ask for your password for package installation and /opt writes."
-fi
-
 # ---------------------------------------------------------------------------
-# 1. System and ROS2 packages
+# 1. System and ROS2 packages (ROS2 side stays apt + colcon)
 # ---------------------------------------------------------------------------
 say "Installing ROS2 Humble and C++ build dependencies"
 ${SUDO} apt-get update
 ${SUDO} apt-get install -y \
-  ca-certificates curl git build-essential cmake pkg-config \
+  ca-certificates curl git build-essential cmake pkg-config binutils \
+  python3-venv python3-pytest \
   libeigen3-dev libyaml-cpp-dev libboost-program-options-dev libfmt-dev \
   libglfw3-dev libx11-dev libxrandr-dev libxext-dev \
   libxinerama-dev libxcursor-dev libxi-dev \
@@ -100,117 +101,97 @@ clone_pinned() {
 clone_pinned "${SDK2_DIR}" "${SDK2_URL}" "${SDK2_COMMIT}" "unitree_sdk2"
 clone_pinned "${MUJOCO_DIR}" "${MUJOCO_URL_REPO}" "${MUJOCO_COMMIT}" "unitree_mujoco"
 
-# unitree_mujoco at the pinned commit targets an older MuJoCo API. MuJoCo
-# 3.3.3 renamed mjDSBL_ISLAND to mjENBL_ISLAND, so apply the small source
-# compatibility patch kept in this repository before building.
-MUJOCO_PATCH="${REPO_ROOT}/scripts/patches/unitree_mujoco_mujoco_3.3.3.patch"
-if [ -f "${MUJOCO_PATCH}" ]; then
-  if git -C "${MUJOCO_DIR}" apply --reverse --check "${MUJOCO_PATCH}" 2>/dev/null; then
-    echo "    unitree_mujoco MuJoCo ${MUJOCO_VERSION} compatibility patch already applied"
-  elif git -C "${MUJOCO_DIR}" apply --check "${MUJOCO_PATCH}" 2>/dev/null; then
-    git -C "${MUJOCO_DIR}" apply "${MUJOCO_PATCH}"
-    echo "    Applied unitree_mujoco MuJoCo ${MUJOCO_VERSION} compatibility patch"
-  else
-    echo "WARNING: could not apply ${MUJOCO_PATCH}; refusing to silently build a possibly broken tree." >&2
-    exit 1
-  fi
+# MuJoCo 4.2.0 changed the simulate.cc API. The v0.0.1 3.3.3 patch is
+# incompatible; restore the two tracked files before applying the 4.2.0 patch.
+if [ ! -f "${MUJOCO_PATCH}" ]; then
+  die "missing MuJoCo 4.2.0 compatibility patch: ${MUJOCO_PATCH}"
 fi
-
-# ---------------------------------------------------------------------------
-# 3. unitree_sdk2 -> /opt/unitree_robotics
-# ---------------------------------------------------------------------------
-SDK2_CONFIG="${SDK2_PREFIX}/lib/cmake/unitree_sdk2/unitree_sdk2Config.cmake"
-SDK2_MARKER="${SDK2_PREFIX}/.quadruped_ros2_control_sdk2_commit"
-
-if [ ! -f "${SDK2_CONFIG}" ] \
-  || [ "$(cat "${SDK2_MARKER}" 2>/dev/null || true)" != "${SDK2_COMMIT}" ] \
-  || [ "${FORCE_REBUILD:-0}" = "1" ]; then
-  say "Building and installing unitree_sdk2 -> ${SDK2_PREFIX}"
-  cmake -S "${SDK2_DIR}" -B "${SDK2_DIR}/build" \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DBUILD_EXAMPLES=OFF \
-    -DCMAKE_INSTALL_PREFIX="${SDK2_PREFIX}"
-  cmake --build "${SDK2_DIR}/build" -j"$(nproc)"
-  ${SUDO} cmake --install "${SDK2_DIR}/build"
-  printf '%s\n' "${SDK2_COMMIT}" | ${SUDO} tee "${SDK2_MARKER}" >/dev/null
+if git -C "${MUJOCO_DIR}" apply --reverse --check "${MUJOCO_PATCH}" 2>/dev/null; then
+  echo "    unitree_mujoco MuJoCo ${MUJOCO_VERSION} compatibility patch already applied"
 else
-  echo "    unitree_sdk2 already installed at ${SDK2_PREFIX}"
-fi
-
-# ---------------------------------------------------------------------------
-# 4. MuJoCo C++ SDK -> /opt/mujoco
-# ---------------------------------------------------------------------------
-MUJOCO_CONFIG="${MUJOCO_PREFIX}/lib/cmake/mujoco/mujocoConfig.cmake"
-if [ ! -f "${MUJOCO_CONFIG}" ] || [ "${FORCE_REBUILD:-0}" = "1" ]; then
-  say "Downloading MuJoCo ${MUJOCO_VERSION} -> ${MUJOCO_PREFIX}"
-  _tmp="$(mktemp -d)"
-  trap 'rm -rf "${_tmp}"' EXIT
-  curl -fL --retry 3 --retry-delay 2 -o "${_tmp}/${MUJOCO_TARBALL}" "${MUJOCO_URL}"
-  printf '%s  %s\n' "${MUJOCO_SHA256}" "${_tmp}/${MUJOCO_TARBALL}" | sha256sum -c -
-  ${SUDO} mkdir -p "${MUJOCO_PREFIX}"
-  ${SUDO} tar -xzf "${_tmp}/${MUJOCO_TARBALL}" --strip-components=1 -C "${MUJOCO_PREFIX}"
-  rm -rf "${_tmp}"
-  trap - EXIT
-else
-  echo "    MuJoCo already installed at ${MUJOCO_PREFIX}"
-fi
-
-# The official MuJoCo 3.3.3 binary tarball has no CMake package config files,
-# while unitree_mujoco's CMakeLists uses find_package(mujoco REQUIRED). Install
-# the small config package derived from MuJoCo 3.3.3's own CMakeLists (kept in
-# scripts/patches/mujoco-3.3.3-cmake) so both the simulator and future targets
-# can find mujoco::mujoco with CMAKE_PREFIX_PATH=/opt/mujoco.
-MUJOCO_CMAKE_FILES="${REPO_ROOT}/scripts/patches/mujoco-3.3.3-cmake"
-if [ -d "${MUJOCO_CMAKE_FILES}" ]; then
-  ${SUDO} mkdir -p "${MUJOCO_PREFIX}/lib/cmake/mujoco"
-  ${SUDO} cp -f "${MUJOCO_CMAKE_FILES}"/*.cmake "${MUJOCO_PREFIX}/lib/cmake/mujoco/"
-  echo "    Installed MuJoCo CMake package files in ${MUJOCO_PREFIX}/lib/cmake/mujoco"
-fi
-
-# Make the SDK/DDS and MuJoCo shared libraries resolvable for ROS2 plugins
-# launched outside these helper scripts as well.
-_ldconf="$(mktemp)"
-for _libdir in "${SDK2_PREFIX}/lib" "${MUJOCO_PREFIX}/lib"; do
-  if [ -d "${_libdir}" ]; then
-    printf '%s\n' "${_libdir}" >> "${_ldconf}"
+  git -C "${MUJOCO_DIR}" checkout -- simulate/src/mujoco/simulate.cc simulate/src/mujoco/simulate.h
+  if ! git -C "${MUJOCO_DIR}" apply --check "${MUJOCO_PATCH}"; then
+    die "could not apply ${MUJOCO_PATCH} to ${MUJOCO_DIR}"
   fi
-done
-${SUDO} install -m 0644 "${_ldconf}" /etc/ld.so.conf.d/00-quadruped_ros2_control.conf
-rm -f "${_ldconf}"
-${SUDO} ldconfig
+  git -C "${MUJOCO_DIR}" apply "${MUJOCO_PATCH}"
+  echo "    Applied unitree_mujoco MuJoCo ${MUJOCO_VERSION} compatibility patch"
+fi
 
 # ---------------------------------------------------------------------------
-# 5. unitree_mujoco simulator
+# 3. Conan 2: native external dependencies in the per-user Conan cache
+# ---------------------------------------------------------------------------
+say "Installing Conan 2 and external dependencies (MuJoCo ${MUJOCO_VERSION} + unitree_sdk2)"
+bash "${SCRIPT_DIR}/conan_install.sh"
+
+# ---------------------------------------------------------------------------
+# 4. unitree_mujoco built against the Conan MuJoCo 4.2.0 package
 # ---------------------------------------------------------------------------
 SIM_DIR="${MUJOCO_DIR}/simulate"
 SIM_BIN="${SIM_DIR}/build/unitree_mujoco"
-SIM_MARKER="${SIM_DIR}/build/.quadruped_ros2_control_commit"
-SIM_PATCH_HASH="none"
-if [ -f "${MUJOCO_PATCH}" ]; then
-  SIM_PATCH_HASH="$(sha256sum "${MUJOCO_PATCH}" | cut -d' ' -f1)"
-fi
-SIM_ID="${MUJOCO_COMMIT}:${SIM_PATCH_HASH}"
+SIM_MARKER="${SIM_DIR}/build/.quadruped_v002_unitree_mujoco"
+MUJOCO_PATCH_SHA="$(sha256sum "${MUJOCO_PATCH}" | awk '{print $1}')"
+SIM_ID="v0.0.2:${MUJOCO_VERSION}:${MUJOCO_COMMIT}:${MUJOCO_PATCH_SHA}:conan"
 
-if [ ! -x "${SIM_BIN}" ] \
-  || [ "$(cat "${SIM_MARKER}" 2>/dev/null || true)" != "${SIM_ID}" ] \
-  || [ "${FORCE_REBUILD:-0}" = "1" ]; then
-  say "Building unitree_mujoco (commit ${MUJOCO_COMMIT})"
+SIM_NEEDS_BUILD=0
+if [ ! -x "${SIM_BIN}" ] || [ "${FORCE_REBUILD:-0}" = "1" ]; then
+  SIM_NEEDS_BUILD=1
+elif [ "$(cat "${SIM_MARKER}" 2>/dev/null || true)" != "${SIM_ID}" ]; then
+  SIM_NEEDS_BUILD=1
+elif [ -f "${SIM_DIR}/build/CMakeCache.txt" ]; then
+  CACHED_TC="$(sed -n 's/^CMAKE_TOOLCHAIN_FILE:FILEPATH=//p' "${SIM_DIR}/build/CMakeCache.txt" | head -n 1 || true)"
+  if [ "${CACHED_TC}" != "${TOOLCHAIN}" ]; then
+    SIM_NEEDS_BUILD=1
+  fi
+fi
+
+if [ "${SIM_NEEDS_BUILD}" = "1" ] && [ -f "${SIM_DIR}/build/CMakeCache.txt" ]; then
+  CACHED_TC="$(sed -n 's/^CMAKE_TOOLCHAIN_FILE:FILEPATH=//p' "${SIM_DIR}/build/CMakeCache.txt" | head -n 1 || true)"
+  if [ "${CACHED_TC}" != "${TOOLCHAIN}" ]; then
+    echo "    Removing legacy unitree_mujoco build cache (cold toolchain)"
+    rm -rf "${SIM_DIR}/build"
+  fi
+fi
+
+if [ "${SIM_NEEDS_BUILD}" = "1" ]; then
+  say "Building unitree_mujoco (${MUJOCO_COMMIT}) with MuJoCo ${MUJOCO_VERSION} from Conan"
   cmake -S "${SIM_DIR}" -B "${SIM_DIR}/build" \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_PREFIX_PATH="${MUJOCO_PREFIX};${SDK2_PREFIX}"
+    -DCMAKE_TOOLCHAIN_FILE="${TOOLCHAIN}" \
+    -DCMAKE_BUILD_TYPE=Release
   cmake --build "${SIM_DIR}/build" --target unitree_mujoco -j"$(nproc)"
   printf '%s\n' "${SIM_ID}" > "${SIM_MARKER}"
 else
   echo "    unitree_mujoco already built at ${SIM_BIN}"
 fi
 
-if ldd "${SIM_BIN}" | grep -q "not found"; then
+# Verify runtime resolution using the same Conan run environment as env.sh.
+set +u
+# shellcheck disable=SC1091
+source "${REPO_ROOT}/build/conan/conanrun.sh"
+set -u
+if ldd "${SIM_BIN}" | grep -q 'not found'; then
   echo "ERROR: unitree_mujoco has unresolved shared libraries:" >&2
-  ldd "${SIM_BIN}" | grep "not found" >&2
+  ldd "${SIM_BIN}" | grep 'not found' >&2
+  exit 1
+fi
+if ! ldd "${SIM_BIN}" | grep -q 'libmujoco.so.4.2.0'; then
+  echo "ERROR: unitree_mujoco is not linked against libmujoco.so.4.2.0:" >&2
+  ldd "${SIM_BIN}" | grep -E 'mujoco|ddsc' >&2 || true
+  exit 1
+fi
+if ldd "${SIM_BIN}" | grep -Eq 'libmujoco.*(/opt/|/usr/local/)'; then
+  echo "ERROR: unitree_mujoco resolved MuJoCo from /opt or /usr/local instead of Conan:" >&2
+  ldd "${SIM_BIN}" | grep 'libmujoco' >&2
+  exit 1
+fi
+if ldd "${SIM_BIN}" | grep -Eq 'lib(ddsc|ddscxx).*(/opt/|/usr/local/)'; then
+  echo "ERROR: unitree_mujoco resolved CycloneDDS from /opt or /usr/local instead of Conan:" >&2
+  ldd "${SIM_BIN}" | grep -E 'libddsc' >&2
   exit 1
 fi
 
-# Go2 over loopback/DDS domain 1, matching xacro/ros2_control.xacro defaults.
+# ---------------------------------------------------------------------------
+# 5. Go2 over loopback / Unitree DDS domain 1, matching the xacro defaults
+# ---------------------------------------------------------------------------
 SIM_CONFIG="${SIM_DIR}/config.yaml"
 if [ -f "${SIM_CONFIG}" ]; then
   say "Configuring ${SIM_CONFIG} for Go2 (lo, domain_id=1, no joystick)"
@@ -221,7 +202,7 @@ import sys
 path = sys.argv[1]
 text = open(path, "r", encoding="utf-8").read()
 values = {
-    "robot": 'robot: "go2"  # Robot: go2 (v0.0.1 MuJoCo default)',
+    "robot": 'robot: "go2"  # Robot: go2 (v0.0.2 MuJoCo default)',
     "robot_scene": 'robot_scene: "scene.xml"  # Go2 scene under unitree_robots/go2/',
     "domain_id": 'domain_id: 1  # Unitree DDS domain; must match hardware_unitree_sdk2 <param name="domain">',
     "interface": 'interface: "lo"  # Must match hardware_unitree_sdk2 <param name="network_interface">',
@@ -241,14 +222,16 @@ fi
 say "Environment setup complete"
 cat <<EOF
 
-Installed:
-  unitree_sdk2  ${SDK2_COMMIT:0:12} -> ${SDK2_PREFIX}
-  MuJoCo        ${MUJOCO_VERSION} -> ${MUJOCO_PREFIX}
-  unitree_mujoco ${MUJOCO_COMMIT:0:12} -> ${MUJOCO_DIR}
+Installed with Conan (per-user cache, no /opt or ldconfig changes):
+  mujoco          ${MUJOCO_VERSION}
+  unitree_sdk2    ${SDK2_COMMIT:0:12} (includes bundled CycloneDDS)
+  unitree_mujoco  ${MUJOCO_COMMIT:0:12} -> ${MUJOCO_DIR}
+  Conan toolchain build/conan/conan_toolchain.cmake
 
 Next steps:
   1) bash ${REPO_ROOT}/scripts/build.sh
-  2) Terminal A: bash ${REPO_ROOT}/scripts/run_mujoco.sh
-     Terminal B: bash ${REPO_ROOT}/scripts/run_control.sh use_rviz:=false
-     Terminal C: bash ${REPO_ROOT}/scripts/run_keyboard.sh
+  2) bash ${REPO_ROOT}/scripts/run_mujoco.sh       # terminal A
+     bash ${REPO_ROOT}/scripts/run_control.sh     # terminal B (add use_rviz:=false for headless)
+     bash ${REPO_ROOT}/scripts/run_keyboard.sh    # terminal C
+  3) bash ${REPO_ROOT}/scripts/run_tests.sh       # full static + E2E test suite
 EOF

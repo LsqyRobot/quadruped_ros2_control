@@ -1,0 +1,4 @@
+===== ldd with ROS env only (no conanrun) =====
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x0000798057c00000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x00007980583be000)
+dlopen OK: /tmp/conan_probe/colcon_ws/install_rpath/hardware_unitree_sdk2/lib/libhardware_unitree_sdk2.so

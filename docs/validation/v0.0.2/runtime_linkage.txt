@@ -1,0 +1,59 @@
+# v0.0.2 runtime linkage evidence (2026-12-26, Asia/Shanghai)
+date: 2026-12-26 07:14:23 CST
+branch: v0.0.2
+base_commit: 36adc25c83bc31a27081308b3bd104c4a5f4200f
+ROS_DISTRO: humble
+RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+
+## LD_LIBRARY_PATH after source scripts/env.sh
+/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib:/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib:/home/lsqy_robot/quadruped_ros2_control/install/unitree_guide_controller/lib:/home/lsqy_robot/quadruped_ros2_control/install/hardware_unitree_sdk2/lib:/home/lsqy_robot/quadruped_ros2_control/install/controller_common/lib:/home/lsqy_robot/quadruped_ros2_control/install/control_input_msgs/lib:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/x86_64-linux-gnu:/opt/ros/humble/lib
+
+## MuJoCo runtime version (ctypes.CDLL('libmujoco.so').mj_versionString())
+4.2.0
+
+## ldd install/hardware_unitree_sdk2/lib/libhardware_unitree_sdk2.so (filtered)
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x000072f15e400000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x000072f15ebd1000)
+
+## readelf RUNPATH hardware plugin
+ 0x000000000000001d (RUNPATH)            Library runpath: [/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib:/opt/ros/humble/lib]
+
+## ldd unitree_mujoco (filtered)
+	libmujoco.so.4.2.0 => /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0 (0x000070d328600000)
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x000070d328200000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x000070d3284ef000)
+
+## colcon hardware CMakeCache
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_TOOLCHAIN_FILE:FILEPATH=/home/lsqy_robot/quadruped_ros2_control/build/conan/conan_toolchain.cmake
+unitree_sdk2_DIR:PATH=/home/lsqy_robot/quadruped_ros2_control/build/conan
+
+## unitree_mujoco CMakeCache
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_TOOLCHAIN_FILE:FILEPATH=/home/lsqy_robot/quadruped_ros2_control/build/conan/conan_toolchain.cmake
+mujoco_DIR:PATH=/home/lsqy_robot/quadruped_ros2_control/build/conan
+unitree_sdk2_DIR:PATH=/home/lsqy_robot/quadruped_ros2_control/build/conan
+
+## Conan 2 packages (recipe revisions)
+Local Cache
+  mujoco
+    mujoco/4.2.0
+      revisions
+        5e62413f07f1ec25faeda030bb856d8e (2026-12-25 22:34:33 UTC)
+          packages
+            63fead0844576fc02943e16909f08fcdddd6f44b
+              info
+                settings
+                  arch: x86_64
+                  os: Linux
+Local Cache
+  unitree_sdk2
+    unitree_sdk2/2.0.0+be1afa8
+      revisions
+        61277281fb47a8586d8629719406cc35 (2026-12-25 22:34:34 UTC)
+          packages
+            63fead0844576fc02943e16909f08fcdddd6f44b
+              info
+                settings
+                  arch: x86_64
+                  os: Linux

@@ -1,0 +1,281 @@
+"""Static / contract tests for the Go2 MuJoCo ROS2 configuration.
+
+These tests do not start a simulator; they validate the xacro model, hardware
+interface declarations, controller configuration, launch arguments and the
+installed MuJoCo SDK. Run through scripts/run_tests.sh so ROS2 Humble (xacro,
+launch, the colcon workspace) is active.
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+import re
+import subprocess
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import pytest
+import xacro
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+GO2_DIR = REPO_ROOT / 'descriptions' / 'unitree' / 'go2_description'
+XACRO_FILE = GO2_DIR / 'xacro' / 'robot.xacro'
+CONTROL_YAML = GO2_DIR / 'config' / 'robot_control.yaml'
+HARDWARE_XML = REPO_ROOT / 'hardwares' / 'hardware_unitree_sdk2' / 'HardwareUnitree.xml'
+CONTROLLER_XML = REPO_ROOT / 'controllers' / 'unitree_guide_controller' / 'unitree_guide_controller.xml'
+
+JOINT_ORDER = ['FR_hip_joint', 'FR_thigh_joint', 'FR_calf_joint',
+               'FL_hip_joint', 'FL_thigh_joint', 'FL_calf_joint',
+               'RR_hip_joint', 'RR_thigh_joint', 'RR_calf_joint',
+               'RL_hip_joint', 'RL_thigh_joint', 'RL_calf_joint']
+FEET = ['FR_foot', 'FL_foot', 'RR_foot', 'RL_foot']
+COMMAND_TYPES = ['effort', 'position', 'velocity', 'kp', 'kd']
+STATE_TYPES = ['effort', 'position', 'velocity']
+IMU_INTERFACES = ['orientation.w', 'orientation.x', 'orientation.y', 'orientation.z',
+                  'angular_velocity.x', 'angular_velocity.y', 'angular_velocity.z',
+                  'linear_acceleration.x', 'linear_acceleration.y', 'linear_acceleration.z']
+EXPECTED_CONTROLLERS = {
+    'joint_state_broadcaster': 'joint_state_broadcaster/JointStateBroadcaster',
+    'imu_sensor_broadcaster': 'imu_sensor_broadcaster/IMUSensorBroadcaster',
+    'unitree_guide_controller': 'unitree_guide_controller/UnitreeGuideController',
+    'ocs2_quadruped_controller': 'ocs2_quadruped_controller/Ocs2QuadrupedController',
+    'rl_quadruped_controller': 'rl_quadruped_controller/LeggedGymController',
+}
+
+
+def local(tag: str) -> str:
+    return tag.rsplit('}', 1)[-1]
+
+
+def child_by_tag(element, name: str):
+    for child in element:
+        if local(child.tag) == name:
+            return child
+    raise AssertionError(f'no <{name}> child in <{local(element.tag)}>')
+
+
+def children_by_tag(element, name: str):
+    return [child for child in element if local(child.tag) == name]
+
+
+def text_of(parent, name: str) -> str:
+    return (child_by_tag(parent, name).text or '').strip()
+
+
+@pytest.fixture(scope='module')
+def urdf_xml() -> str:
+    return xacro.process_file(str(XACRO_FILE)).toxml()
+
+
+@pytest.fixture(scope='module')
+def urdf_root(urdf_xml: str):
+    return ET.fromstring(urdf_xml)
+
+
+@pytest.fixture(scope='module')
+def ros2_control_block(urdf_root):
+    blocks = children_by_tag(urdf_root, 'ros2_control')
+    assert len(blocks) == 1, 'expected exactly one <ros2_control> block'
+    return blocks[0]
+
+
+@pytest.fixture(scope='module')
+def control_cfg() -> dict:
+    return yaml.safe_load(CONTROL_YAML.read_text(encoding='utf-8'))
+
+
+def hardware_joint_interfaces(block):
+    result = {}
+    for joint in children_by_tag(block, 'joint'):
+        result[joint.attrib['name']] = {
+            'command': [i.attrib['name'] for i in children_by_tag(joint, 'command_interface')],
+            'state': [i.attrib['name'] for i in children_by_tag(joint, 'state_interface')],
+        }
+    return result
+
+
+def hardware_sensor_interfaces(block):
+    return {
+        sensor.attrib['name']: [i.attrib['name'] for i in children_by_tag(sensor, 'state_interface')]
+        for sensor in children_by_tag(block, 'sensor')
+    }
+
+
+# ---------------------------------------------------------------------------
+# URDF / xacro
+# ---------------------------------------------------------------------------
+def test_xacro_expands_to_go2_model(urdf_root):
+    assert local(urdf_root.tag) == 'robot'
+    assert urdf_root.attrib.get('name') == 'go2'
+
+    joints = {j.attrib['name']: j for j in children_by_tag(urdf_root, 'joint')}
+    links = {l.attrib['name'] for l in children_by_tag(urdf_root, 'link')}
+
+    assert set(JOINT_ORDER) <= set(joints)
+    assert all(joints[name].attrib['type'] == 'revolute' for name in JOINT_ORDER)
+    assert set(FEET) <= links
+    assert {'base', 'trunk', 'imu_link'} <= links
+    # Every foot is attached with a fixed joint (the xacro names it *_foot_fixed).
+    for leg in ('FR', 'FL', 'RR', 'RL'):
+        assert joints[f'{leg}_foot_fixed'].attrib['type'] == 'fixed'
+
+
+def test_hardware_block_declares_the_unitree_system(ros2_control_block):
+    assert ros2_control_block.attrib['name'] == 'UnitreeSystem'
+    assert ros2_control_block.attrib['type'] == 'system'
+    hardware = child_by_tag(ros2_control_block, 'hardware')
+    assert text_of(hardware, 'plugin') == 'hardware_unitree_sdk2/HardwareUnitree'
+
+
+def test_urdf_hardware_joint_and_sensor_interfaces(ros2_control_block):
+    joint_ifaces = hardware_joint_interfaces(ros2_control_block)
+    assert list(joint_ifaces) == JOINT_ORDER
+    for joint, ifaces in joint_ifaces.items():
+        # The URDF lists position first while the controller config lists effort
+        # first; both expose the same interface set.
+        assert set(ifaces['command']) == set(COMMAND_TYPES), joint
+        assert set(ifaces['state']) == set(STATE_TYPES), joint
+
+    sensors = hardware_sensor_interfaces(ros2_control_block)
+    assert sensors['imu_sensor'] == IMU_INTERFACES
+    assert sensors['foot_force'] == ['FR', 'FL', 'RR', 'RL']
+    assert sensors['odometer'] == ['position.x', 'position.y', 'position.z',
+                                   'velocity.x', 'velocity.y', 'velocity.z']
+
+
+# ---------------------------------------------------------------------------
+# Controller manager / controller configuration
+# ---------------------------------------------------------------------------
+def test_controller_manager_configuration(control_cfg):
+    params = control_cfg['controller_manager']['ros__parameters']
+    assert params['update_rate'] == 1000
+    for name, expected_type in EXPECTED_CONTROLLERS.items():
+        assert params[name]['type'] == expected_type, name
+
+
+def test_unitree_guide_controller_matches_the_hardware_contract(ros2_control_block, control_cfg):
+    joints = hardware_joint_interfaces(ros2_control_block)
+    sensors = hardware_sensor_interfaces(ros2_control_block)
+    params = control_cfg['unitree_guide_controller']['ros__parameters']
+
+    assert params['update_rate'] == 200
+    assert params['joints'] == JOINT_ORDER
+    assert params['command_interfaces'] == COMMAND_TYPES
+    assert params['state_interfaces'] == STATE_TYPES
+    assert params['feet_names'] == FEET
+    assert params['imu_name'] == 'imu_sensor'
+    assert params['base_name'] == 'base'
+    assert params['imu_interfaces'] == IMU_INTERFACES
+
+    for joint in JOINT_ORDER:
+        for iface in params['command_interfaces']:
+            assert iface in joints[joint]['command'], f'{joint}/{iface} not exported'
+        for iface in params['state_interfaces']:
+            assert iface in joints[joint]['state'], f'{joint}/{iface} not exported'
+    for iface in params['imu_interfaces']:
+        assert iface in sensors['imu_sensor'], f'imu_sensor/{iface} not exported'
+
+    # down_pos is the FIXEDDOWN target for the 12 joints in controller joint order.
+    assert len(params['down_pos']) == 12
+    assert all(isinstance(v, (int, float)) for v in params['down_pos'])
+
+
+def test_imu_broadcaster_configuration(control_cfg):
+    params = control_cfg['imu_sensor_broadcaster']['ros__parameters']
+    assert params['sensor_name'] == 'imu_sensor'
+    assert params['frame_id'] == 'imu_link'
+
+
+# ---------------------------------------------------------------------------
+# Plugin XML
+# ---------------------------------------------------------------------------
+def test_plugin_descriptions():
+    hw_root = ET.parse(HARDWARE_XML).getroot()
+    assert local(hw_root.tag) == 'library'
+    hw_class = child_by_tag(hw_root, 'class')
+    assert hw_class.attrib['name'] == 'hardware_unitree_sdk2/HardwareUnitree'
+    assert hw_class.attrib['type'] == 'HardwareUnitree'
+    assert hw_class.attrib['base_class_type'] == 'hardware_interface::SystemInterface'
+
+    ctrl_root = ET.parse(CONTROLLER_XML).getroot()
+    ctrl_class = child_by_tag(ctrl_root, 'class')
+    assert ctrl_class.attrib['name'] == 'unitree_guide_controller/UnitreeGuideController'
+    assert ctrl_class.attrib['type'] == 'unitree_guide_controller::UnitreeGuideController'
+    assert ctrl_class.attrib['base_class_type'] == 'controller_interface::ControllerInterface'
+
+
+# ---------------------------------------------------------------------------
+# Launch arguments
+# ---------------------------------------------------------------------------
+def _show_launch_args(extra_env=None) -> str:
+    env = os.environ.copy()
+    env.pop('USE_RVIZ', None)
+    if extra_env:
+        env.update(extra_env)
+    proc = subprocess.run(
+        ['ros2', 'launch', 'unitree_guide_controller', 'mujoco.launch.py', '--show-args'],
+        cwd=str(REPO_ROOT), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, timeout=30)
+    assert proc.returncode == 0, proc.stdout
+    return re.sub(r'\x1b\[[0-9;]*m', '', proc.stdout)
+
+
+def _arg_default(show_args: str, name: str) -> str:
+    match = re.search(
+        rf"'{re.escape(name)}':.*?\(default: '([^']+)'\)", show_args, re.DOTALL)
+    assert match, f'launch argument {name} not found in:\n{show_args}'
+    return match.group(1)
+
+
+def test_launch_arguments_default_to_rviz_and_go2():
+    show = _show_launch_args()
+    assert _arg_default(show, 'pkg_description') == 'go2_description'
+    assert _arg_default(show, 'use_rviz') == 'true'
+
+
+@pytest.mark.parametrize('value', ['0', 'false', 'no', 'off', 'FALSE'])
+def test_use_rviz_env_disables_rviz_default(value):
+    show = _show_launch_args({'USE_RVIZ': value})
+    assert _arg_default(show, 'use_rviz') == 'false'
+
+
+# ---------------------------------------------------------------------------
+# Installed MuJoCo SDK / external configuration
+# ---------------------------------------------------------------------------
+def test_installed_mujoco_is_4_2_0():
+    try:
+        lib = ctypes.CDLL('libmujoco.so')
+    except OSError as exc:
+        pytest.fail(f'cannot load libmujoco.so from the active environment: {exc}')
+    lib.mj_versionString.restype = ctypes.c_char_p
+    version = lib.mj_versionString().decode()
+    assert version == '4.2.0', f'expected MuJoCo 4.2.0, loaded {version}'
+
+
+def test_unitree_mujoco_go2_config():
+    deps = Path(os.environ.get('QUADRUPED_DEPS_ROOT', Path.home() / 'quadruped_deps'))
+    cfg_path = deps / 'unitree_mujoco' / 'simulate' / 'config.yaml'
+    if not cfg_path.exists():
+        pytest.skip(f'{cfg_path} not present (run scripts/setup_env.sh first)')
+    cfg = yaml.safe_load(cfg_path.read_text(encoding='utf-8'))
+    assert cfg['robot'] == 'go2'
+    assert cfg['robot_scene'] == 'scene.xml'
+    assert cfg['domain_id'] == 1
+    assert cfg['interface'] == 'lo'
+    assert cfg['use_joystick'] == 0
+
+
+def test_unitree_mujoco_4_2_0_patch_is_applied():
+    deps = Path(os.environ.get('QUADRUPED_DEPS_ROOT', Path.home() / 'quadruped_deps'))
+    src = deps / 'unitree_mujoco'
+    patch = REPO_ROOT / 'scripts' / 'patches' / 'unitree_mujoco_mujoco_4.2.0.patch'
+    if not (src / '.git').exists():
+        pytest.skip(f'{src} not present (run scripts/setup_env.sh first)')
+    assert patch.exists() and patch.stat().st_size > 0
+    proc = subprocess.run(
+        ['git', '-C', str(src), 'apply', '--reverse', '--check', str(patch)],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    assert proc.returncode == 0, (
+        'the 4.2.0 unitree_mujoco patch is not applied cleanly in '
+        f'{src}:\n{proc.stdout}')

@@ -1,0 +1,9 @@
+-- Using Conan toolchain: /home/lsqy_robot/quadruped_ros2_control/build/conan/conan_toolchain.cmake
+-- Conan toolchain: Defining architecture flag: -m64
+-- Conan: Target declared 'unitree_sdk2'
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /home/lsqy_robot/quadruped_ros2_control/build/test_v002/sportmode_probe_build
+
+Consolidate compiler generated dependencies of target sportmode_probe
+[100%] Built target sportmode_probe

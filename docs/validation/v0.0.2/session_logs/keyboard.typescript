@@ -1,0 +1,12 @@
+Script started on 2026-12-26 07:12:14+08:00 [<not executed on terminal>]
+==> Keyboard control
+    1: passive  2: fixed down/stand (press twice, wait ~2 s each time)
+    3: free stand  4: trotting  5: swing test  6: balance test
+    W/S: forward/back  A/D: lateral  J/L: yaw  I/K: height  Space: stop
+[0m[INFO] [1798240335.395420046] [keyboard_input_node]: Keyboard input node started.[0m
+[0m[INFO] [1798240335.395510855] [keyboard_input_node]: Press 1-0 to switch between different modes[0m
+[0m[INFO] [1798240335.395526521] [keyboard_input_node]: Use W/S/A/D and I/K/J/L to move the robot.[0m
+[0m[INFO] [1798240335.395529985] [keyboard_input_node]: Please input keys, press Ctrl+C to quit.[0m
+[0m[INFO] [1798240354.151076636] [rclcpp]: signal_handler(signum=2)[0m
+
+Script done on 2026-12-26 07:12:34+08:00 [COMMAND_EXIT_CODE="0"]
