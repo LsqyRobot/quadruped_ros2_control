@@ -18,6 +18,15 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(backward_ros REQUIRED)
+
+# unitree_sdk2 is a plain (non-ROS) CMake package.  Its install prefix is
+# /opt/unitree_robotics; make it discoverable even if CMAKE_PREFIX_PATH was
+# not extended by the caller (an explicit unitree_sdk2_DIR still wins).
+if(NOT unitree_sdk2_DIR AND NOT DEFINED ENV{unitree_sdk2_DIR})
+  if(EXISTS "/opt/unitree_robotics/lib/cmake/unitree_sdk2")
+    list(APPEND CMAKE_PREFIX_PATH "/opt/unitree_robotics")
+  endif()
+endif()
 find_package(unitree_sdk2 REQUIRED)
 
 foreach (Dependency IN ITEMS ${THIS_PACKAGE_INCLUDE_DEPENDS})
@@ -55,7 +64,7 @@ install(
 install(
         TARGETS ${PROJECT_NAME}
         EXPORT export_${PROJECT_NAME}
-        ARCHIVE DESTINATION ib
+        ARCHIVE DESTINATION lib
         LIBRARY DESTINATION lib
         RUNTIME DESTINATION bin
 )
@@ -72,7 +81,7 @@ if (BUILD_TESTING)
     ament_lint_auto_find_test_dependencies()
 endif ()
 
-ament_export_dependencies(${dependencies})
+ament_export_dependencies(${THIS_PACKAGE_INCLUDE_DEPENDS})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 
 install(

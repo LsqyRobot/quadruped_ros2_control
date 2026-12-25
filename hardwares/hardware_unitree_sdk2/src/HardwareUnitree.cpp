@@ -5,6 +5,9 @@
 #include "hardware_unitree_sdk2/HardwareUnitree.h"
 #include "crc32.h"
 
+#include <rclcpp/logger.hpp>
+#include <rclcpp/logging.hpp>
+
 #define TOPIC_LOWCMD "rt/lowcmd"
 #define TOPIC_LOWSTATE "rt/lowstate"
 #define TOPIC_HIGHSTATE "rt/sportmodestate"
@@ -12,12 +15,12 @@
 using namespace unitree::robot;
 using hardware_interface::return_type;
 
-rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn HardwareUnitree::on_init(
+hardware_interface::CallbackReturn HardwareUnitree::on_init(
     const hardware_interface::HardwareInfo& info)
 {
-    if (SystemInterface::on_init(info) != CallbackReturn::SUCCESS)
+    if (SystemInterface::on_init(info) != hardware_interface::CallbackReturn::SUCCESS)
     {
-        return CallbackReturn::ERROR;
+        return hardware_interface::CallbackReturn::ERROR;
     }
 
     joint_torque_command_.assign(12, 0);
@@ -59,7 +62,7 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Hardwa
         show_foot_force_ = show_foot_force_param->second == "true";
     }
 
-    RCLCPP_INFO(get_logger(), " network_interface: %s, domain: %d", network_interface_.c_str(), domain_);
+    RCLCPP_INFO(rclcpp::get_logger("hardware_unitree_sdk2"), " network_interface: %s, domain: %d", network_interface_.c_str(), domain_);
     ChannelFactory::Instance()->Init(domain_, network_interface_);
 
     low_cmd_publisher_ =
@@ -204,7 +207,7 @@ return_type HardwareUnitree::read(const rclcpp::Time& /*time*/, const rclcpp::Du
 
     if (show_foot_force_)
     {
-        RCLCPP_INFO(get_logger(), "foot_force(): %f, %f, %f, %f", foot_force_[0], foot_force_[1], foot_force_[2],
+        RCLCPP_INFO(rclcpp::get_logger("hardware_unitree_sdk2"), "foot_force(): %f, %f, %f, %f", foot_force_[0], foot_force_[1], foot_force_[2],
                     foot_force_[3]);
     }
 

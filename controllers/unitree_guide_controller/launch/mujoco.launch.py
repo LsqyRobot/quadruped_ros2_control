@@ -4,10 +4,17 @@ import xacro
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction, IncludeLaunchDescription, RegisterEventHandler
+from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
-from launch.substitutions import PathJoinSubstitution
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+
+
+def _default_use_rviz():
+    """Default for use_rviz, allowing headless runs via USE_RVIZ=false."""
+    value = os.environ.get('USE_RVIZ', 'true').strip().lower()
+    return 'false' if value in ('0', 'false', 'no', 'off') else 'true'
 
 
 def launch_setup(context, *args, **kwargs):
@@ -27,12 +34,15 @@ def launch_setup(context, *args, **kwargs):
 
     rviz_config_file = os.path.join(get_package_share_directory(package_description), "config", "visualize_urdf.rviz")
 
+    # Humble launch arguments are strings; IfCondition evaluates 'true'/'1'/'false'/'0'.
+    # `use_rviz:=false` (or USE_RVIZ=false in the environment) skips RViz for headless runs.
     rviz = Node(
         package='rviz2',
         executable='rviz2',
         name='rviz_ocs2',
         output='screen',
-        arguments=["-d", rviz_config_file]
+        arguments=["-d", rviz_config_file],
+        condition=IfCondition(LaunchConfiguration('use_rviz')),
     )
 
     robot_state_publisher = Node(
@@ -106,7 +116,14 @@ def generate_launch_description():
         description='package for robot description'
     )
 
+    use_rviz = DeclareLaunchArgument(
+        'use_rviz',
+        default_value=_default_use_rviz(),
+        description='Start RViz (use_rviz:=false or USE_RVIZ=false for headless runs)'
+    )
+
     return LaunchDescription([
         pkg_description,
+        use_rviz,
         OpaqueFunction(function=launch_setup),
     ])
