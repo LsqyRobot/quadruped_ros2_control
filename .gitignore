@@ -1,1 +1,12 @@
-.vscode
+.vscode/
+
+# colcon workspace (built from the repository root)
+/build/
+/install/
+/log/
+
+# Python / editor / local artifacts
+__pycache__/
+*.py[cod]
+*.swp
+*~

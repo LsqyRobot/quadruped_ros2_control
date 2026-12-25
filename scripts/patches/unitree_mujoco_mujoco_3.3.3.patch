@@ -1,0 +1,16 @@
+diff --git a/simulate/src/mujoco/simulate.cc b/simulate/src/mujoco/simulate.cc
+index 99adccb..4cd9252 100644
+--- a/simulate/src/mujoco/simulate.cc
++++ b/simulate/src/mujoco/simulate.cc
+@@ -655,7 +655,10 @@ void UpdateInfoText(mj::Simulate* sim, const mjModel* m, const mjData* d,
+     }
+ 
+     // add islands if enabled
+-    if (mjENABLED(mjDSBL_ISLAND)) {
++    // [quadruped_deps compat patch] MuJoCo 3.3.3 (mjmodel.h) defines the
++    // island flag as mjENBL_ISLAND; the bundled simulate.cc used the older
++    // mjDSBL_ISLAND spelling which does not exist in 3.3.3 headers.
++    if (mjENABLED(mjENBL_ISLAND)) {
+       mju::sprintf_arr(tmp, "\n%d", d->nisland);
+       mju::strcat_arr(content, tmp);
+       mju::strcat_arr(title, "\nIslands");
