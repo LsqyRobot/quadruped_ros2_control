@@ -1,0 +1,27 @@
+Quadruped ROS2 Control — Version Notes
+======================================
+
+当前版本: v0.0.1
+下一版本: 待定
+基线: upstream main@5434c58
+日期: 2026-12-25
+验证环境: WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 3.3.3
+
+本版本已解决
+------------
+- WSL2 + ROS2 Humble 环境和依赖安装：unitree_sdk2、MuJoCo 3.3.3、unitree_mujoco。
+- Go2 MuJoCo 闭环：unitree_mujoco -> ros2_control -> unitree_guide_controller。
+- 完成 Humble 兼容回移；新增无头启动开关 use_rviz。
+- 验证 PASSIVE -> FIXEDDOWN -> FIXEDSTAND -> TROTTING -> FIXEDSTAND、
+  键盘遥控、RViz 可视化及里程计；自动验收 20/20 PASS。
+- 提供 setup/build/run/verify 脚本，重写 README 并归档实测记录。
+
+下一版本待解决
+--------------
+- 适配并验收其他机型、OCS2 / RL 控制器、Gazebo / Isaac 等仿真器。
+- 硬件接口健壮性：DDS 回调线程安全、断连/过期数据处理、
+  去除 Go2 写死假设和遗留调试输出。
+- 扩展验证：转向、侧移、跌倒恢复、长时间稳定性、CI 与自动截图。
+- 依赖版本锁定、干净环境安装、实时性调优与真实 Go2 部署验证。
+
+未完成问题清单: todo.md

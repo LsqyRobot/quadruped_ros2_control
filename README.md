@@ -14,6 +14,8 @@
 > 本次只验收 **Go2 + MuJoCo + unitree_guide_controller** 这一条路线。
 > 仓库里保留的 **OCS2 / RL / Gazebo / 其他机型** 尚未在 v0.0.1 中适配和验收，
 > 请不要把它们当作已可用功能。
+>
+> 版本摘要见 [version.txt](version.txt)；未完成与未解决问题见 [todo.md](todo.md)。
 
 <p align="center">
   <img src="docs/images/v0.0.1-01-passive.webp" width="32%" alt="Go2 PASSIVE">
