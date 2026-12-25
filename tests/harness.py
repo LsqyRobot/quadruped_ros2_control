@@ -153,8 +153,11 @@ def normalize_angle(angle: float) -> float:
 class MujocoStack:
     """Start/manage MuJoCo + ROS2 stack for one pytest session."""
 
-    def __init__(self, artifacts: Path | None = None):
+    def __init__(self, artifacts: Path | None = None, control_executor: str = 'single'):
+        if control_executor not in ('single', 'multi'):
+            raise ValueError(f'control_executor must be single or multi, got {control_executor!r}')
         self.artifacts = Path(artifacts or ARTIFACT_DIR)
+        self.control_executor = control_executor
         self.sim_log = self.artifacts / 'mujoco.log'
         self.ctrl_log = self.artifacts / 'control.log'
         self.sim_proc = None
@@ -217,7 +220,8 @@ class MujocoStack:
 
         self._ctrl_fh = self.ctrl_log.open('w', encoding='utf-8', errors='replace')
         self.ctrl_proc = subprocess.Popen(
-            ['bash', str(REPO_ROOT / 'scripts' / 'run_control.sh'), 'use_rviz:=false'],
+            ['bash', str(REPO_ROOT / 'scripts' / 'run_control.sh'), 'use_rviz:=false',
+             f'control_executor:={self.control_executor}'],
             cwd=str(REPO_ROOT), env=env, stdin=subprocess.DEVNULL,
             stdout=self._ctrl_fh, stderr=subprocess.STDOUT, start_new_session=True)
 

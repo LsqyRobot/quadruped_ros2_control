@@ -24,6 +24,8 @@ find_package(ament_cmake REQUIRED)
 foreach (Dependency IN ITEMS ${CONTROLLER_INCLUDE_DEPENDS})
     find_package(${Dependency} REQUIRED)
 endforeach ()
+find_package(controller_manager REQUIRED)
+find_package(rclcpp REQUIRED)
 
 add_library(${PROJECT_NAME} SHARED
 
@@ -61,6 +63,15 @@ ament_target_dependencies(
         ${CONTROLLER_INCLUDE_DEPENDS}
 )
 
+# v0.0.2: controller_manager-compatible runner with selectable executor
+# (default single-threaded). See src/QuadrupedControlNode.cpp.
+add_executable(quadruped_control_node src/QuadrupedControlNode.cpp)
+target_link_libraries(quadruped_control_node
+        controller_manager::controller_manager
+        realtime_tools::realtime_tools
+        rclcpp::rclcpp
+)
+
 pluginlib_export_plugin_description_file(controller_interface unitree_guide_controller.xml)
 
 install(
@@ -74,6 +85,11 @@ install(
         ARCHIVE DESTINATION lib/${PROJECT_NAME}
         LIBRARY DESTINATION lib/${PROJECT_NAME}
         RUNTIME DESTINATION bin
+)
+
+install(
+        TARGETS quadruped_control_node
+        DESTINATION lib/${PROJECT_NAME}
 )
 
 install(

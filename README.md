@@ -8,11 +8,15 @@
 
 - **MuJoCo 3.3.3 → 4.2.0** 升级（含 unitree_mujoco 兼容补丁与模型对比验证）；
 - **Conan 2 管理外部 native 依赖**（`mujoco/4.2.0`、`unitree_sdk2` + bundled CycloneDDS）；
-- **完整 pytest 测试套件**（16 项静态/契约 + 12 项 MuJoCo 4.2.0 实机集成，共 28 项）；
+- **完整 pytest 测试套件**（17 项静态/契约 + 12 项 MuJoCo 4.2.0 实机集成，共 29 项）；
+- **controller_manager 默认改用 SingleThreadedExecutor**：仓库内 `quadruped_control_node`
+  （基于 controller_manager 2.54.4 官方 `ros2_control_node`），`control_executor:=multi`
+  可回退；新增 1 行/秒 CPU 监控与 single/multi A/B 基准；
 - 修复集成测试暴露的 TROTTING 步态相位/yaw 指令状态残留问题，并更新文档与验证记录。
 
-> **v0.0.2 状态（2026-12-26）**：`bash scripts/run_tests.sh` **28 passed**；
+> **v0.0.2 状态（2026-12-26，含 executor 追加）**：`bash scripts/run_tests.sh` **29 passed**；
 > `bash scripts/verify_mujoco_sim.sh` **20 / 20 PASS**；`bash scripts/conan_verify.sh` **PASS**。
+> 默认 SingleThreadedExecutor 的 CPU 实测见 §1.3：线程数 45→22，但 CPU 基本持平。
 > 验证环境：WSL2 Ubuntu 22.04.5 + ROS2 Humble + MuJoCo 4.2.0 + Conan 2.36.0。
 >
 > 本次仍只验收 **Go2 + unitree_mujoco + unitree_guide_controller**。
@@ -37,7 +41,9 @@
 | unitree_sdk2 / CycloneDDS | 手装到 `/opt/unitree_robotics` | **Conan 2.36.0** 包 `unitree_sdk2/2.0.0+be1afa8`（含 bundled CycloneDDS 0.10.2） |
 | 外部 native 依赖安装方式 | `/opt` + 全局 ldconfig | **Conan 2 默认路径**（用户 cache，不写 `/opt`、不跑 ldconfig）；ROS2/apt/colcon 不变 |
 | unitree_mujoco 补丁 | 3.3.3 补丁 + 手写 CMake shim | **4.2.0 补丁**；4.2.0 官方 tar 自带 CMake config，不需要 shim |
-| 自动验收 | `verify_mujoco_sim.sh` 20 项 | 保持 20 项并更新到 4.2.0 + Conan；**新增 pytest 28 项** |
+| 自动验收 | `verify_mujoco_sim.sh` 20 项 | 保持 20 项并更新到 4.2.0 + Conan；**新增 pytest 29 项** |
+| controller_manager executor | `ros2_control_node` 默认 `MultiThreadedExecutor` | 仓库自建 `quadruped_control_node` 默认 **`SingleThreadedExecutor`**；`control_executor:=multi` 回退 |
+| CPU 观测 | 无逐秒统计 | 1 s CPU monitor + single/multi A/B（3 trials/arm）；**CPU 基本持平，线程数 45→22** |
 | 控制器 | — | TROTTING 进入/重新起步重置步态相位与 yaw 滤波；WaveGenerator 成员初始化修复 |
 | 测试覆盖 | 站立、前进、键盘 | + FREE STAND、SWING TEST、BALANCE TEST、后退、左右侧移、左右转向、真实 PTY 键盘 |
 | 文档 | `docs/validation/v0.0.1/` | + `docs/validation/v0.0.2/`、`tests/README.md`、`conan/README.md` |
@@ -74,6 +80,27 @@
 - ⚠️ 仅 Linux x86_64；无干净机器 CI；apt 版本未锁定；详见
   [`conan/README.md`](conan/README.md) 与 [todo.md](todo.md)。
 
+### 1.3 SingleThreadedExecutor 与 CPU 实测（追加）
+
+- v0.0.2 默认把 `controller_manager` 的 ROS 回调 executor 从官方
+  `ros2_control_node` 的 `MultiThreadedExecutor` 换为仓库自建
+  `quadruped_control_node` 的 **`SingleThreadedExecutor`**；1000 Hz
+  controller_manager 更新线程逻辑与官方 2.54.4 一致。可用
+  `bash scripts/run_control.sh control_executor:=multi` 或
+  `CONTROL_EXECUTOR=multi` 回退多线程。
+- 同一二进制、3 trials ×（8 s FIXEDSTAND + 8 s TROTTING 前进）、1 s 采样：
+  相对 multi，single 的明确收益是 controller 进程线程数 **45 → 22**；
+  **CPU 没有大幅下降**：FIXEDSTAND 时 controller **35.38% vs 34.83%**、
+  整栈 **76.96% vs 75.43%**；TROTTING 时 controller **39.76% vs 39.67%**、
+  整栈 **80.68% vs 80.83%**（占单核，n=24，差异在 ±1–2 pp 噪声内）。
+  主要 CPU 在 1000 Hz 更新线程、`unitree_mujoco`（约 32% 单核）和
+  `robot_state_publisher`（约 8% 单核），不随 executor 改变。
+- 1 s 采样日志与统计：[`docs/validation/v0.0.2/executor_cpu/`](docs/validation/v0.0.2/executor_cpu/)；
+  方法、逐 trial/线程数/解释见
+  [`executor_cpu_comparison.md`](docs/validation/v0.0.2/executor_cpu_comparison.md)。
+  复跑：`bash scripts/run_executor_cpu_benchmark.sh --runs 3`；对运行中的栈也可用
+  `python3 scripts/cpu_monitor.py --duration 30` 输出同样的 1 行/秒统计。
+
 ## 2. 能力与边界
 
 | 能力 | 状态 |
@@ -99,6 +126,7 @@
 | 系统 | Windows 11 + WSL2，Ubuntu 22.04.5 LTS（内核 `6.6.87.2-microsoft-standard-WSL2`） |
 | ROS2 | Humble，`/opt/ros/humble`（原生安装，`ros-humble-desktop`） |
 | ros2_control | `controller_manager` 2.54.4，`controller_interface` / `hardware_interface` 2.52.0 |
+| controller_manager executor | 仓库自建 `quadruped_control_node`（controller_manager 2.54.4 runner），默认 `SingleThreadedExecutor`；`control_executor:=multi` 回退 |
 | 广播器 | `joint_state_broadcaster` 2.54.1，`imu_sensor_broadcaster` 2.54.1 |
 | 其他 | `xacro` 2.1.1，`rviz2` 11.2.30，GCC 11.4，CMake 3.22.1，Python 3.10.12，pytest 6.2.5 |
 | MuJoCo C++ SDK | **4.2.0** ← Conan `mujoco/4.2.0#5e62413f…`（官方 4.2.0 Linux x86_64 tar，sha256 `dcee29be…`） |
@@ -119,7 +147,7 @@
     │  CycloneDDS：lo，domain_id=1
     │  rt/lowstate ↑        rt/lowcmd ↓         rt/sportmodestate ↑
     ▼
-终端 B：ros2_control_node (ros2_control / FastDDS)
+终端 B：quadruped_control_node (ros2_control / FastDDS，默认 single executor)
     ├─ hardware_unitree_sdk2 : HardwareUnitree (SystemInterface 插件)
     ├─ unitree_guide_controller
     ├─ joint_state_broadcaster → /joint_states
@@ -229,6 +257,9 @@ bash scripts/run_control.sh
 
 等 spawner 依次加载完后，可另开终端确认：
 `source scripts/env.sh && ros2 control list_controllers`，应全部 `active`。
+默认使用 SingleThreadedExecutor：`bash scripts/run_control.sh` 即 single；
+需要旧的 multi 行为时用 `bash scripts/run_control.sh control_executor:=multi`
+（或 `CONTROL_EXECUTOR=multi`）。详见 §1.3。
 
 **终端 C — 键盘控制**
 
@@ -273,8 +304,8 @@ ros2 launch unitree_guide_controller mujoco.launch.py \
 
 ```bash
 cd ~/quadruped_ros2_control
-bash scripts/run_tests.sh                       # 全部 28 项（约 4–5 分钟）
-bash scripts/run_tests.sh -m "not integration"  # 16 项静态/契约测试（约 1 秒）
+bash scripts/run_tests.sh                       # 全部 29 项（约 4–5 分钟）
+bash scripts/run_tests.sh -m "not integration"  # 17 项静态/契约测试（约 1 秒）
 bash scripts/run_tests.sh -k trotting -vv       # 按关键字选测
 ```
 
@@ -289,13 +320,15 @@ bash scripts/run_tests.sh -k trotting -vv       # 按关键字选测
   MuJoCo + 控制器（每个方向从全新状态开始）。重启日志按 `mujoco_runN.log` /
   `control_runN.log` 保存在 `build/test_v002/`，`measurements.jsonl` 记录每次
   前进/后退/侧移/转向的位移、yaw、倾角、qdot、gyro。
-- 全套 28 项（16 静态 + 12 集成）：
-  - **静态/契约 16**：Go2 xacro/URDF 关节与 link、`<ros2_control>` 硬件的 12 关节
+- 全套 29 项（17 静态 + 12 集成）：
+  - **静态/契约 17**：Go2 xacro/URDF 关节与 link、`<ros2_control>` 硬件的 12 关节
     命令/状态接口与 IMU/足力/里程计传感器接口、控制器管理器与
     `unitree_guide_controller` 参数契约、`imu_sensor_broadcaster`、两个 plugin XML、
-    `mujoco.launch.py` 的 `pkg_description`/`use_rviz` 默认值及 `USE_RVIZ=false` 系列、
-    已加载 MuJoCo 4.2.0（`ctypes`）、外部 Go2 配置、4.2.0 patch 已干净应用。
-  - **集成 12**：启动/版本/ROS 图/话题频率；PASSIVE→FIXEDDOWN→FIXEDSTAND；
+    `mujoco.launch.py` 的 `pkg_description`/`use_rviz`/`control_executor` 默认值及
+    `USE_RVIZ=false` 系列、`CONTROL_EXECUTOR=multi` 覆盖、已加载 MuJoCo 4.2.0
+    （`ctypes`）、外部 Go2 配置、4.2.0 patch 已干净应用。
+  - **集成 12**：启动/版本/ROS 图/话题频率（`test_01` 还断言默认 SingleThreadedExecutor
+    日志）；PASSIVE→FIXEDDOWN→FIXEDSTAND；
     FREE STAND 高度/俯仰/横滚/yaw 输入；SWING TEST 右前腿；BALANCE TEST 身体控制；
     TROTTING 前进、后退、左右侧移、左右转向；真实 `keyboard_input` 节点经 PTY
     输入 `2,2,4,W×10,Space,2` 并验证 FSM 与位移。
@@ -314,21 +347,21 @@ bash scripts/verify_mujoco_sim.sh
 日志与 `summary.json` 写入 `build/verify_v002/`（`ROS_DOMAIN_ID=42` 或
 `QUADRUPED_VERIFY_ROS_DOMAIN_ID`）。
 
-本次实测（2026-12-26，20/20 PASS，约 33 s）：
+本次实测（2026-12-26 07:34 CST，20/20 PASS，约 34.5 s）：
 
 | 指标 | 实测 |
 |---|---|
-| `/joint_states` → 24.9 Hz，IMU → 23.9 Hz | 通过（阈值 > 20 Hz） |
+| `/joint_states` → 24.8 Hz，IMU → 23.8 Hz | 通过（阈值 > 20 Hz） |
 | 初始俯卧基座高度 → FIXEDSTAND 高度 | `z 0.117 → 0.386 m`；pitch `−0.030 rad` |
-| 12 关节 FIXEDSTAND 姿态 | 全部在 `stand_pos` 容差内；平均 \|q̇\| = 0.084 rad/s |
-| TROTTING 步态运动 | 平均 \|关节速度\| = 1.173 rad/s（阈值 > 0.5） |
-| 小跑前进位移 | **+0.379 m**（dx `+0.379`, dy `+0.014`）；trot 后 `z = 0.401 m` |
+| 12 关节 FIXEDSTAND 姿态 | 全部在 `stand_pos` 容差内；平均 \|q̇\| = 0.086 rad/s |
+| TROTTING 步态运动 | 平均 \|关节速度\| = 1.189 rad/s（阈值 > 0.5） |
+| 小跑前进位移 | **+0.371 m**（dx `+0.370`, dy `+0.020`）；trot 后 `z = 0.401 m` |
 | 回 FIXEDSTAND | 12 关节再次满足站立姿态；`z = 0.390 m` |
 | 控制器/日志 | 三个控制器 active；无 FATAL；FSM 五段顺序正确；进程存活 |
 
 ### 5.3 本次 pytest 结果与已知限制
 
-- 最终全量运行：**28 passed, 1 warning**（242.48 s，约 4 分 02 秒）；warning 来自 ROS2 xacro
+- 最终全量运行：**29 passed, 1 warning**（241.22 s，约 4 分 01 秒）；warning 来自 ROS2 xacro
   自身（Python 3.11 私有变量提示），不影响测试。原始输出、逐次运动测量与各会话
   日志见 [`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)。
 - **TROTTING 稳定性**：完整套件多次运行中，较大/较长输入（如 `lx=±0.45 × 2.0 s`、
@@ -339,6 +372,9 @@ bash scripts/verify_mujoco_sim.sh
   从 phase 0 开始（原先相位取决于控制器启动后的系统时间）；`WaveGenerator` 的
   `switch_status_` 未初始化；sportmode 只读探针快速重复运行偶发 CycloneDDS 析构
   断言（改为打印后 `_Exit`）。
+- **executor / CPU**：默认改为 SingleThreadedExecutor 后 29 项测试通过；A/B 对比
+  显示 CPU 基本持平，收益是线程数 45→22；详见 §1.3、§5.5 与
+  [`executor_cpu_comparison.md`](docs/validation/v0.0.2/executor_cpu_comparison.md)。
 
 ### 5.4 Conan 最小验证
 
@@ -349,6 +385,25 @@ bash scripts/conan_verify.sh
 构建并运行 `conan/verify`，检查 `find_package(mujoco 4.2.0)`/`unitree_sdk2` 的
 CMakeCache 指向 `build/conan`、`ldd`/`dladdr` 指向 `~/.conan2`，并实际运行 MuJoCo
 模型 step 与 `ChannelFactory::Init/Release`。本次 **PASS**（日志见验证目录）。
+
+### 5.5 Executor CPU 对比（追加）
+
+```bash
+bash scripts/run_executor_cpu_benchmark.sh --runs 3
+# 也可对正在运行的栈实时看 1 行/秒：
+python3 scripts/cpu_monitor.py --duration 30
+```
+
+- 同一 `quadruped_control_node` 二进制、`--executor single|multi` 两臂、3 trials/arm、
+  每 trial 8 s FIXEDSTAND + 8 s TROTTING（`ly=0.25`），每 1 s 打印一行
+  `controller / sim / rsp / launch / control / stack / host` CPU 与 `ctrl_threads`。
+- 结论：**single 线程数 45→22，但 CPU 基本持平**（stand stack 76.96% vs 75.43%，
+  trot 80.68% vs 80.83%，占单核；n=24；差异在 ±1–2 pp 噪声内）。1000 Hz
+  controller_manager 更新线程和 sim/rsp 才是 CPU 大头，executor 只处理轻量回调。
+- 完整表格、逐 trial 数据与解释：[`docs/validation/v0.0.2/executor_cpu_comparison.md`](docs/validation/v0.0.2/executor_cpu_comparison.md)；
+  原始日志：`docs/validation/v0.0.2/executor_cpu/`；复跑见脚本顶部注释。
+- 若要显著降低 CPU，下一步应评估 `controller_manager.update_rate`（1000 Hz）、
+  `robot_state_publisher` 发布频率与仿真端渲染设置；本次没有擅自改动这些控制参数。
 
 ## 6. MuJoCo 4.2.0 详细说明
 
@@ -384,13 +439,16 @@ scripts/
   conan_colcon.sh                       可选：独立 colcon + Conan 构建封装
   build.sh                              用 Conan toolchain 构建 MuJoCo 核心 6 包
   run_mujoco.sh                         启动 unitree_mujoco（Go2, lo:1）
-  run_control.sh                        启动 controller_manager + 控制器 + 广播器 + RViz
+  run_control.sh                        启动 controller_manager runner + 控制器 + 广播器 + RViz
   run_keyboard.sh                       启动真实 keyboard_input 节点
+  cpu_monitor.py                        1 行/秒 CPU 监控（自动发现控制/仿真进程组）
+  run_executor_cpu_benchmark.sh         single/multi executor A/B 基准（1 s CPU 日志）
+  executor_cpu_benchmark.py             benchmark 实现（3 trials/arm，JSON/MD 汇总）
   run_tests.sh                          完整 pytest（默认 ROS domain 43）
   verify_mujoco_sim.sh / .py            保留的 20 项 smoke 验收（ROS domain 42）
   tools/sportmode_probe/                只读 rt/sportmodestate DDS 探针
   patches/unitree_mujoco_mujoco_4.2.0.patch   MuJoCo 4.2.0 兼容补丁
-tests/                                  pytest：16 静态/契约 + 12 MuJoCo 集成
+tests/                                  pytest：17 静态/契约 + 12 MuJoCo 集成
 conan/                                  Conan 2 recipes / consumer / lock / profile / evidence / README
 docs/validation/v0.0.1/                 历史验收（MuJoCo 3.3.3）
 docs/validation/v0.0.2/                 本次验收摘要、pytest/verify/Conan 日志、测量
@@ -473,6 +531,13 @@ Unitree DDS 固定 `domain_id=1`、`lo`。同一 domain 同时开两个 `unitree
 抢话题；验收/测试脚本会主动拒绝。只保留一个仿真器，或同时修改
 `simulate/config.yaml` 与 `go2_description/xacro/ros2_control.xacro` 的 domain/interface。
 
+**想切回多线程 executor / 对比 CPU**
+默认 `bash scripts/run_control.sh` 使用 SingleThreadedExecutor；用
+`bash scripts/run_control.sh control_executor:=multi` 或 `CONTROL_EXECUTOR=multi`
+切回 multi。A/B 基准用 `bash scripts/run_executor_cpu_benchmark.sh --runs 3`；
+监控运行中栈用 `python3 scripts/cpu_monitor.py --duration 30`。实测 single 并非
+大幅降低 CPU（线程数减半，CPU 基本持平），详见 §1.3 / §5.5 与验证目录。
+
 **键盘没反应 / 机器人一直按旧速度走**
 `run_keyboard.sh` 需前台交互终端（单字符输入）；每次 `W/S/A/D` 只改变 0.05；
 松键后速度保留，按空格归零；模式切换后等约 2 秒。
@@ -500,5 +565,6 @@ Unitree DDS 固定 `domain_id=1`、`lo`。同一 domain 同时开两个 `unitree
 ---
 
 **验证日期**：2026-12-26 · **分支**：`v0.0.2`（基于 `v0.0.1` 合并后的 main@36adc25）
-· **自动验收**：pytest **28/28 PASS** · smoke **20/20 PASS** · Conan verify **PASS**
+· **自动验收**：pytest **29/29 PASS** · smoke **20/20 PASS** · Conan verify **PASS**
+· **Executor A/B**：single 线程 45→22，CPU 与 multi 基本持平（见 §1.3）
 · **验收详情**：[`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)

@@ -211,6 +211,7 @@ def test_plugin_descriptions():
 def _show_launch_args(extra_env=None) -> str:
     env = os.environ.copy()
     env.pop('USE_RVIZ', None)
+    env.pop('CONTROL_EXECUTOR', None)
     if extra_env:
         env.update(extra_env)
     proc = subprocess.run(
@@ -232,12 +233,18 @@ def test_launch_arguments_default_to_rviz_and_go2():
     show = _show_launch_args()
     assert _arg_default(show, 'pkg_description') == 'go2_description'
     assert _arg_default(show, 'use_rviz') == 'true'
+    assert _arg_default(show, 'control_executor') == 'single'
 
 
 @pytest.mark.parametrize('value', ['0', 'false', 'no', 'off', 'FALSE'])
 def test_use_rviz_env_disables_rviz_default(value):
     show = _show_launch_args({'USE_RVIZ': value})
     assert _arg_default(show, 'use_rviz') == 'false'
+
+
+def test_control_executor_env_override():
+    show = _show_launch_args({'CONTROL_EXECUTOR': 'multi'})
+    assert _arg_default(show, 'control_executor') == 'multi'
 
 
 # ---------------------------------------------------------------------------

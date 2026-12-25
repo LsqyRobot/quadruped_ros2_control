@@ -1,7 +1,7 @@
 # v0.0.2 runtime linkage evidence (2026-12-26, Asia/Shanghai)
-date: 2026-12-26 07:14:23 CST
+date: 2026-12-26 07:35:03 CST
 branch: v0.0.2
-base_commit: 36adc25c83bc31a27081308b3bd104c4a5f4200f
+base_commit: e09d202169a5842405e806d91fec8abf58276368
 ROS_DISTRO: humble
 RMW_IMPLEMENTATION: rmw_fastrtps_cpp
 
@@ -12,16 +12,16 @@ RMW_IMPLEMENTATION: rmw_fastrtps_cpp
 4.2.0
 
 ## ldd install/hardware_unitree_sdk2/lib/libhardware_unitree_sdk2.so (filtered)
-	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x000072f15e400000)
-	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x000072f15ebd1000)
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x000078bacd000000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x000078bacd2ef000)
 
 ## readelf RUNPATH hardware plugin
  0x000000000000001d (RUNPATH)            Library runpath: [/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib:/opt/ros/humble/lib]
 
 ## ldd unitree_mujoco (filtered)
-	libmujoco.so.4.2.0 => /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0 (0x000070d328600000)
-	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x000070d328200000)
-	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x000070d3284ef000)
+	libmujoco.so.4.2.0 => /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0 (0x00007345d6600000)
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x00007345d6200000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x00007345d64ef000)
 
 ## colcon hardware CMakeCache
 CMAKE_BUILD_TYPE:STRING=Release

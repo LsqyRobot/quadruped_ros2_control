@@ -107,6 +107,9 @@ def test_01_startup_mujoco_4_2_0_and_ros_graph(stack: MujocoStack):
     assert 'Received robot description file.' in ctrl_log
     assert 'network_interface: lo, domain: 1' in ctrl_log
     assert "Successful initialization of hardware 'UnitreeSystem'" in ctrl_log
+    executor_class = ('SingleThreadedExecutor' if stack.control_executor == 'single'
+                      else 'MultiThreadedExecutor')
+    assert f'Controller manager executor: {stack.control_executor} ({executor_class})' in ctrl_log
     assert 'rviz2' not in ctrl_log, 'use_rviz:=false must not start RViz'
     assert 'UnitreeSystem' in stack.startup_hardware_text
     assert 'active' in stack.startup_hardware_text

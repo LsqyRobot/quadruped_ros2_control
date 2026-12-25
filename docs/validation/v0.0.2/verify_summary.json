@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-25T23:10:44.758663+00:00",
+  "started_at": "2026-12-25T23:34:24.891883+00:00",
   "repo": "/home/lsqy_robot/quadruped_ros2_control",
   "ros_distro": "humble",
   "ros_domain_id": "42",
@@ -19,19 +19,19 @@
     },
     "launch has no rviz process": {
       "ok": true,
-      "detail": "use_rviz:=false starts only robot_state_publisher and ros2_control_node"
+      "detail": "use_rviz:=false starts only robot_state_publisher and the controller_manager runner (quadruped_control_node)"
     },
     "ROS2 state topics publishing": {
       "ok": true,
-      "detail": "joint_states messages=6, imu messages=1"
+      "detail": "joint_states messages=1, imu messages=1"
     },
     "joint_states rate": {
       "ok": true,
-      "detail": "24.9 Hz (threshold > 20 Hz)"
+      "detail": "24.8 Hz (threshold > 20 Hz)"
     },
     "imu rate": {
       "ok": true,
-      "detail": "23.9 Hz (threshold > 20 Hz)"
+      "detail": "23.8 Hz (threshold > 20 Hz)"
     },
     "FSM reached fixed stand": {
       "ok": true,
@@ -51,7 +51,7 @@
     },
     "stand is steady": {
       "ok": true,
-      "detail": "mean |joint velocity| = 0.084 rad/s (threshold < 0.25)"
+      "detail": "mean |joint velocity| = 0.086 rad/s (threshold < 0.25)"
     },
     "FSM entered trotting": {
       "ok": true,
@@ -59,11 +59,11 @@
     },
     "trotting gait is moving": {
       "ok": true,
-      "detail": "mean |joint velocity| during forward trot = 1.173 rad/s (threshold > 0.5)"
+      "detail": "mean |joint velocity| during forward trot = 1.189 rad/s (threshold > 0.5)"
     },
     "Go2 moved forward": {
       "ok": true,
-      "detail": "base displacement 0.379 m (dx=+0.379, dy=+0.014; threshold > 0.12 m, forward dx > 0.08 m)"
+      "detail": "base displacement 0.371 m (dx=+0.370, dy=+0.020; threshold > 0.12 m, forward dx > 0.08 m)"
     },
     "trot height stable": {
       "ok": true,
@@ -83,12 +83,12 @@
     },
     "controller stack still alive": {
       "ok": true,
-      "detail": "ros2 launch pid=66506, unitree_mujoco pid=66453"
+      "detail": "ros2 launch pid=119762, unitree_mujoco pid=119709"
     }
   },
   "metrics": {
-    "joint_state_rate_hz": 24.9,
-    "imu_rate_hz": 23.9,
+    "joint_state_rate_hz": 24.8,
+    "imu_rate_hz": 23.8,
     "initial_odom_xyz_m": [
       -0.08,
       0.0,
@@ -99,24 +99,24 @@
       -0.0,
       0.386
     ],
-    "stand_qdot_mean": 0.0838,
-    "trot_qdot_mean": 1.173,
-    "trot_joint_state_messages": 327,
+    "stand_qdot_mean": 0.0858,
+    "trot_qdot_mean": 1.189,
+    "trot_joint_state_messages": 322,
     "post_trot_odom_xyz_m": [
-      0.307,
-      0.014,
+      0.298,
+      0.02,
       0.401
     ],
-    "trot_displacement_m": 0.379,
-    "trot_forward_dx_m": 0.379,
-    "trot_lateral_dy_m": 0.014,
+    "trot_displacement_m": 0.371,
+    "trot_forward_dx_m": 0.37,
+    "trot_lateral_dy_m": 0.02,
     "final_stand_odom_xyz_m": [
-      0.293,
-      0.016,
+      0.284,
+      0.021,
       0.39
     ]
   },
-  "finished_at": "2026-12-25T23:11:18.057940+00:00",
+  "finished_at": "2026-12-25T23:34:59.384245+00:00",
   "ok": true,
   "failures": [],
   "log_files": {

@@ -3,8 +3,10 @@
 # Start run_mujoco.sh first in another terminal.
 #
 # Examples:
-#   bash scripts/run_control.sh                    # with RViz
+#   bash scripts/run_control.sh                    # with RViz, single-threaded executor (default)
 #   bash scripts/run_control.sh use_rviz:=false    # headless
+#   bash scripts/run_control.sh control_executor:=multi  # old multi-threaded callback executor
+#   CONTROL_EXECUTOR=multi bash scripts/run_control.sh
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

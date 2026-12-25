@@ -365,7 +365,7 @@ def main():
               'joint_state_broadcaster, imu_sensor_broadcaster, unitree_guide_controller')
         check('launch has no rviz process',
               'rviz2' not in ctrl_log.read_text(encoding='utf-8', errors='replace'),
-              'use_rviz:=false starts only robot_state_publisher and ros2_control_node')
+              'use_rviz:=false starts only robot_state_publisher and the controller_manager runner (quadruped_control_node)')
 
         import rclpy
         rclpy.init()

@@ -2,7 +2,7 @@
     config: /home/lsqy_robot/quadruped_deps/unitree_mujoco/simulate/config.yaml
 MuJoCo version 4.2.0
 Mujoco data is prepared
-1798240462.087838 [1] unitree_mu: selected interface "lo" is not multicast-capable: disabling multicast
+1798241523.080063 [1] unitree_mu: selected interface "lo" is not multicast-capable: disabling multicast
 <<------------- Link ------------->> 
 Link_index: 0, name: world
 Link_index: 1, name: base_link

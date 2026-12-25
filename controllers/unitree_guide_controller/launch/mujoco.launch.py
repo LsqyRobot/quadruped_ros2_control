@@ -17,8 +17,18 @@ def _default_use_rviz():
     return 'false' if value in ('0', 'false', 'no', 'off') else 'true'
 
 
+def _default_control_executor():
+    """Default controller_manager executor; CONTROL_EXECUTOR=multi selects the old mode."""
+    value = os.environ.get('CONTROL_EXECUTOR', 'single').strip().lower()
+    return 'multi' if value == 'multi' else 'single'
+
+
 def launch_setup(context, *args, **kwargs):
     package_description = context.launch_configurations['pkg_description']
+    control_executor = context.launch_configurations.get('control_executor', 'single').strip().lower()
+    if control_executor not in ('single', 'multi'):
+        raise RuntimeError(
+            f"control_executor must be 'single' or 'multi', got {control_executor!r}")
     pkg_path = os.path.join(get_package_share_directory(package_description))
 
     xacro_file = os.path.join(pkg_path, 'xacro', 'robot.xacro')
@@ -59,9 +69,13 @@ def launch_setup(context, *args, **kwargs):
         ],
     )
 
+    # v0.0.2: repository-local controller_manager runner (single-threaded default).
+    # It is a copy of controller_manager 2.54.4's ros2_control_node with an
+    # --executor single|multi option; the real-time update thread is unchanged.
     controller_manager = Node(
-        package="controller_manager",
-        executable="ros2_control_node",
+        package="unitree_guide_controller",
+        executable="quadruped_control_node",
+        arguments=["--executor", control_executor],
         parameters=[robot_controllers],
         remappings=[
             ("~/robot_description", "/robot_description"),
@@ -122,8 +136,15 @@ def generate_launch_description():
         description='Start RViz (use_rviz:=false or USE_RVIZ=false for headless runs)'
     )
 
+    control_executor = DeclareLaunchArgument(
+        'control_executor',
+        default_value=_default_control_executor(),
+        description='Controller manager executor: single (default) or multi (CONTROL_EXECUTOR env override)'
+    )
+
     return LaunchDescription([
         pkg_description,
         use_rviz,
+        control_executor,
         OpaqueFunction(function=launch_setup),
     ])

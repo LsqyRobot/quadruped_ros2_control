@@ -1,7 +1,7 @@
 # v0.0.2 测试套件
 
 基于 pytest 的自动回归/功能测试，全部从仓库根目录通过 `scripts/run_tests.sh` 运行。
-共 **28 项**：16 项静态/契约 + 12 项 MuJoCo 4.2.0 实机集成（需 WSLg）。
+共 **29 项**：17 项静态/契约 + 12 项 MuJoCo 4.2.0 实机集成（需 WSLg）。
 
 ```bash
 cd ~/quadruped_ros2_control
@@ -20,9 +20,9 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
 | 文件 | 作用 |
 |---|---|
 | `conftest.py` | 会话级 `stack` fixture：一次性启动/停止 MuJoCo 4.2.0 + 控制栈；失败时清理 |
-| `harness.py` | `MujocoStack`：启停、`/control_input` 发布、`/joint_states`/IMU 采样、FSM 日志解析、`rt/sportmodestate` 只读探针、安全复位/重启；`control.log`/measurements 记录 |
-| `test_static_config.py` | 16 项：xacro/URDF 关节与链接、hardware 接口/传感器、controller_manager 与 FSM 控制器参数契约、IMU broadcaster、plugin XML、launch 参数、MuJoCo 4.2.0 运行时版本、外部 Go2 配置、4.2.0 patch 已应用 |
-| `test_mujoco_e2e.py` | 9 个测试函数（11 个收集项）：PASSIVE→FIXEDDOWN→FIXEDSTAND、FREE STAND、SWING TEST、BALANCE TEST、TROTTING 前进/后退/侧移×2/转向×2；含启动/版本/接口/话题频率检查 |
+| `harness.py` | `MujocoStack`：启停、可选 `control_executor=single|multi`（默认 single）、`/control_input` 发布、`/joint_states`/IMU 采样、FSM 日志解析、`rt/sportmodestate` 只读探针、安全复位/重启；`control.log`/measurements 记录 |
+| `test_static_config.py` | 17 项：xacro/URDF 关节与链接、hardware 接口/传感器、controller_manager 与 FSM 控制器参数契约、IMU broadcaster、plugin XML、launch 参数（`use_rviz`、`control_executor` 默认 single / `CONTROL_EXECUTOR=multi`）、MuJoCo 4.2.0 运行时版本、外部 Go2 配置、4.2.0 patch 已应用 |
+| `test_mujoco_e2e.py` | 9 个测试函数（11 个收集项）：PASSIVE→FIXEDDOWN→FIXEDSTAND、FREE STAND、SWING TEST、BALANCE TEST、TROTTING 前进/后退/侧移×2/转向×2；含启动/版本/接口/话题频率与默认 SingleThreadedExecutor 检查 |
 | `test_keyboard_teleop.py` | 真实 `keyboard_input` 节点经 `script(1)` 伪终端运行：`2,2,4,W×10,Space,2`，验证 FSM 切换与前进位移 |
 | `../pytest.ini` | `testpaths`、Markers（`integration`） |
 
@@ -65,3 +65,13 @@ use_rviz:=false` 启动 v0.0.2 的 Conan/4.2.0 栈；因此测试验证的是实
 - 只测 Go2 默认场景与中等/安全输入；无长时间耐久、故障注入与 C++ 单元测试。
 - `test_01` 的 `ldd`/构建路径检查假设默认 `~/quadruped_deps` 且用 Conan 流程；
   旧 `/opt` 回退环境不属于 v0.0.2 的验收范围。
+
+## Executor / CPU 基准（不在 pytest 内）
+
+- 默认 `control_executor=single`（仓库内 `quadruped_control_node`）；pytest `test_01`
+  断言日志含 `Controller manager executor: single (SingleThreadedExecutor)`。
+- 对比基准：`bash scripts/run_executor_cpu_benchmark.sh --runs 3`（6 trials，约 4 分钟；
+  ROS domain 44），日志 `build/executor_cpu/`，方法/结果见
+  `../docs/validation/v0.0.2/executor_cpu_comparison.md`。
+- 运行中任意时刻可 `python3 scripts/cpu_monitor.py --duration 30` 获取 1 行/秒 CPU；
+  它不属于 pytest，不会改变测试的 CPU 时序。

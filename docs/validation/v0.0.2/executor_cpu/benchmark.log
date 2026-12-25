@@ -1,0 +1,168 @@
+# Go2 controller_manager executor CPU benchmark trial
+# trial=single_run1 executor=single run=1
+# units: process % = one logical CPU; host % = all 24 CPUs
+=== trial 1/6: executor=single run=1 ===
+startup done in 10.3s; state=passive
+fixed stand ready; state=fixed stand
+--- phase=stand seconds=8 zero input ---
+[single_run1 phase=stand t=1s] [cpu] t=1.01s controller=35.73% sim=32.75% rsp= 8.93% launch= 0.00% control=44.66% stack=77.41% host= 2.93% ctrl_threads=22
+[single_run1 phase=stand t=2s] [cpu] t=1.01s controller=33.76% sim=31.77% rsp= 6.95% launch= 0.00% control=40.71% stack=72.48% host= 2.56% ctrl_threads=22
+[single_run1 phase=stand t=3s] [cpu] t=1.01s controller=36.70% sim=33.73% rsp= 9.92% launch= 0.00% control=46.62% stack=80.35% host= 2.32% ctrl_threads=22
+[single_run1 phase=stand t=4s] [cpu] t=1.01s controller=37.70% sim=34.72% rsp= 9.92% launch= 0.00% control=47.62% stack=82.34% host= 2.41% ctrl_threads=22
+[single_run1 phase=stand t=5s] [cpu] t=1.01s controller=32.79% sim=30.80% rsp= 7.95% launch= 0.00% control=40.74% stack=71.54% host= 2.27% ctrl_threads=22
+[single_run1 phase=stand t=6s] [cpu] t=1.01s controller=37.80% sim=35.81% rsp= 9.95% launch= 0.00% control=47.74% stack=83.55% host= 2.29% ctrl_threads=22
+[single_run1 phase=stand t=7s] [cpu] t=1.00s controller=33.84% sim=31.84% rsp= 7.96% launch= 0.00% control=41.80% stack=73.64% host= 2.11% ctrl_threads=22
+[single_run1 phase=stand t=8s] [cpu] t=1.01s controller=35.73% sim=33.74% rsp= 8.93% launch= 0.00% control=44.66% stack=78.40% host= 2.28% ctrl_threads=22
+phase=stand end: state=fixed stand roll=+0.000 pitch=-0.027 valid=True
+--- phase=trot seconds=8 ly=0.25 forward ---
+[single_run1 phase=trot t=1s] [cpu] t=1.01s controller=37.65% sim=30.71% rsp= 7.93% launch= 0.00% control=45.57% stack=76.29% host= 2.35% ctrl_threads=22
+[single_run1 phase=trot t=2s] [cpu] t=1.01s controller=38.71% sim=31.76% rsp= 7.94% launch= 0.00% control=46.65% stack=78.42% host= 2.12% ctrl_threads=22
+[single_run1 phase=trot t=3s] [cpu] t=1.01s controller=40.71% sim=32.76% rsp= 8.94% launch= 0.00% control=49.64% stack=82.41% host= 2.12% ctrl_threads=22
+[single_run1 phase=trot t=4s] [cpu] t=1.01s controller=37.72% sim=30.77% rsp= 7.94% launch= 0.00% control=45.66% stack=76.44% host= 2.11% ctrl_threads=22
+[single_run1 phase=trot t=5s] [cpu] t=1.01s controller=42.67% sim=33.74% rsp= 8.93% launch= 0.00% control=51.60% stack=85.34% host= 2.70% ctrl_threads=22
+[single_run1 phase=trot t=6s] [cpu] t=1.01s controller=40.77% sim=34.80% rsp= 9.94% launch= 0.00% control=50.71% stack=85.51% host= 2.37% ctrl_threads=22
+[single_run1 phase=trot t=7s] [cpu] t=1.01s controller=38.67% sim=31.73% rsp= 6.94% launch= 0.00% control=45.61% stack=77.34% host= 2.44% ctrl_threads=22
+[single_run1 phase=trot t=8s] [cpu] t=1.01s controller=43.65% sim=34.72% rsp= 9.92% launch= 0.00% control=53.57% stack=88.29% host= 2.86% ctrl_threads=22
+phase=trot end: state=trotting roll=-0.015 pitch=+0.001 valid=True
+trial end: state=fixed stand valid=True
+
+# Go2 controller_manager executor CPU benchmark trial
+# trial=multi_run1 executor=multi run=1
+# units: process % = one logical CPU; host % = all 24 CPUs
+=== trial 2/6: executor=multi run=1 ===
+startup done in 8.9s; state=passive
+fixed stand ready; state=fixed stand
+--- phase=stand seconds=8 zero input ---
+[multi_run1 phase=stand t=1s] [cpu] t=1.01s controller=31.82% sim=29.83% rsp= 6.96% launch= 0.00% control=38.78% stack=68.61% host= 2.15% ctrl_threads=45
+[multi_run1 phase=stand t=2s] [cpu] t=1.01s controller=37.74% sim=34.76% rsp= 8.94% launch= 0.00% control=46.68% stack=81.44% host= 2.86% ctrl_threads=45
+[multi_run1 phase=stand t=3s] [cpu] t=1.01s controller=35.81% sim=32.82% rsp= 8.95% launch= 0.00% control=44.76% stack=77.58% host= 2.86% ctrl_threads=45
+[multi_run1 phase=stand t=4s] [cpu] t=1.01s controller=34.78% sim=30.81% rsp= 7.95% launch= 0.00% control=42.73% stack=73.54% host= 2.44% ctrl_threads=45
+[multi_run1 phase=stand t=5s] [cpu] t=1.01s controller=38.73% sim=33.77% rsp= 8.94% launch= 0.00% control=47.67% stack=81.44% host= 1.99% ctrl_threads=45
+[multi_run1 phase=stand t=6s] [cpu] t=1.01s controller=31.84% sim=28.85% rsp= 6.96% launch= 0.00% control=38.80% stack=67.66% host= 1.86% ctrl_threads=45
+[multi_run1 phase=stand t=7s] [cpu] t=1.01s controller=36.76% sim=33.78% rsp= 7.95% launch= 0.00% control=44.71% stack=78.48% host= 2.16% ctrl_threads=45
+[multi_run1 phase=stand t=8s] [cpu] t=1.01s controller=35.79% sim=30.82% rsp= 8.95% launch= 0.00% control=44.74% stack=75.56% host= 2.20% ctrl_threads=45
+phase=stand end: state=fixed stand roll=-0.000 pitch=-0.027 valid=True
+--- phase=trot seconds=8 ly=0.25 forward ---
+[multi_run1 phase=trot t=1s] [cpu] t=1.01s controller=39.70% sim=31.76% rsp= 7.94% launch= 0.00% control=47.64% stack=79.39% host= 2.45% ctrl_threads=45
+[multi_run1 phase=trot t=2s] [cpu] t=1.01s controller=42.74% sim=32.80% rsp= 8.95% launch= 0.00% control=51.69% stack=84.49% host= 2.70% ctrl_threads=45
+[multi_run1 phase=trot t=3s] [cpu] t=1.01s controller=38.74% sim=32.78% rsp= 7.95% launch= 0.00% control=46.68% stack=79.46% host= 2.12% ctrl_threads=45
+[multi_run1 phase=trot t=4s] [cpu] t=1.01s controller=41.74% sim=33.79% rsp= 8.94% launch= 0.00% control=50.68% stack=84.47% host= 2.08% ctrl_threads=45
+[multi_run1 phase=trot t=5s] [cpu] t=1.01s controller=37.79% sim=30.83% rsp= 6.96% launch= 0.00% control=44.76% stack=75.59% host= 2.11% ctrl_threads=45
+[multi_run1 phase=trot t=6s] [cpu] t=1.01s controller=40.73% sim=33.78% rsp= 8.94% launch= 0.00% control=49.67% stack=83.45% host= 2.90% ctrl_threads=45
+[multi_run1 phase=trot t=7s] [cpu] t=1.01s controller=39.75% sim=32.79% rsp= 8.94% launch= 0.00% control=48.69% stack=81.48% host= 2.78% ctrl_threads=45
+[multi_run1 phase=trot t=8s] [cpu] t=1.01s controller=39.73% sim=32.78% rsp= 7.95% launch= 0.00% control=47.68% stack=80.46% host= 1.99% ctrl_threads=45
+phase=trot end: state=trotting roll=-0.013 pitch=+0.001 valid=True
+trial end: state=fixed stand valid=True
+
+# Go2 controller_manager executor CPU benchmark trial
+# trial=multi_run2 executor=multi run=2
+# units: process % = one logical CPU; host % = all 24 CPUs
+=== trial 3/6: executor=multi run=2 ===
+startup done in 9.4s; state=passive
+fixed stand ready; state=fixed stand
+--- phase=stand seconds=8 zero input ---
+[multi_run2 phase=stand t=1s] [cpu] t=1.01s controller=35.79% sim=33.80% rsp= 7.95% launch= 0.00% control=43.74% stack=77.55% host= 2.32% ctrl_threads=45
+[multi_run2 phase=stand t=2s] [cpu] t=1.01s controller=33.81% sim=32.81% rsp= 8.95% launch= 0.00% control=42.76% stack=75.57% host= 2.44% ctrl_threads=45
+[multi_run2 phase=stand t=3s] [cpu] t=1.00s controller=30.85% sim=30.85% rsp= 7.96% launch= 0.00% control=38.82% stack=69.67% host= 2.57% ctrl_threads=45
+[multi_run2 phase=stand t=4s] [cpu] t=1.01s controller=34.82% sim=34.82% rsp= 8.95% launch= 0.00% control=43.77% stack=78.58% host= 2.49% ctrl_threads=45
+[multi_run2 phase=stand t=5s] [cpu] t=1.01s controller=33.83% sim=31.84% rsp= 7.96% launch= 0.00% control=41.79% stack=73.63% host= 2.28% ctrl_threads=45
+[multi_run2 phase=stand t=6s] [cpu] t=1.01s controller=36.79% sim=34.81% rsp= 7.96% launch= 0.00% control=44.75% stack=79.55% host= 2.61% ctrl_threads=45
+[multi_run2 phase=stand t=7s] [cpu] t=1.00s controller=30.88% sim=30.88% rsp= 7.97% launch= 0.00% control=38.85% stack=69.73% host= 2.44% ctrl_threads=45
+[multi_run2 phase=stand t=8s] [cpu] t=1.00s controller=33.93% sim=32.93% rsp= 7.98% launch= 0.00% control=41.91% stack=74.85% host= 2.74% ctrl_threads=45
+phase=stand end: state=fixed stand roll=-0.000 pitch=-0.027 valid=True
+--- phase=trot seconds=8 ly=0.25 forward ---
+[multi_run2 phase=trot t=1s] [cpu] t=1.00s controller=40.85% sim=35.87% rsp= 9.96% launch= 0.00% control=50.82% stack=86.69% host= 2.79% ctrl_threads=45
+[multi_run2 phase=trot t=2s] [cpu] t=1.00s controller=37.82% sim=30.86% rsp= 7.96% launch= 0.00% control=45.79% stack=76.64% host= 2.12% ctrl_threads=45
+[multi_run2 phase=trot t=3s] [cpu] t=1.00s controller=41.83% sim=35.85% rsp= 7.97% launch= 0.00% control=49.80% stack=85.65% host= 2.79% ctrl_threads=45
+[multi_run2 phase=trot t=4s] [cpu] t=1.00s controller=36.85% sim=31.87% rsp= 7.97% launch= 0.00% control=44.81% stack=76.68% host= 2.24% ctrl_threads=45
+[multi_run2 phase=trot t=5s] [cpu] t=1.01s controller=37.72% sim=32.76% rsp= 7.94% launch= 0.00% control=45.66% stack=78.42% host= 2.77% ctrl_threads=45
+[multi_run2 phase=trot t=6s] [cpu] t=1.01s controller=43.43% sim=36.52% rsp= 8.88% launch= 0.00% control=52.32% stack=88.84% host= 3.22% ctrl_threads=45
+[multi_run2 phase=trot t=7s] [cpu] t=1.01s controller=35.56% sim=30.62% rsp= 7.90% launch= 0.00% control=43.47% stack=74.09% host= 2.22% ctrl_threads=45
+[multi_run2 phase=trot t=8s] [cpu] t=1.01s controller=37.50% sim=32.57% rsp= 7.89% launch= 0.00% control=45.40% stack=77.96% host= 2.27% ctrl_threads=45
+phase=trot end: state=trotting roll=-0.017 pitch=+0.002 valid=True
+trial end: state=fixed stand valid=True
+
+# Go2 controller_manager executor CPU benchmark trial
+# trial=single_run2 executor=single run=2
+# units: process % = one logical CPU; host % = all 24 CPUs
+=== trial 4/6: executor=single run=2 ===
+startup done in 9.0s; state=passive
+fixed stand ready; state=fixed stand
+--- phase=stand seconds=8 zero input ---
+[single_run2 phase=stand t=1s] [cpu] t=1.01s controller=36.81% sim=32.83% rsp= 8.95% launch= 0.00% control=45.76% stack=78.59% host= 3.51% ctrl_threads=22
+[single_run2 phase=stand t=2s] [cpu] t=1.01s controller=32.77% sim=31.77% rsp= 6.95% launch= 0.00% control=39.72% stack=71.49% host= 3.58% ctrl_threads=22
+[single_run2 phase=stand t=3s] [cpu] t=1.01s controller=33.75% sim=31.77% rsp= 7.94% launch= 0.00% control=41.69% stack=73.46% host= 3.33% ctrl_threads=22
+[single_run2 phase=stand t=4s] [cpu] t=1.01s controller=35.69% sim=31.72% rsp= 8.92% launch= 0.00% control=44.61% stack=76.33% host= 3.53% ctrl_threads=22
+[single_run2 phase=stand t=5s] [cpu] t=1.01s controller=35.65% sim=30.70% rsp= 7.92% launch= 0.00% control=43.58% stack=74.28% host= 3.49% ctrl_threads=22
+[single_run2 phase=stand t=6s] [cpu] t=1.01s controller=35.65% sim=33.67% rsp= 7.92% launch= 0.00% control=43.57% stack=77.24% host= 4.17% ctrl_threads=22
+[single_run2 phase=stand t=7s] [cpu] t=1.00s controller=31.86% sim=29.87% rsp= 6.97% launch= 0.00% control=38.83% stack=68.70% host= 3.13% ctrl_threads=22
+[single_run2 phase=stand t=8s] [cpu] t=1.01s controller=36.75% sim=34.77% rsp= 9.93% launch= 0.00% control=46.69% stack=81.45% host= 3.95% ctrl_threads=22
+phase=stand end: state=fixed stand roll=+0.000 pitch=-0.027 valid=True
+--- phase=trot seconds=8 ly=0.25 forward ---
+[single_run2 phase=trot t=1s] [cpu] t=1.01s controller=36.79% sim=30.82% rsp= 6.96% launch= 0.00% control=43.75% stack=74.57% host= 3.82% ctrl_threads=22
+[single_run2 phase=trot t=2s] [cpu] t=1.01s controller=41.57% sim=33.65% rsp= 8.91% launch= 0.00% control=50.47% stack=84.12% host= 4.41% ctrl_threads=22
+[single_run2 phase=trot t=3s] [cpu] t=1.01s controller=40.61% sim=31.69% rsp= 7.92% launch= 0.00% control=48.53% stack=80.22% host= 4.38% ctrl_threads=22
+[single_run2 phase=trot t=4s] [cpu] t=1.01s controller=38.61% sim=32.67% rsp= 7.92% launch= 0.00% control=46.53% stack=79.20% host= 4.29% ctrl_threads=22
+[single_run2 phase=trot t=5s] [cpu] t=1.01s controller=39.65% sim=31.72% rsp= 7.93% launch= 0.00% control=47.58% stack=79.30% host= 3.98% ctrl_threads=22
+[single_run2 phase=trot t=6s] [cpu] t=1.01s controller=39.77% sim=32.81% rsp= 7.95% launch= 0.00% control=47.72% stack=80.52% host= 4.31% ctrl_threads=22
+[single_run2 phase=trot t=7s] [cpu] t=1.01s controller=38.76% sim=31.81% rsp= 7.95% launch= 0.00% control=46.72% stack=78.52% host= 4.42% ctrl_threads=22
+[single_run2 phase=trot t=8s] [cpu] t=1.01s controller=43.77% sim=35.81% rsp= 8.95% launch= 0.00% control=52.73% stack=88.54% host= 4.29% ctrl_threads=22
+phase=trot end: state=trotting roll=-0.014 pitch=+0.001 valid=True
+trial end: state=fixed stand valid=True
+
+# Go2 controller_manager executor CPU benchmark trial
+# trial=single_run3 executor=single run=3
+# units: process % = one logical CPU; host % = all 24 CPUs
+=== trial 5/6: executor=single run=3 ===
+startup done in 9.2s; state=passive
+fixed stand ready; state=fixed stand
+--- phase=stand seconds=8 zero input ---
+[single_run3 phase=stand t=1s] [cpu] t=1.01s controller=32.78% sim=31.78% rsp= 8.94% launch= 0.00% control=41.71% stack=73.50% host= 9.16% ctrl_threads=22
+[single_run3 phase=stand t=2s] [cpu] t=1.01s controller=34.77% sim=31.79% rsp= 7.95% launch= 0.00% control=42.72% stack=74.50% host= 9.75% ctrl_threads=22
+[single_run3 phase=stand t=3s] [cpu] t=1.01s controller=38.71% sim=36.73% rsp= 9.93% launch= 0.00% control=48.64% stack=85.36% host=10.30% ctrl_threads=22
+[single_run3 phase=stand t=4s] [cpu] t=1.01s controller=35.75% sim=34.75% rsp= 8.94% launch= 0.00% control=44.68% stack=79.43% host=10.63% ctrl_threads=22
+[single_run3 phase=stand t=5s] [cpu] t=1.01s controller=36.76% sim=33.78% rsp= 9.94% launch= 0.00% control=46.70% stack=80.48% host=10.47% ctrl_threads=22
+[single_run3 phase=stand t=6s] [cpu] t=1.01s controller=36.75% sim=33.77% rsp= 8.94% launch= 0.00% control=45.69% stack=79.46% host=10.60% ctrl_threads=22
+[single_run3 phase=stand t=7s] [cpu] t=1.01s controller=33.77% sim=31.78% rsp= 7.95% launch= 0.00% control=41.72% stack=73.50% host= 9.94% ctrl_threads=22
+[single_run3 phase=stand t=8s] [cpu] t=1.01s controller=36.78% sim=33.80% rsp= 8.95% launch= 0.00% control=45.73% stack=79.53% host= 9.94% ctrl_threads=22
+phase=stand end: state=fixed stand roll=-0.000 pitch=-0.027 valid=True
+--- phase=trot seconds=8 ly=0.25 forward ---
+[single_run3 phase=trot t=1s] [cpu] t=1.01s controller=37.77% sim=31.81% rsp= 6.96% launch= 0.00% control=44.73% stack=76.54% host= 9.19% ctrl_threads=22
+[single_run3 phase=trot t=2s] [cpu] t=1.01s controller=38.74% sim=31.79% rsp= 8.94% launch= 0.00% control=47.68% stack=79.47% host= 8.57% ctrl_threads=22
+[single_run3 phase=trot t=3s] [cpu] t=1.01s controller=40.76% sim=33.80% rsp= 8.95% launch= 0.00% control=49.71% stack=83.51% host= 9.64% ctrl_threads=22
+[single_run3 phase=trot t=4s] [cpu] t=1.00s controller=37.82% sim=31.85% rsp= 7.96% launch= 0.00% control=45.78% stack=77.63% host= 9.23% ctrl_threads=22
+[single_run3 phase=trot t=5s] [cpu] t=1.01s controller=41.79% sim=34.82% rsp= 8.95% launch= 0.00% control=50.74% stack=85.56% host=10.35% ctrl_threads=22
+[single_run3 phase=trot t=6s] [cpu] t=1.01s controller=36.80% sim=30.83% rsp= 6.96% launch= 0.00% control=43.76% stack=74.59% host= 9.57% ctrl_threads=22
+[single_run3 phase=trot t=7s] [cpu] t=1.01s controller=40.70% sim=31.77% rsp= 8.93% launch= 0.00% control=49.64% stack=81.40% host= 9.66% ctrl_threads=22
+[single_run3 phase=trot t=8s] [cpu] t=1.01s controller=39.75% sim=32.80% rsp= 9.94% launch= 0.00% control=49.69% stack=82.49% host= 9.99% ctrl_threads=22
+phase=trot end: state=trotting roll=-0.009 pitch=+0.001 valid=True
+trial end: state=fixed stand valid=True
+
+# Go2 controller_manager executor CPU benchmark trial
+# trial=multi_run3 executor=multi run=3
+# units: process % = one logical CPU; host % = all 24 CPUs
+=== trial 6/6: executor=multi run=3 ===
+startup done in 9.4s; state=passive
+fixed stand ready; state=fixed stand
+--- phase=stand seconds=8 zero input ---
+[multi_run3 phase=stand t=1s] [cpu] t=1.01s controller=35.81% sim=31.83% rsp= 8.95% launch= 0.00% control=44.76% stack=76.59% host=10.63% ctrl_threads=45
+[multi_run3 phase=stand t=2s] [cpu] t=1.01s controller=37.65% sim=32.70% rsp= 8.92% launch= 0.00% control=46.57% stack=79.27% host= 9.98% ctrl_threads=45
+[multi_run3 phase=stand t=3s] [cpu] t=1.01s controller=33.71% sim=31.73% rsp= 6.94% launch= 0.00% control=40.65% stack=72.38% host=11.03% ctrl_threads=45
+[multi_run3 phase=stand t=4s] [cpu] t=1.01s controller=34.65% sim=32.67% rsp= 7.92% launch= 0.00% control=42.56% stack=75.23% host=11.56% ctrl_threads=45
+[multi_run3 phase=stand t=5s] [cpu] t=1.01s controller=36.79% sim=32.82% rsp= 8.95% launch= 0.00% control=45.74% stack=78.56% host=12.15% ctrl_threads=45
+[multi_run3 phase=stand t=6s] [cpu] t=1.00s controller=32.84% sim=30.85% rsp= 7.96% launch= 0.00% control=40.80% stack=71.66% host=11.56% ctrl_threads=45
+[multi_run3 phase=stand t=7s] [cpu] t=1.01s controller=34.80% sim=31.81% rsp= 7.95% launch= 0.00% control=42.75% stack=74.56% host=11.46% ctrl_threads=45
+[multi_run3 phase=stand t=8s] [cpu] t=1.01s controller=35.81% sim=33.82% rsp= 8.95% launch= 0.00% control=44.77% stack=78.59% host=11.73% ctrl_threads=45
+phase=stand end: state=fixed stand roll=-0.000 pitch=-0.027 valid=True
+--- phase=trot seconds=8 ly=0.25 forward ---
+[multi_run3 phase=trot t=1s] [cpu] t=1.01s controller=39.66% sim=31.73% rsp= 7.93% launch= 0.00% control=47.59% stack=79.32% host=12.48% ctrl_threads=45
+[multi_run3 phase=trot t=2s] [cpu] t=1.01s controller=41.66% sim=33.73% rsp= 8.93% launch= 0.00% control=50.59% stack=84.31% host=10.22% ctrl_threads=45
+[multi_run3 phase=trot t=3s] [cpu] t=1.01s controller=38.74% sim=30.80% rsp= 6.95% launch= 0.00% control=45.70% stack=76.49% host= 9.88% ctrl_threads=45
+[multi_run3 phase=trot t=4s] [cpu] t=1.01s controller=41.62% sim=34.68% rsp= 8.92% launch= 0.00% control=50.54% stack=85.22% host=10.46% ctrl_threads=45
+[multi_run3 phase=trot t=5s] [cpu] t=1.01s controller=38.75% sim=31.80% rsp= 7.95% launch= 0.00% control=46.70% stack=78.49% host=11.90% ctrl_threads=45
+[multi_run3 phase=trot t=6s] [cpu] t=1.01s controller=39.69% sim=32.74% rsp= 7.94% launch= 0.00% control=47.63% stack=80.37% host=11.85% ctrl_threads=45
+[multi_run3 phase=trot t=7s] [cpu] t=1.01s controller=40.70% sim=34.75% rsp= 8.94% launch= 0.00% control=49.64% stack=84.39% host=10.91% ctrl_threads=45
+[multi_run3 phase=trot t=8s] [cpu] t=1.01s controller=38.75% sim=31.80% rsp= 6.96% launch= 0.00% control=45.71% stack=77.51% host=11.78% ctrl_threads=45
+phase=trot end: state=trotting roll=-0.019 pitch=+0.001 valid=True
+trial end: state=fixed stand valid=True
+

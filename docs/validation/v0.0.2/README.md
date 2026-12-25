@@ -10,15 +10,16 @@
 
 | 验收项 | 结果 | 证据 |
 |---|---|---|
-| 完整 pytest 套件 `bash scripts/run_tests.sh` | **28 passed, 0 failed** — 16 静态/契约 + 12 MuJoCo 4.2.0 集成 | [pytest.log](pytest.log)、[measurements.jsonl](measurements.jsonl)、[session_logs/](session_logs/) |
-| 保留的 smoke 验收 `bash scripts/verify_mujoco_sim.sh` | **20 / 20 PASS**，33.3 s | [verify_mujoco_sim.log](verify_mujoco_sim.log)、[verify_summary.json](verify_summary.json) |
+| 完整 pytest 套件 `bash scripts/run_tests.sh` | **29 passed, 0 failed** — 17 静态/契约 + 12 MuJoCo 4.2.0 集成 | [pytest.log](pytest.log)、[measurements.jsonl](measurements.jsonl)、[session_logs/](session_logs/) |
+| Executor CPU A/B（追加） | single 线程 45→22，CPU 基本持平（stand stack 76.96% vs 75.43%；trot 80.68% vs 80.83% 单核） | [executor_cpu_comparison.md](executor_cpu_comparison.md)、[executor_cpu/](executor_cpu/) |
+| 保留的 smoke 验收 `bash scripts/verify_mujoco_sim.sh` | **20 / 20 PASS**，34.5 s | [verify_mujoco_sim.log](verify_mujoco_sim.log)、[verify_summary.json](verify_summary.json) |
 | Conan 最小消费者 `bash scripts/conan_verify.sh` | **PASS** | [conan_verify.log](conan_verify.log) |
 | 运行时链接 / CMake cache | `libmujoco.so.4.2.0`、`libddsc*` 全部来自 `~/.conan2/p/b/...`；`*_DIR=build/conan` | [runtime_linkage.txt](runtime_linkage.txt) |
 | MuJoCo 4.2.0 构建 / 模型 / GUI / E2E | 适配补丁构建成功；模型统计一致；窗口可见；E2E 通过 | [mujoco_4_2_0_upgrade.md](mujoco_4_2_0_upgrade.md) 及原始日志 |
 | `source scripts/env.sh`（bash 与 zsh） | `mj_versionString=4.2.0`，`/opt` 旧路径已从 `LD_LIBRARY_PATH` 移除 | [runtime_linkage.txt](runtime_linkage.txt)（bash）；zsh 见下文 |
 
-最终 pytest 汇总：`28 passed, 1 warning`（242.48 s，约 4 分 02 秒；唯一 warning 是 ROS2 xacro
-在 Python 3.11 上的私有变量提示，非测试失败）。完整 28 行 PASS 列表见
+最终 pytest 汇总：`29 passed, 1 warning`（241.22 s，约 4 分 01 秒；唯一 warning 是 ROS2 xacro
+在 Python 3.11 上的私有变量提示，非测试失败）。完整 29 行 PASS 列表见
 [pytest.log](pytest.log)。日志中 `PYTEST_RC=0`。
 
 ## 1. 复现命令
@@ -36,22 +37,25 @@ bash scripts/build.sh          # colcon + Conan toolchain，6 个包
 bash scripts/run_tests.sh       # pytest：ROS domain 43，约 4–5 分钟
 bash scripts/verify_mujoco_sim.sh   # 20 项 smoke：ROS domain 42
 bash scripts/conan_verify.sh    # Conan 最小消费者验证
+bash scripts/run_executor_cpu_benchmark.sh --runs 3  # executor A/B；ROS domain 44
 ```
 
 `run_tests.sh` / `verify_mujoco_sim.sh` 都会自行启停 MuJoCo + 控制栈；前提是
 `DISPLAY` 可用且没有其它 `unitree_mujoco` 在运行。日志/测量写入
 `build/test_v002/` 与 `build/verify_v002/`，其中本次关键文件已复制到本目录。
 
-## 2. pytest 套件（28 项）
+## 2. pytest 套件（29 项）
 
 测试设计/覆盖见 [`tests/README.md`](../../../tests/README.md)。简单说：
 
-- **16 项静态/契约**（`tests/test_static_config.py`）：xacro 展开的 Go2 运动链、
+- **17 项静态/契约**（`tests/test_static_config.py`）：xacro 展开的 Go2 运动链、
   `<ros2_control>` 的 12 关节 5 命令/3 状态接口 + IMU/足力/里程计传感器接口、
   controller_manager/FSM 控制器配置契约、IMU broadcaster、两个 plugin XML、
-  `mujoco.launch.py` 参数与 `USE_RVIZ=false` 系列、已加载 MuJoCo 4.2.0、外部 Go2
-  配置、4.2.0 patch 反向应用检查。
-- **12 项 MuJoCo 4.2.0 集成**：启动/版本/链接/话题频率；PASSIVE → FIXEDDOWN →
+  `mujoco.launch.py` 参数与 `USE_RVIZ=false` 系列、`control_executor` 默认
+  single 与 `CONTROL_EXECUTOR=multi` 覆盖、已加载 MuJoCo 4.2.0、外部 Go2 配置、
+  4.2.0 patch 反向应用检查。
+- **12 项 MuJoCo 4.2.0 集成**：启动/版本/链接/话题频率（含默认 SingleThreadedExecutor
+  日志）；PASSIVE → FIXEDDOWN →
   FIXEDSTAND；FREE STAND（高度/俯仰/横滚/ yaw 输入）；SWING TEST 右前腿；
   BALANCE TEST 身体控制；TROTTING 前进/后退/左右侧移/左右转向；真实
   `keyboard_input` 节点经 `script(1)` PTY 遥控。
@@ -66,12 +70,12 @@ bash scripts/conan_verify.sh    # Conan 最小消费者验证
 
 | 方向 / 输入 | dx_body (m) | dy_body (m) | yaw start → end (rad) | roll / pitch (rad) | z (m) | avg_abs_qdot (rad/s) | avg gyro z (rad/s) |
 |---|---:|---:|---|---|---:|---:|---:|
-| 前进 ly=+0.25 × 3.0 s | +0.383 | +0.007 | -0.000 → +0.004 | -0.019 / -0.004 | 0.398 | 1.19 | +0.000 |
-| 后退 ly=−0.25 × 3.0 s | -0.388 | +0.030 | -0.000 → +0.001 | -0.003 / +0.018 | 0.399 | 1.20 | -0.002 |
-| 侧移右 lx=+0.35 × 1.8 s | -0.007 | -0.280 | -0.000 → +0.002 | -0.008 / +0.011 | 0.399 | 1.18 | +0.001 |
-| 侧移左 lx=−0.35 × 1.8 s | +0.036 | +0.262 | -0.000 → -0.005 | +0.022 / -0.003 | 0.400 | 1.15 | +0.002 |
-| 转向左 rx=+0.45 × 1.2 s | +0.014 | -0.011 | -0.000 → -0.092 | +0.002 / +0.010 | 0.398 | 0.82 | -0.059 |
-| 转向右 rx=−0.45 × 1.2 s | +0.016 | -0.002 | -0.000 → +0.086 | +0.002 / +0.009 | 0.397 | 0.81 | +0.065 |
+| 前进 ly=+0.25 × 3.0 s | +0.381 | +0.006 | -0.000 → +0.004 | -0.016 / -0.002 | 0.400 | 1.20 | -0.001 |
+| 后退 ly=−0.25 × 3.0 s | -0.373 | +0.020 | -0.000 → +0.001 | -0.009 / +0.012 | 0.399 | 1.17 | -0.002 |
+| 侧移右 lx=+0.35 × 1.8 s | -0.008 | -0.278 | -0.000 → +0.002 | -0.006 / +0.011 | 0.400 | 1.17 | +0.001 |
+| 侧移左 lx=−0.35 × 1.8 s | +0.039 | +0.264 | -0.000 → -0.005 | +0.026 / -0.005 | 0.400 | 1.15 | +0.003 |
+| 转向左 rx=+0.45 × 1.2 s | +0.012 | -0.011 | -0.000 → -0.089 | +0.002 / +0.010 | 0.398 | 0.81 | -0.057 |
+| 转向右 rx=−0.45 × 1.2 s | +0.018 | -0.004 | -0.000 → +0.096 | +0.002 / +0.009 | 0.397 | 0.83 | +0.074 |
 
 说明：`dx_body`/`dy_body` 是从基座 odom 世界位移旋转到起始 yaw 的 body frame；
 `yaw_start→yaw_end` 是 IMU 的 `atan2` yaw（运动停止时刻）；`avg_qdot` 是 `/joint_states`
@@ -102,23 +106,41 @@ bash scripts/conan_verify.sh    # Conan 最小消费者验证
 bash scripts/run_tests.sh -m "not integration"
 ```
 
-本次 `16 passed, 12 deselected`（约 1 秒，xacro 同一 warning）。可用于改 xacro /
+本次 `17 passed, 12 deselected`（约 1 秒，xacro 同一 warning）。可用于改 xacro /
 配置后快速契约检查；无需启动仿真（但仍需已 build 的 ROS 环境）。
+
+### 2.4 SingleThreadedExecutor 与 CPU 对比（追加）
+
+- v0.0.2 默认 executor 改为仓库自建 `quadruped_control_node` 的
+  **SingleThreadedExecutor**（`controller_manager` 2.54.4 官方 `ros2_control_node`
+  的副本，加 `--executor single|multi`；1000 Hz 更新线程逻辑不变）。`test_01`
+  断言日志含 `Controller manager executor: single (SingleThreadedExecutor)`；
+  `control_executor:=multi` / `CONTROL_EXECUTOR=multi` 可回退。
+- A/B 基准：同一二进制、3 trials/arm、每 trial 8 s FIXEDSTAND + 8 s TROTTING 前进，
+  1 s 采样；原始日志 [executor_cpu/](executor_cpu/)，方法/完整表格见
+  [executor_cpu_comparison.md](executor_cpu_comparison.md)。
+- 结果：single 的明确收益是 controller 线程数 **45→22**；**CPU 基本持平**
+  （FIXEDSTAND 整栈 76.96% vs 75.43%；TROTTING 80.68% vs 80.83%，占单核，n=24，
+  差异在 ±1–2 pp 噪声内；controller 35.38/39.76 vs 34.83/39.67）。1000 Hz 更新线程、
+  `unitree_mujoco`（~32% 单核）与 `robot_state_publisher`（~8% 单核）是大头，
+  executor 只处理轻量回调。不要把它宣传为“大幅降低 CPU”。
+- 追加后全量 pytest **29 passed**（17 静态 + 12 集成，single 默认），20 项 smoke
+  仍 20/20 PASS（single 默认）。
 
 ## 3. 20 项 smoke 验收
 
-`bash scripts/verify_mujoco_sim.sh` — **20 / 20 PASS**，2026-12-25T23:10:44Z 至
-23:11:18Z（33.3 s；本地时间 2026-12-26 07:10–07:11 CST），ROS domain 42。日志：
+`bash scripts/verify_mujoco_sim.sh` — **20 / 20 PASS**，2026-12-25T23:34:24Z 至
+23:34:59Z（34.5 s；本地时间 2026-12-26 07:34 CST），ROS domain 42。日志：
 [verify_mujoco_sim.log](verify_mujoco_sim.log)；机器可读结果：
 [verify_summary.json](verify_summary.json)。关键指标：
 
 | 指标 | 实测 |
 |---|---|
-| `/joint_states` → 24.9 Hz，IMU → 23.9 Hz（阈值 >20 Hz） | 通过 |
+| `/joint_states` → 24.8 Hz，IMU → 23.8 Hz（阈值 >20 Hz） | 通过 |
 | 初始俯卧 → FIXEDSTAND | `z 0.117 → 0.386 m`；`pitch −0.030 rad` |
-| FIXEDSTAND 12 关节姿态 | 全部在 `stand_pos` 容差内；平均 \|q̇\| = 0.084 rad/s |
-| TROTTING 平均 \|q̇\| | 1.173 rad/s（阈值 >0.5） |
-| 前进位移（3 s, ly=0.25） | **+0.379 m**（dx +0.379, dy +0.014）；trot 后 `z=0.401 m` |
+| FIXEDSTAND 12 关节姿态 | 全部在 `stand_pos` 容差内；平均 \|q̇\| = 0.086 rad/s |
+| TROTTING 平均 \|q̇\| | 1.189 rad/s（阈值 >0.5） |
+| 前进位移（3 s, ly=0.25） | **+0.371 m**（dx +0.370, dy +0.020）；trot 后 `z=0.401 m` |
 | 回 FIXEDSTAND | 12 关节再次满足站立姿态；`z=0.390 m` |
 | FSM 顺序 | passive → fixed down → fixed stand → trotting → fixed stand；无 FATAL；进程存活 |
 
@@ -179,11 +201,16 @@ bash scripts/run_tests.sh -m "not integration"
 
 ## 6. 已知限制与说明
 
-- **TROTTING 稳定边界**：完整的 28 项在最终隔离方案下通过；但在调试期间，较大
+- **TROTTING 稳定边界**：完整的 29 项在最终隔离方案下通过；但在调试期间，较大
   输入（尤其 `lx=±0.45 × 2.0 s` / `rx=±0.45 × 2.0 s`）在完整套件偶发倒地，
   同一输入不同运行不一致。最终测试改为安全包络（§2.1），每个方向重启仿真/控制器，
   并记录原始测量；这不是对任意输入/连续运动稳定性的证明。根因分析和调参项在
-  [`todo.md`](../../../todo.md) §1。最终两次全量运行（隔离方案）均 28/28 通过。
+  [`todo.md`](../../../todo.md) §1。此前 28 项版本在隔离方案下连续两次全量通过；
+  追加 single-executor 改动与 executor 测试后，本轮 29 项在 single 默认下全量通过。
+- **Executor / CPU**：single 默认只减少线程数（45→22），没有大幅降低 CPU；见 §2.4 与
+  [executor_cpu_comparison.md](executor_cpu_comparison.md)。要显著降低 CPU，需评估
+  `controller_manager.update_rate`（1000 Hz）、`robot_state_publisher` 频率与渲染设置
+  （未在本次改动，已列入 `todo.md` §2）。
 - **启动瞬态**：控制栈在 FIXEDSTAND 时热重启仿真器曾导致一次基座倒地（rpy≈π）；
   之后复测两次正常。流程建议先启动仿真器（初始 PASSIVE）再启动控制栈，或重启后
   先发 command=1 回 PASSIVE；详见 todo.md。
@@ -196,8 +223,8 @@ bash scripts/run_tests.sh -m "not integration"
   8–10 s；Unitree DDS domain 1 单实例；`tests/README.md` 有说明。
 - 4.2.0 的 unitree_mujoco UI 仍是 3.3 时代（无新 Sleep Tol/FricMix/SolMix 控件，
   仍有废弃 SDF Init 项）；仅外观，未扩补丁。
-- **收尾阶段的 CycloneDDS 断言（1/7 会话）**：`session_logs/control_run3.log` 中，
-  `ros2_control_node` 在测试全部 PASS 后、SIGINT 停栈阶段触发 CycloneDDS-C++
+- **收尾阶段的 CycloneDDS 断言（1/7 会话）**：`session_logs/control_run2.log` 中，
+  `quadruped_control_node` 在测试全部 PASS 后、SIGINT 停栈阶段触发 CycloneDDS-C++
   `EntityDelegate::prevent_callbacks(): Assertion 'false' failed` 并打印 backtrace。
   它发生在 teardown、不影响 pytest 断言；与 v0.0.1 遗留的 DDS 回调/析构线程安全
   问题相关（`todo.md` §2），本次未修复。其余 6 个会话没有该 backtrace。
@@ -207,9 +234,11 @@ bash scripts/run_tests.sh -m "not integration"
 | 文件 | 内容 |
 |---|---|
 | [setup_env.log](setup_env.log) | 清空 build/install/log 后 `setup_env.sh` 的输出（Conan 安装、unitree_mujoco 4.2.0 构建、环境完成） |
-| [pytest.log](pytest.log) | 最终全量 `scripts/run_tests.sh` 原始输出（28 passed） |
-| [session_logs/](session_logs/) | 最终 pytest 的 6 个仿真/控制会话日志（`mujoco*.log`、`control*.log`）、`keyboard.typescript` |
+| [pytest.log](pytest.log) | 最终全量 `scripts/run_tests.sh` 原始输出（29 passed） |
+| [session_logs/](session_logs/) | 最终 pytest 的 7 组仿真/控制会话日志（初始 + 6 次重启：`mujoco*.log`、`control*.log`）、`keyboard.typescript` |
 | [measurements.jsonl](measurements.jsonl) | 6 个 trot 方向的原始测量；§2.1 表的数据源 |
+| [executor_cpu_comparison.md](executor_cpu_comparison.md) | SingleThreadedExecutor vs MultiThreadedExecutor CPU 对比方法与解释 |
+| [executor_cpu/](executor_cpu/) | A/B 基准的 `benchmark.log`、逐秒/逐 trial 日志、`summary.md`、`summary.json` |
 | [verify_mujoco_sim.log](verify_mujoco_sim.log) / [verify_summary.json](verify_summary.json) | 20 项 smoke 日志 / 机器可读结果与详细指标 |
 | [conan_verify.log](conan_verify.log) | Conan 最小消费者检查日志（PASS） |
 | [runtime_linkage.txt](runtime_linkage.txt) | `env.sh` 后 `LD_LIBRARY_PATH`、`ctypes` 4.2.0、`ldd`、RUNPATH、CMakeCache、Conan 包列表 |

@@ -36,12 +36,21 @@
 
 ## 2. 控制器/硬件接口的 v0.0.1 遗留问题
 
+- [ ] **Executor / CPU 进一步优化**：v0.0.2 已把默认 executor 切为
+  SingleThreadedExecutor（`quadruped_control_node`）并提供 1 行/秒 CPU 日志与
+  single/multi A/B 基准（`scripts/executor_cpu_benchmark.py`）。实测 controller
+  线程数 **45→22**，但 CPU 基本持平：FIXEDSTAND 整栈 76.96% vs 75.43%，TROTTING
+  80.68% vs 80.83%（占单核，n=24，差异在 ±1–2 pp 噪声内）；1000 Hz 更新线程、
+  unitree_mujoco（~32% 单核）与 robot_state_publisher（~8% 单核）才是 CPU 大头。
+  若目标是显著降低 CPU，需要单独评估 `controller_manager.update_rate`（现 1000 Hz）、
+  `robot_state_publisher` 发布频率和仿真渲染设置，并重新验证控制稳定性；本次没有
+  改这些参数。详见 `docs/validation/v0.0.2/executor_cpu_comparison.md`。
 - [ ] **DDS 回调与控制器线程安全**：`HardwareUnitree` lowstate/highstate 回调与
   `read()`/`write()` 无锁访问 `low_state_`、`high_state_`；`CtrlInterfaces::control_inputs_`
   也由订阅回调写入、控制器更新线程读取。需要锁 / 原子快照 / 双缓冲。
   本次 pytest 7 个控制会话中有 1 次在测试全部 PASS 后的 SIGINT 停栈阶段出现
   CycloneDDS-C++ `EntityDelegate::prevent_callbacks()` 断言/backtrace
-  （`docs/validation/v0.0.2/session_logs/control_run3.log`），进一步说明回调/析构
+  （`docs/validation/v0.0.2/session_logs/control_run2.log`），进一步说明回调/析构
   生命周期需要整理；该次不影响测试结果，未修复。
 - [ ] **断连、过期数据与健康状态**：无“仿真器未启动 / 状态超时 / 连接断开”处理；
   `read()` 始终返回 OK，可能使用旧状态或零值。需要超时检测与安全行为。
@@ -107,7 +116,7 @@
 
 ## 5. 测试与工程化
 
-- [ ] **无 CI 门禁**：新增 `tests/` + `scripts/run_tests.sh`（28 项，约 4–5 分钟，
+- [ ] **无 CI 门禁**：新增 `tests/` + `scripts/run_tests.sh`（29 项，约 4–5 分钟，
   需要 WSLg）；未接 GitHub Actions，无 C++ 单元测试、静态检查门禁或自动覆盖率要求。
 - [ ] **测试覆盖边界**：集成测试只覆盖正常路径与小/中等输入；故障注入（仿真器退出、
   DDS 断连、controller_manager 重启、话题丢失、重复启动）、长时耐久、内存/CPU 泄漏、

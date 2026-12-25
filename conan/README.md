@@ -4,7 +4,7 @@ Status: **implemented, integrated as the v0.0.2 default and verified end-to-end 
 WSL2 Ubuntu 22.04 x86_64** for the two external native dependencies listed below.
 `scripts/setup_env.sh` calls `conan_install.sh`, `scripts/build.sh` consumes
 `build/conan/conan_toolchain.cmake`, and `scripts/env.sh` activates `conanrun.sh`
-automatically. After integration the full pytest suite (28/28), the 20/20 smoke
+automatically. After integration the full pytest suite (29/29), the 20/20 smoke
 verifier, `conan_verify.sh` and a clean `setup_env.sh` → `build.sh` rebuild all
 passed; see [Post-integration verification](#post-integration-verification-2026-12-26)
 and `docs/validation/v0.0.2/`.
@@ -340,8 +340,8 @@ v0.0.2 flow from the repository root:
 | Check | Result |
 |---|---|
 | `bash scripts/setup_env.sh` → `bash scripts/build.sh` (after clearing `build/install/log`) | **PASS**: `conan create` + lock install + unitree_mujoco + 6 colcon packages built with the Conan toolchain |
-| `bash scripts/run_tests.sh` (full pytest) | **28 passed** (16 static/contract + 12 MuJoCo 4.2.0 integration; runtime ~4 min 17 s); see `docs/validation/v0.0.2/pytest.log` |
-| `bash scripts/verify_mujoco_sim.sh` | **20 / 20 PASS**, 33.3 s; see `docs/validation/v0.0.2/verify_mujoco_sim.log` |
+| `bash scripts/run_tests.sh` (full pytest) | **29 passed** (17 static/contract + 12 MuJoCo 4.2.0 integration; runtime ~4 min 01 s); see `docs/validation/v0.0.2/pytest.log` |
+| `bash scripts/verify_mujoco_sim.sh` | **20 / 20 PASS**, 34.5 s; see `docs/validation/v0.0.2/verify_mujoco_sim.log` |
 | `bash scripts/conan_verify.sh` | **PASS** (CMakeCache → `build/conan`, ldd → `~/.conan2`, runtime 4.2.0 + `ChannelFactory` on `lo`); see `docs/validation/v0.0.2/conan_verify.log` |
 | `source scripts/env.sh` in bash and zsh | **PASS**: `ctypes.CDLL('libmujoco.so').mj_versionString() == 4.2.0`, `/opt` entries removed from `LD_LIBRARY_PATH` |
 | Runtime linkage | `libmujoco.so.4.2.0`, `libddsc.so.0`, `libddscxx.so.0` resolve to `~/.conan2/p/b/...`; see `docs/validation/v0.0.2/runtime_linkage.txt` |
@@ -356,7 +356,7 @@ The `scripts/conan_env.sh` helper is now optional; the default path is just
 
 - **Full GUI + ROS 2 controller end-to-end with Conan-built binaries: VERIFIED
   after integration** (2026-12-26): clean `build/install/log` → `setup_env.sh` →
-  `build.sh` → full pytest 28/28 (including all FSM modes, both trot directions,
+  `build.sh` → full pytest 29/29 (including all FSM modes, both trot directions,
   real keyboard and `ldd`/version checks) + smoke verifier 20/20 + `conan_verify`.
   Raw evidence is in `docs/validation/v0.0.2/`; per-direction logs are under
   `build/test_v002/` when regenerated.
