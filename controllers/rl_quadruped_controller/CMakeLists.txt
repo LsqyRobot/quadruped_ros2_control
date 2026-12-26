@@ -11,12 +11,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(ament_cmake REQUIRED)
 
-find_package(Torch REQUIRED)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TORCH_CXX_FLAGS}")
-
-find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
-find_package(Python3 COMPONENTS NumPy)
-
+# v0.0.3: inference runtimes are behind the pure-virtual rl_inference package.
+# TorchScript/ONNX/MNN are discovered there and selected at runtime from
+# robot_control.yaml (`inference_backend`).
+find_package(rl_inference REQUIRED)
 find_package(yaml-cpp REQUIRED)
 
 set(dependencies
@@ -38,10 +36,11 @@ endforeach ()
 add_library(${PROJECT_NAME} SHARED
         src/RlQuadrupedController.cpp
 
-        src/common/ObservationBuffer.cpp
-
         src/FSM/StateFixedStand.cpp
         src/FSM/StateRL.cpp
+
+        src/observation/ObservationHistory.cpp
+        src/observation/ProprioceptiveObservation.cpp
 
         src/control/LowPassFilter.cpp
         src/control/Estimator.cpp
@@ -53,12 +52,11 @@ add_library(${PROJECT_NAME} SHARED
 target_include_directories(${PROJECT_NAME}
         PUBLIC
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
-        "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>"
+        "$<INSTALL_INTERFACE:include>"
         PRIVATE
-        ${YAML_CPP_INCLUDE_DIR}
-        src)
+        ${YAML_CPP_INCLUDE_DIR})
 target_link_libraries(${PROJECT_NAME} PUBLIC
-        "${TORCH_LIBRARIES}"
+        rl_inference::rl_inference
         yaml-cpp
 )
 ament_target_dependencies(
@@ -70,7 +68,7 @@ pluginlib_export_plugin_description_file(controller_interface rl_quadruped_contr
 
 install(
         DIRECTORY include/
-        DESTINATION include/${PROJECT_NAME}
+        DESTINATION include
 )
 
 install(
@@ -86,19 +84,17 @@ install(
         DESTINATION share/${PROJECT_NAME}/
 )
 
-ament_export_dependencies(${dependencies})
+ament_export_dependencies(${dependencies} rl_inference)
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 
 if (BUILD_TESTING)
-    find_package(ament_lint_auto REQUIRED)
-    # the following line skips the linter which checks for copyrights
-    # comment the line when a copyright and license is added to all source files
-    set(ament_cmake_copyright_FOUND TRUE)
-    # the following line skips cpplint (only works in a git repo)
-    # comment the line when this package is in a git repo and when
-    # a copyright and license is added to all source files
-    set(ament_cmake_cpplint_FOUND TRUE)
-    ament_lint_auto_find_test_dependencies()
+    find_package(ament_cmake_gtest REQUIRED)
+    ament_add_gtest(test_observation_pipeline test/test_observation_pipeline.cpp)
+    target_link_libraries(test_observation_pipeline ${PROJECT_NAME})
+
+    # The RL package carries legacy upstream sources that predate the ament
+    # linters; keep its test target focused on the observation pipeline gtest.
+    # (rl_inference and the core guide package keep their normal lint setup.)
 endif ()
 
 ament_package()

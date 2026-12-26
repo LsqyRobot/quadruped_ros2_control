@@ -86,7 +86,7 @@ def main():
     if outdir.exists():
         shutil.rmtree(outdir)
     outdir.mkdir(parents=True)
-    # The shared read-only odometry probe build lives under build/test_v002.
+    # The shared read-only odometry probe build lives under build/test_v003.
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
 
     all_lines = []

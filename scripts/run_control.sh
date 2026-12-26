@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Launch controller_manager + unitree_guide_controller + broadcasters (+ RViz).
-# Start run_mujoco.sh first in another terminal.
+# Launch MuJoCo + controller_manager + unitree_guide_controller + broadcasters (+ RViz)
+# in one command. The simulator is started automatically; pass start_sim:=false
+# when a unitree_mujoco simulator is already running (tests and debug workflow).
 #
 # Examples:
-#   bash scripts/run_control.sh                    # with RViz, single-threaded executor (default)
+#   bash scripts/run_control.sh                    # with RViz + simulator, single-threaded executor
 #   bash scripts/run_control.sh use_rviz:=false    # headless
+#   bash scripts/run_control.sh start_sim:=false    # attach to an existing simulator
 #   bash scripts/run_control.sh control_executor:=multi  # old multi-threaded callback executor
 #   CONTROL_EXECUTOR=multi bash scripts/run_control.sh
 set -euo pipefail

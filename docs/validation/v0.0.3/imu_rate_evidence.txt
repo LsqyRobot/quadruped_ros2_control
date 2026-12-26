@@ -1,0 +1,36 @@
+v0.0.3 IMU / joint_states publish-rate evidence
+================================================
+
+Reference/commands:
+- high-rate measurement probe: tests run with `rclpy.spin_once(node, timeout_sec=0.0005)` in a tight loop
+  over 3.0 s. (The old verify helper used a 50 Hz `send_for` loop and under-counted high-rate topics;
+  verify_mujoco_sim.py was fixed in v0.0.3 to use a tight spin + 2 s window.)
+
+v0.0.2 baseline (measured before the v0.0.3 frequency change, guide stack):
+- /imu_sensor_broadcaster/imu: 3001 messages in 3.001 s -> 1000.2 Hz
+- /joint_states:               3000 messages in 3.000 s -> 1000.0 Hz
+Root cause:
+- ros-humble imu_sensor_broadcaster 2.54.1 has no publish_rate parameter; update() publishes
+  on every controller_manager update tick.
+- v0.0.2 robot_control.yaml: controller_manager.update_rate = 1000 Hz.
+- external unitree_mujoco bridge (simulate/src/unitree_sdk2_bridge.h) hard-coded
+  RecurrentThread interval 1000 us = 1000 Hz.
+
+v0.0.3 change:
+- robot_control.yaml: controller_manager.update_rate = 500 Hz; guide/RL update_rate = 500 Hz
+  (OCS2 already 500).
+- scripts/patches/unitree_mujoco_bridge_rate.patch: bridge_rate_hz config (default 500),
+  --bridge_rate CLI; external simulate/config.yaml bridge_rate_hz: 500; setup_env applies patch;
+  shared bringup passes --bridge_rate 500 by default.
+- verify threshold: expected 500 +/- 40 Hz (static tests assert config/launch rates agree).
+
+v0.0.3 measured (docs/validation/v0.0.3/verify_summary.json, post-audit smoke rerun):
+- /joint_states rate: 505.8 Hz
+- /imu_sensor_broadcaster/imu rate: 501.3 Hz
+- expected_state_rate_hz: 500.0
+(Also an independent tight-spin probe during implementation: 1500 msgs/3.000 s = 500.0 Hz for both.)
+
+How to change frequency:
+- update robot_control.yaml controller_manager.update_rate (and guide/RL update_rate to match)
+- update launch bridge_rate_hz:=... and/or external simulate/config.yaml bridge_rate_hz
+- imu_sensor_broadcaster has no independent rate; topic rate follows controller_manager.update_rate.

@@ -1,7 +1,9 @@
-# v0.0.2 测试套件
+# v0.0.3 测试套件
 
 基于 pytest 的自动回归/功能测试，全部从仓库根目录通过 `scripts/run_tests.sh` 运行。
 共 **29 项**：17 项静态/契约 + 12 项 MuJoCo 4.2.0 实机集成（需 WSLg）。
+v0.0.3 保持 29 项不变，扩展了静态断言（500 Hz 对齐、RL 观测/推理描述、统一 launch、
+bridge-rate patch），并新增 C++ gtest（见下文「C++ 单元测试」）。
 
 默认关节/腿顺序是 **FL, FR, RL, RR**（`JOINT_ORDER`）。静态测试断言 xacro、
 `ros2_control` 接口、guide `joints`/`down_pos`/`feet_names` 与 `foot_force` 顺序；
@@ -20,7 +22,7 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
 前置：已执行 `setup_env.sh` / `build.sh`；`DISPLAY` 可用；没有其它
 `unitree_mujoco` 在运行。`run_tests.sh` 会 `source scripts/env.sh` 并把 ROS domain
 设为 **43**（可用 `QUADRUPED_TEST_ROS_DOMAIN_ID` 覆盖）；Unitree DDS 仍固定
-`lo` / domain 1。`tests/` 中的测试不修改仓库文件；运行产物写到 `build/test_v002/`。
+`lo` / domain 1。`tests/` 中的测试不修改仓库文件；运行产物写到 `build/test_v003/`。
 
 ## 文件
 
@@ -35,9 +37,10 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
 
 ## 集成测试做了什么
 
-`tests/harness.py` 通过 `scripts/run_mujoco.sh` 与 `scripts/run_control.sh
-use_rviz:=false` 启动 v0.0.2 的 Conan/4.2.0 栈；因此测试验证的是实际用户启动的
-同一套二进制与 `env.sh` 环境（`ldd` 检查 `libmujoco.so.4.2.0` 来自 Conan）。
+`tests/harness.py` 自行用 `scripts/run_mujoco.sh` 启动仿真器，再通过
+`scripts/run_control.sh use_rviz:=false start_sim:=false` 启动控制栈（避免与
+v0.0.3 单命令 launch 的自动仿真器重复）；验证的是用户实际使用的同一套二进制与
+`env.sh` 环境（`ldd` 检查 `libmujoco.so.4.2.0` 来自 Conan）。
 
 - **启动/版本**：模拟器日志 `MuJoCo version 4.2.0`、`ldd` 无 `/usr/local` 旧库、
   `UnitreeSystem` active、三控制器 active、无 RViz、话题 >20 Hz、初始 PASSIVE。
@@ -53,23 +56,56 @@ use_rviz:=false` 启动 v0.0.2 的 Conan/4.2.0 栈；因此测试验证的是实
   `stack.restart()`**（全新仿真 + 控制器），日志为 `control_runN.log` / `mujoco_runN.log`。
   这不是“任意输入/连续运动稳定”的证明；限制见 `../todo.md` §1。
 
+## v0.0.3 的追加断言（仍在上述 29 项内）
+
+- `test_controller_manager_configuration`：`controller_manager.update_rate == 500`；
+  RL 包无 `src/*.h|*.hpp`（头文件都在 `include/rl_quadruped_controller/`，含 `RlQuadrupedController.h`）；
+  RL 描述默认 `observation_rate_hz == 500.0`、`inference_rate_hz == 50.0`、
+  `observation_queue_size == 100`、`inference_backend == "torch"`、`inference_model == ""`。
+- `test_unitree_mujoco_go2_config`：external `simulate/config.yaml` 的
+  `bridge_rate_hz == 500`，且等于 controller_manager.update_rate。
+- `test_unitree_mujoco_4_2_0_patch_is_applied`：同时验证 v0.0.3 bridge-rate patch
+  已干净应用。
+- `test_launch_arguments_default_to_rviz_and_go2`：guide/RL wrapper 的共享 bringup
+  暴露 `controller` 默认值、`start_sim` 默认 true、`bridge_rate_hz` 默认 500。
+- `test_01` 仍断言 SingleThreadedExecutor 与 controller 接口顺序；`test_02..10`
+  按名称验证姿态/腿行为，不依赖 `/joint_states.name` 数组顺序。
+
+## C++ 单元测试（v0.0.3，不在 pytest 内）
+
+```bash
+source scripts/env.sh
+colcon test --packages-select rl_inference rl_quadruped_controller --event-handlers console_direct+
+colcon test-result --verbose
+```
+
+- `libraries/rl_inference/test/`：factory（未知/禁用后端、available 列表）、TorchScript
+  （himloco 与直接 Torch 对比）、ONNX Runtime、MNN；4 个 gtest 套件（19 cases）。
+- `controllers/rl_quadruped_controller/test/test_observation_pipeline.cpp`：100 帧 ring
+  容量/覆盖/latest-wins、ProprioceptiveObservation 元数据、ObservationHistory
+  新旧顺序（标准 `{5..0}` 为 newest→oldest，与旧 Torch buffer 一致）；5 cases。
+- RL 端到端采样/推理（500/50/50 Hz）由 `docs/validation/v0.0.3/` 的 RL pipeline probe
+  与日志验证，尚未并入 pytest 自动门禁；本机 4 个 gtest 套件结果与 probe 日志已归档。
+
 ## 产物与证据
 
-`build/test_v002/`（每次运行开始清空重建）：
+`build/test_v003/`（每次运行开始清空重建）：
 
 - `mujoco.log` / `control.log`（首个会话）、`*_runN.log`（重启后的会话）
 - `measurements.jsonl`：每次 trot 方向的位移/漂移/yaw/roll/pitch/qdot/gyro
 - `keyboard.typescript`：PTY 会话输出
 - `sportmode_probe_build/probe_build.log`：只读里程计探针的构建日志
-- `../verify_v002/`：保留的 20 项 smoke 验收（`verify_mujoco_sim.sh`）输出
-- 归档：`docs/validation/v0.0.2/pytest.log`、`measurements.jsonl`、`verify_mujoco_sim.log`
+- `../verify_v003/`：保留的 20 项 smoke 验收（`verify_mujoco_sim.sh`）输出
+- 归档：`docs/validation/v0.0.3/pytest.log`、`measurements.jsonl`、`verify_mujoco_sim.log`；
+  v0.0.2 的历史日志在 `docs/validation/v0.0.2/`。
 
 ## 已知限制
 
 - 仅 Linux x86_64 + WSL2/WSLg（需要 `DISPLAY`）；没有 CI/无头 Xvfb 方案。
 - 集成测试独占 Unitree domain 1，不能与手工仿真/另一个测试并发；ROS domain 43
   与 smoke 的 42 隔离。
-- 只测 Go2 默认场景与中等/安全输入；无长时间耐久、故障注入与 C++ 单元测试。
+- 只测 Go2 默认场景与中等/安全输入；无长时间耐久、故障注入；C++ 单元测试仅覆盖 v0.0.3 新增的队列/历史和推理后端，底层控制器仍主要靠 E2E。
+- RL 策略质量/长时稳定性未验收；himloco 的 ONNX/MNN 已转换并做数值等价 + RL probe，其它策略未转换；单命令 OCS2 未实跑（缺 OCS2 依赖）；详见 `docs/validation/v0.0.3/README.md` 与 `../todo.md` §0。
 - `test_01` 的 `ldd`/构建路径检查假设默认 `~/quadruped_deps` 且用 Conan 流程；
   旧 `/opt` 回退环境不属于 v0.0.2 的验收范围。
 
@@ -77,8 +113,10 @@ use_rviz:=false` 启动 v0.0.2 的 Conan/4.2.0 栈；因此测试验证的是实
 
 - 默认 `control_executor=single`（仓库内 `quadruped_control_node`）；pytest `test_01`
   断言日志含 `Controller manager executor: single (SingleThreadedExecutor)`。
+- v0.0.3 将 controller_manager/guide/RL 频率统一到 500 Hz；v0.0.2 的 CPU A/B 数据是
+  1000 Hz 下测的，尚未在 500 Hz 重跑（见 `../todo.md` §0）。
 - 对比基准：`bash scripts/run_executor_cpu_benchmark.sh --runs 3`（6 trials，约 4 分钟；
   ROS domain 44），日志 `build/executor_cpu/`，方法/结果见
-  `../docs/validation/v0.0.2/executor_cpu_comparison.md`。
+  `../docs/validation/v0.0.2/executor_cpu_comparison.md`（历史 1000 Hz 基线）。
 - 运行中任意时刻可 `python3 scripts/cpu_monitor.py --duration 30` 获取 1 行/秒 CPU；
   它不属于 pytest，不会改变测试的 CPU 时序。

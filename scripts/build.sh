@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the v0.0.2 MuJoCo core stack for ROS2 Humble.
+# Build the v0.0.3 MuJoCo/ROS2 stack (guide + bringup + RL/inference) for ROS2 Humble.
 #
 # External native dependencies (MuJoCo 4.2.0 + unitree_sdk2 + bundled
 # CycloneDDS) come from the Conan environment generated into build/conan by
@@ -50,6 +50,9 @@ colcon build \
     hardware_unitree_sdk2 \
     keyboard_input \
     go2_description \
+    quadruped_bringup \
+    rl_quadruped_controller \
+    rl_inference \
   --cmake-args \
     -DCMAKE_TOOLCHAIN_FILE="${TOOLCHAIN}" \
     -DCMAKE_BUILD_TYPE=Release \

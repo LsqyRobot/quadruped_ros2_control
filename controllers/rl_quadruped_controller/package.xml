@@ -9,7 +9,10 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
+  <exec_depend>quadruped_bringup</exec_depend>
+
   <depend>controller_common</depend>
+  <depend>rl_inference</depend>
   <depend>backward_ros</depend>
   <depend>controller_interface</depend>
   <depend>pluginlib</depend>

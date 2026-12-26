@@ -1,0 +1,87 @@
+//
+// v0.0.3: proprioceptive observation abstraction for the RL pipeline.
+//
+// The controller's 500 Hz loop calls update() with a timestamped
+// ProprioceptiveFrame. Frames go into a bounded queue (default 100 frames).
+// A separate fixed-rate 50 Hz sampler locks the queue, copies the latest
+// frame and pushes it into the inference input queue. Future observation
+// sources (vision/depth at 10-50 Hz) follow the ObservationSource contract and
+// can use their own ObservationQueue<T> without changing the 50 Hz inference
+// cadence.
+//
+
+#ifndef RL_QUADRUPED_CONTROLLER_PROPRIOCEPTIVE_OBSERVATION_H
+#define RL_QUADRUPED_CONTROLLER_PROPRIOCEPTIVE_OBSERVATION_H
+
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "rl_quadruped_controller/observation/ObservationQueue.h"
+#include "rl_quadruped_controller/observation/ObservationSource.h"
+
+namespace rl_quadruped_controller
+{
+inline constexpr double kDefaultObservationRateHz = 500.0;
+inline constexpr double kDefaultInferenceRateHz = 50.0;
+inline constexpr std::size_t kDefaultObservationQueueSize = 100;
+inline constexpr std::size_t kProprioceptiveJointCount = 12;
+
+/**
+ * One raw proprioceptive sample captured at the observation update rate
+ * (default 500 Hz). Angles in rad, angular rates in rad/s, linear acceleration
+ * in m/s^2, linear velocity in m/s; quaternion is [w, x, y, z].
+ */
+struct ProprioceptiveFrame
+{
+  std::uint64_t sequence{0};
+  std::chrono::steady_clock::time_point stamp{};
+  std::array<float, 4> quaternion_wxyz{{1.0f, 0.0f, 0.0f, 0.0f}};
+  std::array<float, 3> gyroscope_xyz{{0.0f, 0.0f, 0.0f}};
+  std::array<float, 3> accelerometer_xyz{{0.0f, 0.0f, 0.0f}};
+  std::array<float, kProprioceptiveJointCount> joint_position{};
+  std::array<float, kProprioceptiveJointCount> joint_velocity{};
+  /** Command input in policy convention: x forward, y left, yaw rate. */
+  std::array<float, 3> commands_xyz{{0.0f, 0.0f, 0.0f}};
+  /** Last action after clipping + hip scale reduction, before action_scale. */
+  std::array<float, kProprioceptiveJointCount> last_action{};
+  std::array<float, 3> base_linear_velocity_xyz{{0.0f, 0.0f, 0.0f}};
+  bool has_base_linear_velocity{false};
+};
+
+class ProprioceptiveObservation final : public ObservationSource
+{
+public:
+  explicit ProprioceptiveObservation(
+    double rate_hz = kDefaultObservationRateHz,
+    std::size_t queue_size = kDefaultObservationQueueSize);
+
+  std::string name() const override { return "proprioception"; }
+  double rateHz() const override { return rate_hz_; }
+  std::size_t queueCapacity() const override { return queue_.capacity(); }
+  unsigned long long updateCount() const override { return queue_.pushed(); }
+  unsigned long long droppedCount() const override { return queue_.dropped(); }
+
+  /** Called from the 500 Hz controller update loop. Thread-safe. */
+  void update(const ProprioceptiveFrame& frame);
+
+  /** Copy the newest frame under the queue lock. */
+  bool latest(ProprioceptiveFrame& out) const;
+
+  /** Copy all retained frames, oldest first. Useful for diagnostics/batching. */
+  std::vector<ProprioceptiveFrame> snapshot() const;
+
+  std::size_t size() const;
+  void reset();
+
+private:
+  const double rate_hz_;
+  ObservationQueue<ProprioceptiveFrame> queue_;
+};
+
+}  // namespace rl_quadruped_controller
+
+#endif  // RL_QUADRUPED_CONTROLLER_PROPRIOCEPTIVE_OBSERVATION_H

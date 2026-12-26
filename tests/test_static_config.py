@@ -151,9 +151,38 @@ def test_urdf_hardware_joint_and_sensor_interfaces(ros2_control_block):
 # ---------------------------------------------------------------------------
 def test_controller_manager_configuration(control_cfg):
     params = control_cfg['controller_manager']['ros__parameters']
-    assert params['update_rate'] == 1000
+    # v0.0.3: all update rates are aligned at 500 Hz; this is also the IMU and
+    # joint_state broadcaster publish rate and matches unitree_mujoco's bridge.
+    assert params['update_rate'] == 500
     for name, expected_type in EXPECTED_CONTROLLERS.items():
         assert params[name]['type'] == expected_type, name
+
+    rl = control_cfg['rl_quadruped_controller']['ros__parameters']
+    assert rl['update_rate'] == 500
+    assert rl['observation_rate_hz'] == 500.0
+    assert rl['inference_rate_hz'] == 50.0
+    assert rl['observation_queue_size'] == 100
+    assert rl['inference_backend'] == 'torch'
+    assert rl['inference_model'] == ''
+
+    # RL package layout contract (v0.0.3 refactor): all headers belong under
+    # include/rl_quadruped_controller (none under src/).
+    rl_root = REPO_ROOT / 'controllers' / 'rl_quadruped_controller'
+    src_headers = [str(p.relative_to(REPO_ROOT)) for p in (rl_root / 'src').rglob('*')
+                   if p.suffix in ('.h', '.hpp')]
+    assert not src_headers, f'headers must not live under src/: {src_headers}'
+    include_root = rl_root / 'include' / 'rl_quadruped_controller'
+    for rel in (
+        'RlQuadrupedController.h',
+        'FSM/StateRL.h',
+        'observation/ProprioceptiveObservation.h',
+        'observation/ObservationQueue.h',
+    ):
+        assert (include_root / rel).is_file(), f'missing public header: {rel}'
+
+    himloco_dir = REPO_ROOT / 'descriptions/unitree/go2_description/config/himloco'
+    for policy_file in ('himloco.pt', 'himloco.onnx', 'himloco.mnn'):
+        assert (himloco_dir / policy_file).is_file(), f'missing himloco policy asset: {policy_file}'
 
 
 def test_unitree_guide_controller_matches_the_hardware_contract(ros2_control_block, control_cfg):
@@ -161,7 +190,7 @@ def test_unitree_guide_controller_matches_the_hardware_contract(ros2_control_blo
     sensors = hardware_sensor_interfaces(ros2_control_block)
     params = control_cfg['unitree_guide_controller']['ros__parameters']
 
-    assert params['update_rate'] == 200
+    assert params['update_rate'] == 500
     assert params['joints'] == JOINT_ORDER
     assert params['command_interfaces'] == COMMAND_TYPES
     assert params['state_interfaces'] == STATE_TYPES
@@ -210,14 +239,14 @@ def test_plugin_descriptions():
 # ---------------------------------------------------------------------------
 # Launch arguments
 # ---------------------------------------------------------------------------
-def _show_launch_args(extra_env=None) -> str:
+def _show_launch_args(extra_env=None, package='unitree_guide_controller') -> str:
     env = os.environ.copy()
     env.pop('USE_RVIZ', None)
     env.pop('CONTROL_EXECUTOR', None)
     if extra_env:
         env.update(extra_env)
     proc = subprocess.run(
-        ['ros2', 'launch', 'unitree_guide_controller', 'mujoco.launch.py', '--show-args'],
+        ['ros2', 'launch', package, 'mujoco.launch.py', '--show-args'],
         cwd=str(REPO_ROOT), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, timeout=30)
     assert proc.returncode == 0, proc.stdout
@@ -236,6 +265,16 @@ def test_launch_arguments_default_to_rviz_and_go2():
     assert _arg_default(show, 'pkg_description') == 'go2_description'
     assert _arg_default(show, 'use_rviz') == 'true'
     assert _arg_default(show, 'control_executor') == 'single'
+    assert _arg_default(show, 'controller') == 'unitree_guide_controller'
+    # v0.0.3: one command starts simulator + controller; 500 Hz bridge default.
+    assert _arg_default(show, 'start_sim') == 'true'
+    assert _arg_default(show, 'bridge_rate_hz') == '500'
+
+    # The RL wrapper is the same shared bringup, selecting its own plugin.
+    show_rl = _show_launch_args(package='rl_quadruped_controller')
+    assert _arg_default(show_rl, 'controller') == 'rl_quadruped_controller'
+    assert _arg_default(show_rl, 'start_sim') == 'true'
+    assert _arg_default(show_rl, 'bridge_rate_hz') == '500'
 
 
 @pytest.mark.parametrize('value', ['0', 'false', 'no', 'off', 'FALSE'])
@@ -262,7 +301,7 @@ def test_installed_mujoco_is_4_2_0():
     assert version == '4.2.0', f'expected MuJoCo 4.2.0, loaded {version}'
 
 
-def test_unitree_mujoco_go2_config():
+def test_unitree_mujoco_go2_config(control_cfg):
     deps = Path(os.environ.get('QUADRUPED_DEPS_ROOT', Path.home() / 'quadruped_deps'))
     cfg_path = deps / 'unitree_mujoco' / 'simulate' / 'config.yaml'
     if not cfg_path.exists():
@@ -273,6 +312,11 @@ def test_unitree_mujoco_go2_config():
     assert cfg['domain_id'] == 1
     assert cfg['interface'] == 'lo'
     assert cfg['use_joystick'] == 0
+    # v0.0.3: simulator LowState/IMU bridge rate is explicit and matches the
+    # controller_manager update rate that drives imu_sensor_broadcaster.
+    assert cfg['bridge_rate_hz'] == 500
+    assert (cfg['bridge_rate_hz'] ==
+            control_cfg['controller_manager']['ros__parameters']['update_rate'])
 
 
 def test_unitree_mujoco_4_2_0_patch_is_applied():
@@ -287,4 +331,13 @@ def test_unitree_mujoco_4_2_0_patch_is_applied():
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     assert proc.returncode == 0, (
         'the 4.2.0 unitree_mujoco patch is not applied cleanly in '
+        f'{src}:\n{proc.stdout}')
+
+    bridge_patch = REPO_ROOT / 'scripts' / 'patches' / 'unitree_mujoco_bridge_rate.patch'
+    assert bridge_patch.exists() and bridge_patch.stat().st_size > 0
+    proc = subprocess.run(
+        ['git', '-C', str(src), 'apply', '--reverse', '--check', str(bridge_patch)],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    assert proc.returncode == 0, (
+        'the v0.0.3 unitree_mujoco bridge-rate patch is not applied cleanly in '
         f'{src}:\n{proc.stdout}')

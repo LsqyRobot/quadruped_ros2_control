@@ -31,6 +31,7 @@ MUJOCO_URL_REPO="https://github.com/legubiao/unitree_mujoco.git"
 MUJOCO_COMMIT="ace942311ffef188d6ce15fc6728a1aafceeba63"
 MUJOCO_VERSION="4.2.0"
 MUJOCO_PATCH="${REPO_ROOT}/scripts/patches/unitree_mujoco_mujoco_4.2.0.patch"
+BRIDGE_PATCH="${REPO_ROOT}/scripts/patches/unitree_mujoco_bridge_rate.patch"
 TOOLCHAIN="${REPO_ROOT}/build/conan/conan_toolchain.cmake"
 
 say() { printf '\n==> %s\n' "$*"; }
@@ -117,6 +118,22 @@ else
   echo "    Applied unitree_mujoco MuJoCo ${MUJOCO_VERSION} compatibility patch"
 fi
 
+# v0.0.3: make the LowState/IMU DDS bridge rate configurable. The v0.0.2 bridge
+# hard-coded a 1 ms (1000 Hz) RecurrentThread; default is now 500 Hz, matching
+# the Go2 physics step and controller_manager.update_rate.
+if [ ! -f "${BRIDGE_PATCH}" ]; then
+  die "missing unitree_mujoco bridge-rate patch: ${BRIDGE_PATCH}"
+fi
+if git -C "${MUJOCO_DIR}" apply --reverse --check "${BRIDGE_PATCH}" 2>/dev/null; then
+  echo "    unitree_mujoco bridge-rate patch already applied"
+else
+  if ! git -C "${MUJOCO_DIR}" apply --check "${BRIDGE_PATCH}"; then
+    die "could not apply ${BRIDGE_PATCH} to ${MUJOCO_DIR}"
+  fi
+  git -C "${MUJOCO_DIR}" apply "${BRIDGE_PATCH}"
+  echo "    Applied unitree_mujoco bridge-rate patch"
+fi
+
 # ---------------------------------------------------------------------------
 # 3. Conan 2: native external dependencies in the per-user Conan cache
 # ---------------------------------------------------------------------------
@@ -128,9 +145,10 @@ bash "${SCRIPT_DIR}/conan_install.sh"
 # ---------------------------------------------------------------------------
 SIM_DIR="${MUJOCO_DIR}/simulate"
 SIM_BIN="${SIM_DIR}/build/unitree_mujoco"
-SIM_MARKER="${SIM_DIR}/build/.quadruped_v002_unitree_mujoco"
+SIM_MARKER="${SIM_DIR}/build/.quadruped_v003_unitree_mujoco"
 MUJOCO_PATCH_SHA="$(sha256sum "${MUJOCO_PATCH}" | awk '{print $1}')"
-SIM_ID="v0.0.2:${MUJOCO_VERSION}:${MUJOCO_COMMIT}:${MUJOCO_PATCH_SHA}:conan"
+BRIDGE_PATCH_SHA="$(sha256sum "${BRIDGE_PATCH}" | awk '{print $1}')"
+SIM_ID="v0.0.3:${MUJOCO_VERSION}:${MUJOCO_COMMIT}:${MUJOCO_PATCH_SHA}:${BRIDGE_PATCH_SHA}:conan"
 
 SIM_NEEDS_BUILD=0
 if [ ! -x "${SIM_BIN}" ] || [ "${FORCE_REBUILD:-0}" = "1" ]; then
@@ -207,10 +225,14 @@ values = {
     "domain_id": 'domain_id: 1  # Unitree DDS domain; must match hardware_unitree_sdk2 <param name="domain">',
     "interface": 'interface: "lo"  # Must match hardware_unitree_sdk2 <param name="network_interface">',
     "use_joystick": 'use_joystick: 0  # 0 = no gamepad required',
+    "bridge_rate_hz": 'bridge_rate_hz: 500  # LowState/IMU bridge rate (Hz); keep equal to controller_manager.update_rate',
 }
 for key, replacement in values.items():
     pattern = rf"(?m)^{re.escape(key)}:.*$"
     if not re.search(pattern, text):
+        if key == "bridge_rate_hz":
+            text = text.rstrip("\n") + "\n" + replacement + "\n"
+            continue
         raise SystemExit(f"config.yaml is missing the '{key}' key: {path}")
     text = re.sub(pattern, replacement, text)
 open(path, "w", encoding="utf-8").write(text)
@@ -230,8 +252,17 @@ Installed with Conan (per-user cache, no /opt or ldconfig changes):
 
 Next steps:
   1) bash ${REPO_ROOT}/scripts/build.sh
-  2) bash ${REPO_ROOT}/scripts/run_mujoco.sh       # terminal A
-     bash ${REPO_ROOT}/scripts/run_control.sh     # terminal B (add use_rviz:=false for headless)
-     bash ${REPO_ROOT}/scripts/run_keyboard.sh    # terminal C
+  2) # v0.0.3 one-command bringup (starts unitree_mujoco + controller + RViz):
+     source ${REPO_ROOT}/scripts/env.sh
+     ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description
+     # RL:   ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description
+     # OCS2: ros2 launch ocs2_quadruped_controller mujoco.launch.py pkg_description:=go2_description
+     # (already-running simulator: add start_sim:=false; headless: add use_rviz:=false)
+     bash ${REPO_ROOT}/scripts/run_keyboard.sh    # optional second terminal for guide teleop
   3) bash ${REPO_ROOT}/scripts/run_tests.sh       # full static + E2E test suite
+
+Optional RL inference runtimes (libtorch, ONNX Runtime, MNN) are discovered under
+  ${DEPS_ROOT}/libtorch, ${DEPS_ROOT}/onnxruntime and ${DEPS_ROOT}/mnn.
+  If absent, rl_inference still builds but only the found backends are available;
+  see libraries/rl_inference/README.md and robot_control.yaml (inference_backend).
 EOF

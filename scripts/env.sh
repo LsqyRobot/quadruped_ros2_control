@@ -1,4 +1,4 @@
-# Quadruped ROS2 Control v0.0.2 environment helper.
+# Quadruped ROS2 Control v0.0.3 environment helper.
 #
 # Usage (bash or zsh):
 #   source scripts/env.sh

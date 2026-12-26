@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end v0.0.2 MuJoCo smoke test for the Go2 ROS2 control stack.
+"""End-to-end v0.0.3 MuJoCo smoke test for the Go2 ROS2 control stack.
 
 It starts unitree_mujoco and `unitree_guide_controller` headlessly, drives the
 FSM from PASSIVE -> FIXEDDOWN -> FIXEDSTAND -> TROTTING -> FIXEDSTAND, and
@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import signal
+import yaml
 import subprocess
 import sys
 import time
@@ -274,7 +275,7 @@ class TeleopDriver:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output-dir', default=str(REPO_ROOT / 'build' / 'verify_v002'),
+    parser.add_argument('--output-dir', default=str(REPO_ROOT / 'build' / 'verify_v003'),
                         help='directory for logs and summary.json')
     args = parser.parse_args()
 
@@ -346,7 +347,8 @@ def main():
         log('starting ROS2 controller stack headlessly (use_rviz:=false)')
         ctrl_fh = ctrl_log.open('w', encoding='utf-8', errors='replace')
         ctrl_proc = subprocess.Popen(
-            ['bash', str(REPO_ROOT / 'scripts' / 'run_control.sh'), 'use_rviz:=false'],
+            ['bash', str(REPO_ROOT / 'scripts' / 'run_control.sh'), 'use_rviz:=false',
+             'start_sim:=false'],
             cwd=str(REPO_ROOT), env=env, stdin=subprocess.DEVNULL,
             stdout=ctrl_fh, stderr=subprocess.STDOUT, start_new_session=True)
         status = wait_for_controllers(ctrl_proc, ctrl_log, timeout=50)
@@ -376,16 +378,29 @@ def main():
               True,
               f'joint_states messages={driver.js_count}, imu messages={driver.imu_count}')
 
-        # Measure actual broadcast rates over a 1 s window.
+        # Measure actual broadcast rates over a 2 s window with a tight spin loop.
+        # (send_for() spins at ~50 Hz, which under-counts 500/1000 Hz topics.)
+        control_cfg = yaml.safe_load(
+            (REPO_ROOT / 'descriptions' / 'unitree' / 'go2_description' /
+             'config' / 'robot_control.yaml').read_text(encoding='utf-8'))
+        expected_rate = float(
+            control_cfg['controller_manager']['ros__parameters']['update_rate'])
         js0, imu0, t0 = driver.js_count, driver.imu_count, time.monotonic()
-        driver.send_for(1.0, command=0)
+        while time.monotonic() - t0 < 2.0:
+            driver.spin_once(timeout_sec=0.001)
         dt = max(1e-6, time.monotonic() - t0)
         js_rate = (driver.js_count - js0) / dt
         imu_rate = (driver.imu_count - imu0) / dt
         metrics['joint_state_rate_hz'] = round(js_rate, 1)
         metrics['imu_rate_hz'] = round(imu_rate, 1)
-        check('joint_states rate', js_rate > 20.0, f'{js_rate:.1f} Hz (threshold > 20 Hz)')
-        check('imu rate', imu_rate > 20.0, f'{imu_rate:.1f} Hz (threshold > 20 Hz)')
+        metrics['expected_state_rate_hz'] = expected_rate
+        tolerance = max(10.0, expected_rate * 0.08)
+        check('joint_states rate matches controller_manager.update_rate',
+              abs(js_rate - expected_rate) <= tolerance,
+              f'{js_rate:.1f} Hz (expected {expected_rate:.0f} ± {tolerance:.0f} Hz)')
+        check('imu rate matches configured system rate',
+              abs(imu_rate - expected_rate) <= tolerance,
+              f'{imu_rate:.1f} Hz (expected {expected_rate:.0f} ± {tolerance:.0f} Hz)')
 
         # Fresh controller starts in PASSIVE. Make sure the state is reset.
         driver.send_for(0.7, command=1)
