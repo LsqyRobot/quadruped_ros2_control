@@ -67,13 +67,15 @@
 基线：`main@5b95fd5`（v0.0.2 已合并）；分支 `v0.0.3`；完整实测见
 [`docs/validation/v0.0.3/`](docs/validation/v0.0.3/README.md)。
 
-### 0.1 一条命令启动 MuJoCo + 控制器（guide / RL 插件）
+### 0.1 一条命令启动 MuJoCo + 控制器（guide / RL / OCS2 插件）
 
 ```bash
 source scripts/env.sh
 ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description
 # 纯强化：
 ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description
+# OCS2（本机未装 OCS2 依赖，本轮未实跑；launch 已改为同一共享 bringup）：
+ros2 launch ocs2_quadruped_controller mujoco.launch.py pkg_description:=go2_description
 
 # 已有仿真器在跑时（测试/手动排障）：
 ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description start_sim:=false
@@ -81,17 +83,17 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description use_rviz:=false
 ```
 
-- guide / RL 的 `<controller>/launch/mujoco.launch.py` 是 [`libraries/quadruped_bringup`](libraries/quadruped_bringup/README.md)
+- 三个 `<controller>/launch/mujoco.launch.py` 现在都是 [`libraries/quadruped_bringup`](libraries/quadruped_bringup/README.md)
   的薄包装；真正的共享 launch 启动外部 `unitree_mujoco`、`robot_state_publisher`、
   controller_manager、`joint_state_broadcaster`、`imu_sensor_broadcaster`、所选
   controller 插件与可选 RViz。**只 spawn 所选 controller**；`robot_control.yaml`
-  只注册 broadcasters、guide、RL（OCS2 不再注册）。
+  仍声明全部 controller type/参数（插件加载互不冲突）。
 - 默认 `start_sim:=true`、`bridge_rate_hz:=500`、`sim_startup_delay:=3.0`；
   先起仿真器，等待 3 s 后再起控制栈。参数：`pkg_description`、`controller`、
   `start_sim`、`sim_robot`、`sim_domain_id`、`sim_interface`、`bridge_rate_hz`、
   `sim_startup_delay`、`use_rviz`、`control_executor`。
 - guide 仍使用仓库内 `quadruped_control_node --executor single|multi`；
-  RL 仍用 stock `controller_manager/ros2_control_node`。
+  OCS2/RL 仍用 stock `controller_manager/ros2_control_node`。
 - `bash scripts/run_control.sh` 现在也自动起仿真器（无需先开 `run_mujoco.sh`）；
   `scripts/run_mujoco.sh` 仅用于独立调试仿真器/测试。键盘控制仍是第二个终端
   （`bash scripts/run_keyboard.sh`）。pytest/harness 因自行管理仿真器，传 `start_sim:=false`。
@@ -183,8 +185,7 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 - RL pipeline probe（Torch/himloco）：更新 500 Hz、采样/推理 ≈50 Hz、队列 100 帧；
   `rl_inference` gtest 4/4 suites（19 cases）、observation gtest 5/5。
 - 本轮**未验证/限制**：
-  - OCS2 不在当前范围：已从 Go2 `robot_control.yaml`、共享 bringup、静态契约与 Go2 README
-    移除；`controllers/ocs2_quadruped_controller` 仅作为未构建 legacy 包保留。
+  - OCS2 仍缺依赖/未构建；OCS2 的 `mujoco.launch.py` 已切到共享 bringup，但未实跑。
   - RL 验证了 Torch/ONNX/MNN + himloco 的数值等价（ONNX/MNN 已转换随仓库提供）与
     观测/推理链路；**未验证策略质量/长时稳定性**，也未验证其它 model_folder 的转换。
   - 视觉/深度观测源尚未实现（只保留 `ObservationSource` + 通用队列抽象）。
@@ -192,8 +193,8 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
     或跨源对齐/融合，需按训练配置重新设计窗口/同步策略。
   - 500 Hz 下 TROTTING 稳定包络仍按 v0.0.2 安全输入测试；不宣称任意输入稳定。
     `RL` 与 guide 的 `update_rate` 已统一 500；v0.0.2 的 CPU A/B 是 1000 Hz 基线，未重跑。
-  - 未改的旧序遗留（Gazebo xacro/config 等）仍在；OCS2 已出范围、未构建/未验收，
-    RL/Gazebo/真实 Go2 的完整验收未做。
+  - 未改的旧序遗留（OCS2 静态 urdf、Gazebo xacro/config）仍在；OCS2/RL/Gazebo/真实 Go2
+    的完整验收未做。
   - 单命令 launch 用 **固定 `sim_startup_delay:=3.0` 秒**（无就绪探针），冷启动较慢的机器可
     调大；`start_sim:=false` 时由调用方保证仿真器已就绪。
 - 详细证据：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)。
@@ -202,10 +203,6 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 
 > 分支 `v0.0.4`（基线 `main@44b1ad6`，v0.0.3 已合并）。本轮只改 RL 控制器；OCS2 不参与。
 
-- **OCS2 移出活动仿真路径**：Go2 `robot_control.yaml` 不再注册 OCS2 controller、移除其参数块；
-  `quadruped_bringup` 移除 OCS2 分支/选项；静态测试不再期望 OCS2 且断言其不存在；
-  `go2_description` 的 MuJoCo/Gazebo 配置与 README、`setup_env.sh` 提示同步清理。
-  `controllers/ocs2_quadruped_controller` 及旧 OCS2 资源仅作为未构建 legacy 保留，不验收。
 - **按 FSM 槽位一次性加载策略**：`robot_control.yaml` 新增
   ```yaml
   policy_models:
@@ -246,7 +243,7 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   `LowPassFilter` 及 `CtrlComponent` 估计器字段、robot_description 订阅、foot_force RL 参数全部移除。
   RL 不再解析 URDF/质量/惯量/KDL；不再提供 `lin_vel` 观测（清单明确拒绝），也不再有
   Estimator `safety()` 回退。旧 FixedDown/FixedStand 仍为 PD 实现，未来可由模型槽替代。
-- 验证：9 包构建通过（无 warning）；完整 pytest **29 passed**（244.71 s）；静态 17 passed；
+- 验证：9 包构建通过（无 warning）；完整 pytest **29 passed**（257.01 s）；静态 17 passed；
   `test_model_manager` 6 cases、`test_policy_state` 3 cases（command/FSM 映射）、observation
   5 cases、`rl_inference` 19 cases（共 7 gtest 套件/33 cases）通过；RL probe 默认 Torch、
   per-slot onnx、per-slot mnn 均 500 Hz updates / ≈50 Hz inference / 300 次推理通过；
@@ -512,7 +509,8 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 - 已有仿真器时加 `start_sim:=false`；不需要 RViz 时加 `use_rviz:=false`；多线程
   executor 用 `control_executor:=multi`（guide 默认 single）。
 - RL：`ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description`
-  （默认 Torch/himloco）。OCS2 不在当前范围，已从活动配置/共享 bringup 移除。
+  （默认 Torch/himloco）；OCS2：`ros2 launch ocs2_quadruped_controller mujoco.launch.py ...`
+  （OCS2 依赖本轮未安装/未实跑）。
 - 等控制器 active 后，另开**第二个终端**做键盘控制（仅 guide 需要）：
 
   ```bash
@@ -699,7 +697,7 @@ python3 scripts/cpu_monitor.py --duration 30
 ```text
 controllers/unitree_guide_controller/   Unitree Guide FSM 控制器（主线）
 controllers/rl_quadruped_controller/    RL 控制器（v0.0.3：观测队列/50Hz 采样/推理）
-controllers/ocs2_quadruped_controller/  OCS2 legacy（未构建，不在当前范围）
+controllers/ocs2_quadruped_controller/  OCS2 控制器（可选，依赖未装/未验收）
 hardwares/hardware_unitree_sdk2/        ros2_control SystemInterface <-> unitree_sdk2
 descriptions/unitree/go2_description/   Go2 xacro / mesh / 控制参数 / RL 模型 / RViz 配置
 libraries/quadruped_bringup/            v0.0.3 共享单命令 MuJoCo + controller launch
@@ -832,9 +830,9 @@ broadcaster；本次未做。详见 §1.4。
 
 - 提升 TROTTING 鲁棒性并加跌倒检测/安全停控；扩展更多极限输入与长时测试。
 - 接 CI（干净 Ubuntu/WSL 安装、pytest 自动门禁）、CI 缓存 Conan、故障注入与长时间稳定性。
-- 适配更多机型、RL、Gazebo/Isaac 和真实 Go2；清理旧 `/opt` `/usr/local` 遗留。
+- 适配更多机型、OCS2/RL、Gazebo/Isaac 和真实 Go2；清理旧 `/opt` `/usr/local` 遗留。
 - 继续跟进 MuJoCo / unitree_mujoco 新版本与 4.2.0 补丁维护；其他未完成项见 [todo.md](todo.md)。
-- v0.0.4 后续：RL 策略质量与长时稳定性；其它策略的 ONNX/MNN 转换与精度对比；
+- v0.0.3 后续：OCS2 单命令实跑与验收；RL 策略质量与长时稳定性；其它策略的 ONNX/MNN 转换与精度对比；
   视觉/深度等多速率观测源（仅保留抽象与队列）；100 帧 500 Hz ring 与训练窗口对齐；`rl_inference` 依赖安装脚本/CI。
 
 ## 10. 参考与许可

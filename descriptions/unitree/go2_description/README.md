@@ -11,10 +11,6 @@ Tested environment:
 * Ubuntu 22.04
     * ROS2 Humble
 
-> **Scope (v0.0.4)**: OCS2 is legacy and out of scope for this branch. It is no longer
-> registered in Go2 `robot_control.yaml` or wired into `quadruped_bringup` / the
-> active tests. Go2 MuJoCo simulation uses the guide or RL controllers below.
-
 ## 1. Build
 
 ```bash
@@ -44,6 +40,11 @@ ros2 launch go2_description visualize.launch.py
   source ~/ros2_ws/install/setup.bash
   ros2 launch unitree_guide_controller mujoco.launch.py
   ```
+* OCS2 Quadruped Controller
+  ```bash
+  source ~/ros2_ws/install/setup.bash
+  ros2 launch ocs2_quadruped_controller mujoco.launch.py
+  ```
 * RL Quadruped Controller
   ```bash
   source ~/ros2_ws/install/setup.bash
@@ -63,6 +64,11 @@ ros2 launch go2_description visualize.launch.py
   ```bash
   source ~/ros2_ws/install/setup.bash
   ros2 launch unitree_guide_controller gazebo.launch.py
+  ```
+* OCS2 Quadruped Controller
+  ```bash
+  source ~/ros2_ws/install/setup.bash
+  ros2 launch ocs2_quadruped_controller gazebo.launch.py
   ```
 * RL Quadruped Controller
   ```bash
