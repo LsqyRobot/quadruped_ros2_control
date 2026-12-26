@@ -11,6 +11,9 @@ ros2 launch rl_quadruped_controller  mujoco.launch.py pkg_description:=go2_descr
 ros2 launch ocs2_quadruped_controller mujoco.launch.py pkg_description:=go2_description
 ```
 
+OCS2 is an optional legacy entry: its controller/config/wrapper are kept, but
+current validation runs only the guide and RL controllers and does not start OCS2.
+
 The controller package's `mujoco.launch.py` is a thin wrapper around this
 package; the selected controller is still loaded as a normal `controller_manager`
 plugin from `robot_control.yaml`. Only the selected controller is spawned.

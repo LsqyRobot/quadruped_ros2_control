@@ -11,6 +11,10 @@ Tested environment:
 * Ubuntu 22.04
     * ROS2 Humble
 
+> **Scope (v0.0.4)**: OCS2 controller entry/config are kept for optional use, but the
+> current validation flow only starts the guide and RL controllers. OCS2 dependencies
+> are not installed/validated in this round.
+
 ## 1. Build
 
 ```bash

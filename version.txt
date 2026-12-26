@@ -9,6 +9,8 @@ Quadruped ROS2 Control — Version Notes
 
 v0.0.4 本轮新增（RL 控制器）
 ----------------
+- OCS2 模块/配置/共享 bringup 选项保留；当前验证流程只启动 guide 与 RL，不运行 OCS2
+  （OCS2 依赖未装、未构建/未验收，属于可选入口）。
 - 按 FSM 槽位一次性加载策略：robot_control.yaml 新增 policy_models.<slot>.{folder,
   inference_backend,inference_model}；controller on_configure 创建 RLModelManager 并 eager load
   全部槽位（失败即 on_configure ERROR）；StateRL 绑定 rl 槽；配置 stand/down 槽后

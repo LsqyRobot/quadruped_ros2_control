@@ -67,15 +67,15 @@
 基线：`main@5b95fd5`（v0.0.2 已合并）；分支 `v0.0.3`；完整实测见
 [`docs/validation/v0.0.3/`](docs/validation/v0.0.3/README.md)。
 
-### 0.1 一条命令启动 MuJoCo + 控制器（guide / RL / OCS2 插件）
+### 0.1 一条命令启动 MuJoCo + 控制器（当前验证：guide / RL；OCS2 可选）
 
 ```bash
 source scripts/env.sh
 ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description
-# 纯强化：
+# 纯强化（当前 RL 重点）：
 ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description
-# OCS2（本机未装 OCS2 依赖，本轮未实跑；launch 已改为同一共享 bringup）：
-ros2 launch ocs2_quadruped_controller mujoco.launch.py pkg_description:=go2_description
+# OCS2 模块保留可选入口；但不在当前验证流程里，本机缺依赖、未构建/未实跑：
+# ros2 launch ocs2_quadruped_controller mujoco.launch.py pkg_description:=go2_description
 
 # 已有仿真器在跑时（测试/手动排障）：
 ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description start_sim:=false
@@ -83,17 +83,18 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description use_rviz:=false
 ```
 
-- 三个 `<controller>/launch/mujoco.launch.py` 现在都是 [`libraries/quadruped_bringup`](libraries/quadruped_bringup/README.md)
-  的薄包装；真正的共享 launch 启动外部 `unitree_mujoco`、`robot_state_publisher`、
-  controller_manager、`joint_state_broadcaster`、`imu_sensor_broadcaster`、所选
-  controller 插件与可选 RViz。**只 spawn 所选 controller**；`robot_control.yaml`
-  仍声明全部 controller type/参数（插件加载互不冲突）。
+- guide / RL / OCS2 的 `<controller>/launch/mujoco.launch.py` 都是 [`libraries/quadruped_bringup`](libraries/quadruped_bringup/README.md)
+  的薄包装（OCS2 为可选 legacy 接入，不在当前验证流程）；真正的共享 launch 启动外部
+  `unitree_mujoco`、`robot_state_publisher`、controller_manager、`joint_state_broadcaster`、
+  `imu_sensor_broadcaster`、所选 controller 插件与可选 RViz。**只 spawn 所选 controller**；
+  `robot_control.yaml` 保留全部 controller type/参数注册（OCS2 只有被显式选择时才可能启动）。
+  当前回归/验证只启动 **guide 与 RL**，不运行 OCS2。
 - 默认 `start_sim:=true`、`bridge_rate_hz:=500`、`sim_startup_delay:=3.0`；
   先起仿真器，等待 3 s 后再起控制栈。参数：`pkg_description`、`controller`、
   `start_sim`、`sim_robot`、`sim_domain_id`、`sim_interface`、`bridge_rate_hz`、
   `sim_startup_delay`、`use_rviz`、`control_executor`。
 - guide 仍使用仓库内 `quadruped_control_node --executor single|multi`；
-  OCS2/RL 仍用 stock `controller_manager/ros2_control_node`。
+  OCS2/RL 仍用 stock `controller_manager/ros2_control_node`（OCS2 仅保留入口，当前不验收）。
 - `bash scripts/run_control.sh` 现在也自动起仿真器（无需先开 `run_mujoco.sh`）；
   `scripts/run_mujoco.sh` 仅用于独立调试仿真器/测试。键盘控制仍是第二个终端
   （`bash scripts/run_keyboard.sh`）。pytest/harness 因自行管理仿真器，传 `start_sim:=false`。
@@ -185,7 +186,8 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 - RL pipeline probe（Torch/himloco）：更新 500 Hz、采样/推理 ≈50 Hz、队列 100 帧；
   `rl_inference` gtest 4/4 suites（19 cases）、observation gtest 5/5。
 - 本轮**未验证/限制**：
-  - OCS2 仍缺依赖/未构建；OCS2 的 `mujoco.launch.py` 已切到共享 bringup，但未实跑。
+  - OCS2 模块与 launch 入口保留，但**不在当前验证流程中**：本机仍缺依赖、未构建、未实跑；
+    当前验证只启动 guide（29 项 pytest/smoke）与 RL（probe）。
   - RL 验证了 Torch/ONNX/MNN + himloco 的数值等价（ONNX/MNN 已转换随仓库提供）与
     观测/推理链路；**未验证策略质量/长时稳定性**，也未验证其它 model_folder 的转换。
   - 视觉/深度观测源尚未实现（只保留 `ObservationSource` + 通用队列抽象）。
@@ -201,7 +203,8 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 
 ### 0.6 v0.0.4：RL 控制器 FSM 槽位式多策略加载与 `joint_order` 重构
 
-> 分支 `v0.0.4`（基线 `main@44b1ad6`，v0.0.3 已合并）。本轮只改 RL 控制器；OCS2 不参与。
+> 分支 `v0.0.4`（基线 `main@44b1ad6`，v0.0.3 已合并）。本轮只改 RL 控制器；OCS2 模块保留，
+> 但不在当前验证流程中（不启动 OCS2 controller）。
 
 - **按 FSM 槽位一次性加载策略**：`robot_control.yaml` 新增
   ```yaml

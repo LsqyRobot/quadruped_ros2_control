@@ -34,8 +34,10 @@ v0.0.4 新遗留 / 待下一轮：
   目前仅 Torch 可加载。
 - [ ] **策略质量/长时稳定性**：各模型均未完成类似 guide 的步态/姿态/耐久验收。
 
-- [ ] **OCS2 单命令未实跑**：OCS2 launch 已接入共享 bringup，但 OCS2 / qpOASES 等依赖本机未装、
-  未构建/未验收；OCS2 的静态 URDF/config 旧关节顺序也未统一。
+- [ ] **OCS2 可选模块（保留但不当前验证）**：OCS2 controller 注册、参数、共享 bringup 选项
+  与旧资源均保留；当前 29 项 pytest/smoke 与 RL probe **不运行 OCS2**。本机仍缺 OCS2 依赖、
+  未构建/未实跑；如后续要启用 OCS2 单命令，再单独装依赖验收。
+
 - [x] **ONNX/MNN 的 Go2 策略资产**：已把 `himloco.pt` 转为 `himloco.onnx` / `himloco.mnn`，
   三后端数值等价（max diff 9.7e-7 / 2.5e-6 vs Torch）且 ONNX/MNN RL probe 各 300 次推理通过；
   默认仍 torch。**仍未验证策略质量、长时稳定性**，其它 model_folder 尚未转换；
