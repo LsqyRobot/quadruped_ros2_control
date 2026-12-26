@@ -25,7 +25,13 @@ v0.0.5 本轮新增
   摔倒 → PASSIVE（StatePassive kp=0/kd=1）阻尼 0.6 s → FIXEDSTAND 调用 stand_up 模型 →
   直立后自动切回 RL（himloco）；command 1/2 可覆盖，参数 `fall_recovery.*`。强制阈值 −1.5
   的状态机环测试通过（RL→Fall detected→PASSIVE→FIXEDSTAND→自动 RL）；未做真实摔倒物理验证。
-- 验证：Build 9 packages、43 colcon tests（gtest cases 36：model_manager 7 / policy_state 3 /
+- **无手柄 rqt 控制页**：新增 `commands/rqt_rl_fsm_control`（ament_python + rqt_gui_py +
+  plugin.xml）与 `scripts/run_rqt_control.sh`；控制器新增 `/rl_quadruped_controller/fsm_state`
+  （std_msgs/String，on_activate + 切换 + 5Hz，transient_local）。页面「一键翻身站立」按状态
+  自动执行 PASSIVE→FIXEDDOWN→FIXEDSTAND(stand_up)→RL(himloco)，另有阻尼/趴下/进入 RL/停止宏
+  和 RL 速度 ly/lx/rx。MuJoCo 实机点击测试通过（日志 passive→down→stand→rl，页面状态同步 RL；
+  截图 `docs/validation/v0.0.5/rqt_rl_fsm_control.png`）；`rqt_gui --list-plugins` 可发现插件。
+- 验证：Build 10 packages、43 colcon tests（gtest cases 36：model_manager 7 / policy_state 3 /
   observation 6 / rl_inference 20）、静态 17；默认 probe 实测 configured slots
   `[rl=himloco, stand=stand_up]`、fixed down(PD)→fixed stand(getup)→自动 RL；getup 阶段
   500/50 Hz 推理；监控关节平均误差 ~0.6→~0.09 rad、gz≈−1.0；ONNX 默认与 pytorch/mnn

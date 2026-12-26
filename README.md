@@ -74,6 +74,8 @@ source scripts/env.sh
 ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description
 # 纯强化（当前 RL 重点）：
 ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description
+# 无手柄手动操作（另开终端；RL FSM rqt 页：一键翻身站立 / 阻尼 / 趴下 / RL / 速度）：
+bash scripts/run_rqt_control.sh
 # OCS2 模块保留可选入口；但不在当前验证流程里，本机缺依赖、未构建/未实跑：
 # ros2 launch ocs2_quadruped_controller mujoco.launch.py pkg_description:=go2_description
 
@@ -89,6 +91,13 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   `imu_sensor_broadcaster`、所选 controller 插件与可选 RViz。**只 spawn 所选 controller**；
   `robot_control.yaml` 保留全部 controller type/参数注册（OCS2 只有被显式选择时才可能启动）。
   当前回归/验证只启动 **guide 与 RL**，不运行 OCS2。
+- **无手柄 rqt 手动控制页**：`bash scripts/run_rqt_control.sh`（等价于
+  `ros2 run rqt_gui rqt_gui -s RlFsmControl`）打开 `commands/rqt_rl_fsm_control` 的自定义页面；
+  按钮发布 `/control_input`，并订阅 `/rl_quadruped_controller/fsm_state`
+  （`std_msgs/String`，切换+5Hz，transient_local）显示当前状态。「一键翻身站立」按状态自动走
+  PASSIVE→FIXEDDOWN→FIXEDSTAND(stand_up)→RL(himloco)；另有阻尼/趴下/进入 RL/停止宏与
+  RL 速度指令（ly/lx/rx）。详见
+  [`commands/rqt_rl_fsm_control/README.md`](commands/rqt_rl_fsm_control/README.md)。
 - 默认 `start_sim:=true`、`bridge_rate_hz:=500`、`sim_startup_delay:=3.0`；
   先起仿真器，等待 3 s 后再起控制栈。参数：`pkg_description`、`controller`、
   `start_sim`、`sim_robot`、`sim_domain_id`、`sim_interface`、`bridge_rate_hz`、
@@ -296,6 +305,12 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   （himloco）；参数在 `robot_control.yaml` 的 `fall_recovery.*`，command 1/2 可覆盖。
   强制触发状态机测试（阈值 −1.5）验证了 `RL→PASSIVE→FIXEDSTAND→RL` 全环；未做真实物理摔倒
   验证，且仅用姿态+持续时间检测（无高度/足端接触）。
+- **无手柄 rqt 控制页**：新增 `commands/rqt_rl_fsm_control`（ament_python，rqt_gui_py，
+  plugin.xml）+ `scripts/run_rqt_control.sh`；控制器新增 `/rl_quadruped_controller/fsm_state`
+  （std_msgs/String，切换+5Hz，transient_local）反馈。页面按钮/状态驱动宏实现一键
+  PASSIVE→FIXEDDOWN→stand_up→RL，另有阻尼/趴下/进入 RL/速度；MuJoCo 实机点击「一键翻身站立」
+  后日志 passive→down→stand→rl 全链路通过（截图见 `docs/validation/v0.0.5/rqt_rl_fsm_control.png`）。
+  build.sh 现构建 10 包。
 - 待办：AS2-W 16-DOF 轮足接口、MuJoCo 模型、AS2 `unitree_hg` 硬件接口、多技能 FSM、
   down/慢速平稳/任意倾倒与真机验收（详见 todo.md）。
 
@@ -524,10 +539,10 @@ bash scripts/build.sh
 6. 写入 `simulate/config.yaml` 的 Go2 默认配置（`lo`、`domain_id=1`、无手柄、
    `bridge_rate_hz: 500`）。
 
-`build.sh` 通过 `build/conan/conan_toolchain.cmake` 构建 9 个包：
+`build.sh` 通过 `build/conan/conan_toolchain.cmake` 构建 10 个包：
 `control_input_msgs`、`go2_description`、`hardware_unitree_sdk2`、`keyboard_input`、
 `controller_common`、`unitree_guide_controller`、`quadruped_bringup`、`rl_inference`、
-`rl_quadruped_controller`。
+`rl_quadruped_controller`、`rqt_rl_fsm_control`。
 
 > RL 推理可选依赖（libtorch / ONNX Runtime / MNN）不在 `setup_env.sh` 自动安装范围内；
 > 缺失时 `rl_inference` 仍可构建但对应后端不可用（默认 `onnx` 需要 ONNX Runtime；若改回
@@ -558,6 +573,12 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 - RL：`ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description`
   （默认 ONNX/himloco）；OCS2：`ros2 launch ocs2_quadruped_controller mujoco.launch.py ...`
   （OCS2 依赖本轮未安装/未实跑）。
+- **RL 无手柄操作**：另开终端 `bash scripts/run_rqt_control.sh`（或先 `ros2 run rqt_gui rqt_gui`，
+  再从 Plugins → Robot Control → RL FSM Control 添加）。点「一键翻身站立」即可自动走
+  PASSIVE→FIXEDDOWN→FIXEDSTAND(stand_up)→RL；顶部状态条订阅
+  `/rl_quadruped_controller/fsm_state`。也可单独点阻尼/趴下/进入 RL；RL 状态内用 ly/lx/rx
+  发速度（「停止移动」清零）。详见
+  [`commands/rqt_rl_fsm_control/README.md`](commands/rqt_rl_fsm_control/README.md)。
 - 等控制器 active 后，另开**第二个终端**做键盘控制（仅 guide 需要）：
 
   ```bash
@@ -751,6 +772,7 @@ descriptions/unitree/as2w_description/   AS2-W 官方 URDF + STL（v0.0.5 导入
 libraries/quadruped_bringup/            v0.0.3 共享单命令 MuJoCo + controller launch
 libraries/rl_inference/                 v0.0.3 Tensor/纯虚 InferenceBackend + Torch/ONNX/MNN
 commands/keyboard_input/                键盘遥控节点（/control_input）
+commands/rqt_rl_fsm_control/            rqt 手动控制页（一键 stand_up / 阻尼 / RL；无手柄）
 commands/control_input_msgs/            Inputs 消息定义
 libraries/controller_common/            FSM 基类与公共接口
 scripts/
@@ -764,6 +786,7 @@ scripts/
   run_mujoco.sh                         单独调试 unitree_mujoco（Go2, lo:1）；正常用 launch 自带
   run_control.sh                        v0.0.3 单命令：仿真器 + controller_manager + 控制器 + RViz
   run_keyboard.sh                       启动真实 keyboard_input 节点
+  run_rqt_control.sh                    打开 rqt RL FSM Control 页（一键翻身站立/阻尼/趴下/RL/速度）
   cpu_monitor.py                        1 行/秒 CPU 监控（自动发现控制/仿真进程组）
   run_executor_cpu_benchmark.sh         single/multi executor A/B 基准（1 s CPU 日志）
   executor_cpu_benchmark.py             benchmark 实现（3 trials/arm，JSON/MD 汇总）

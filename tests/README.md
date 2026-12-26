@@ -3,6 +3,7 @@
 基于 pytest 的自动回归/功能测试，全部从仓库根目录通过 `scripts/run_tests.sh` 运行。
 共 **29 项**：17 项静态/契约 + 12 项 MuJoCo 4.2.0 实机集成（需 WSLg）。
 v0.0.3 保持 29 项不变，扩展了静态断言（500 Hz 对齐、RL 观测/推理描述、统一 launch、
+rqt 手动控制页契约（文件/plugin.xml 导出/`/rl_quadruped_controller/fsm_state` 发布）、
 bridge-rate patch），并新增 C++ gtest（见下文「C++ 单元测试」）。
 
 默认关节/腿顺序是 **FL, FR, RL, RR**（`JOINT_ORDER`）。静态测试断言 xacro、
@@ -67,7 +68,9 @@ v0.0.3 单命令 launch 的自动仿真器重复）；验证的是用户实际�
   `PolicyTransition.h` 存在、旧 `Estimator.h` 已不存在；stand_up manifest 额外断言
   `controller_joint_order == joints`、训练侧按类型分组 joint_order、42 维/term 历史、
   action_scale=0.5、EMA 0.6、auto_stand_to_rl=true；`fall_recovery` 默认 enabled=true、
-  gravity_z_threshold=-0.5、hold_seconds=0.4、damping_seconds=0.6。
+  gravity_z_threshold=-0.5、hold_seconds=0.4、damping_seconds=0.6；并校验
+  `commands/rqt_rl_fsm_control` 的文件、plugin.xml 类导出、`scripts/run_rqt_control.sh`
+  以及控制器源码中的 `/rl_quadruped_controller/fsm_state` 状态发布 topic。
 - `test_unitree_mujoco_go2_config`：external `simulate/config.yaml` 的
   `bridge_rate_hz == 500`，且等于 controller_manager.update_rate。
 - `test_unitree_mujoco_4_2_0_patch_is_applied`：同时验证 v0.0.3 bridge-rate patch

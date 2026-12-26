@@ -47,6 +47,15 @@ controller_interface::InterfaceConfiguration LeggedGymController::state_interfac
     return conf;
 }
 
+void LeggedGymController::publishFsmState() {
+    if (!fsm_state_publisher_ || !current_state_) {
+        return;
+    }
+    std_msgs::msg::String message;
+    message.data = current_state_->state_name_string;
+    fsm_state_publisher_->publish(message);
+}
+
 double LeggedGymController::projectedGravityZ() const {
     const auto& imu = ctrl_interfaces_.imu_state_interface_;
     if (imu.size() < 4) {
@@ -128,6 +137,12 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
         if (current_state_->state_name != FSMStateName::PASSIVE) {
             fall_damping_ticks_ = 0;
         }
+        publishFsmState();
+    }
+
+    if (++fsm_state_publish_counter_ >= 100) {
+        fsm_state_publish_counter_ = 0;
+        publishFsmState();
     }
 
     return controller_interface::return_type::OK;
@@ -323,6 +338,10 @@ controller_interface::CallbackReturn LeggedGymController::on_activate(const rclc
     next_state_ = current_state_;
     next_state_name_ = current_state_->state_name;
     mode_ = FSMMode::NORMAL;
+
+    fsm_state_publisher_ = get_node()->create_publisher<std_msgs::msg::String>(
+        "/rl_quadruped_controller/fsm_state", rclcpp::QoS(1).transient_local());
+    publishFsmState();
 
     return CallbackReturn::SUCCESS;
 }

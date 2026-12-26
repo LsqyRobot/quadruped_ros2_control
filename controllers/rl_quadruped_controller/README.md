@@ -273,6 +273,34 @@ rl_quadruped_controller:
 - 每个槽位加载时 backend 优先级：`policy_models.<slot>.inference_backend` >
   模型 `config.yaml` 的 `inference_backend` > controller 全局 `inference_backend`；文件同理。
 
+## 无手柄手动控制：rqt 页面（v0.0.5）
+
+没有手柄时用自定义 rqt 页面手动走 FSM / 调用 stand_up：
+
+```bash
+# 终端 1：常规启动 RL 控制栈（示例）
+ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description use_rviz:=false
+# 终端 2：打开 rqt 页（= ros2 run rqt_gui rqt_gui -s RlFsmControl）
+bash scripts/run_rqt_control.sh
+```
+
+- 包：`commands/rqt_rl_fsm_control`（ament_python + rqt_gui_py + plugin.xml；
+  也可从 rqt 菜单 Plugins → Robot Control → RL FSM Control 添加）。说明见其 README。
+- 页面按钮：**一键翻身站立**、阻尼 PASSIVE(1)、趴下 FIXEDDOWN(2)、进入 RL(3)、停止/取消宏；
+  以及 RL 速度 `ly/lx/rx` 的发送与停止。按钮发布 `/control_input`。
+- 「一键翻身站立」是**状态驱动宏**：RL→发 1 等 passive；PASSIVE→发 2 等 fixed down；
+  fixed down 保持 2 s（等 1.8 s dwell）→ 发 2 → fixed stand（stand_up 模型）→ 立即释放
+  command=0 → stand_up 门限满足后自动切 RL（himloco）。任何阶段可点“停止/取消宏”。
+- 控制器新增状态反馈 topic：`/rl_quadruped_controller/fsm_state`
+  （`std_msgs/msg/String`，data=`passive`/`fixed down`/`fixed stand`/`rl`；on_activate、
+  每次切换发布，并以 5 Hz 刷新；transient_local QoS，页面晚打开也能拿到当前状态）。
+- 实测（MuJoCo，默认 fall_recovery 开启）：页面初始显示 PASSIVE；点击「一键翻身站立」后
+  控制器日志 `passive→fixed down→fixed stand→rl`，页面状态条与日志同步显示 RL，截图见
+  `docs/validation/v0.0.5/rqt_rl_fsm_control.png`。手动点按阻尼/趴下/进入 RL 的逻辑与
+  一键宏共用同一套状态/命令映射；速度指令仅在 RL 发送。
+- 自动摔倒恢复（见上）不依赖此页面；若在宏执行中外部 fall recovery 触发，宏超时会发
+  command=0 退出，重新点击即可。
+
 ## 构建 / 运行 / 测试
 
 ```bash
@@ -285,7 +313,10 @@ colcon test --packages-select rl_inference rl_quadruped_controller --event-handl
 bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契约
 ```
 
-当前验证：Build 9 packages 成功（无 warning）；静态 17 passed；`test_model_manager` 7 cases
+当前验证：Build 10 packages 成功（无 warning）；静态 17 passed；
+rqt 页：`rqt_gui --list-plugins` 发现 `rqt_rl_fsm_control.fsm_control.RlFsmControl`；
+MuJoCo 实机点击「一键翻身站立」日志 `passive→fixed down→fixed stand→rl` 通过、页面状态
+同步为 RL。`test_model_manager` 7 cases
 （含 getup 类型分组 joint_order/term 历史/EMA/自动交接配置断言）、`test_policy_state` 3 cases、
 observation 6 cases（含 term-major history）、`rl_inference` 20 cases（共 7 gtest 套件/36 cases）；
 默认 RL probe：`configured slots: [rl=himloco, stand=stand_up]`，加载

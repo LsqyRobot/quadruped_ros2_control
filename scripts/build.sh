@@ -53,6 +53,7 @@ colcon build \
     quadruped_bringup \
     rl_quadruped_controller \
     rl_inference \
+    rqt_rl_fsm_control \
   --cmake-args \
     -DCMAKE_TOOLCHAIN_FILE="${TOOLCHAIN}" \
     -DCMAKE_BUILD_TYPE=Release \

@@ -170,6 +170,20 @@ def test_controller_manager_configuration(control_cfg):
 
     # v0.0.4 model manifests: every shipped model declares a 12-joint order that
     # is a permutation of the robot `joints` (so action/obs indices are explicit).
+    # v0.0.5: rqt page for manual stand_up / damping / RL (no gamepad).
+    rqt_root = REPO_ROOT / 'commands' / 'rqt_rl_fsm_control'
+    for rel in (
+        'package.xml', 'plugin.xml', 'setup.py', 'README.md',
+        'rqt_rl_fsm_control/fsm_control.py',
+    ):
+        assert (rqt_root / rel).is_file(), f'missing rqt control file: {rel}'
+    assert '<rqt_gui plugin="${prefix}/plugin.xml"/>' in (rqt_root / 'package.xml').read_text()
+    assert 'rqt_rl_fsm_control.fsm_control.RlFsmControl' in (rqt_root / 'plugin.xml').read_text()
+    assert (REPO_ROOT / 'scripts' / 'run_rqt_control.sh').is_file()
+    controller_src = (REPO_ROOT / 'controllers' / 'rl_quadruped_controller' / 'src' /
+                      'RlQuadrupedController.cpp').read_text()
+    assert '/rl_quadruped_controller/fsm_state' in controller_src
+
     # v0.0.5: assets are grouped by inference type under config/{onnx,pytorch,mnn}.
     config_root = GO2_DIR / 'config'
     for backend_dir in ('onnx', 'pytorch', 'mnn'):

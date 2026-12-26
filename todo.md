@@ -85,6 +85,13 @@
   0.4 s → PASSIVE 阻尼 0.6 s → FIXEDSTAND（stand_up）→ 自动 RL（himloco）；command 1/2 可
   覆盖；参数在 `robot_control.yaml` 的 `fall_recovery.*`。强制阈值 −1.5 的状态机环实测通过；
   默认阈值下 himloco 前行未误触。
+- [x] **无手柄 rqt 控制页（v0.0.5）**：`commands/rqt_rl_fsm_control` + `scripts/run_rqt_control.sh`；
+  控制器发布 `/rl_quadruped_controller/fsm_state`（std_msgs/String，切换+5Hz，transient_local）。
+  页面支持一键翻身站立（状态驱动 PASSIVE→FIXEDDOWN→stand_up→RL）、阻尼、趴下、进入 RL、
+  停止/取消宏、RL 速度 ly/lx/rx 与停止。MuJoCo 实机点击一键站立通过（日志
+  passive→fixed down→fixed stand→rl，页面状态同步）；`rqt_gui --list-plugins` 发现插件；
+  截图 `docs/validation/v0.0.5/rqt_rl_fsm_control.png`。阻尼/趴下/进入 RL/速度各按钮的
+  逐按钮实机点测与手柄连续输入尚未做。
 - [ ] **更全面验收**：尚未在 MuJoCo 复现任意倾倒/侧翻/楼梯/慢速平稳性；未有 base height/
   足端接触观测（自动交接/摔倒检测用 gravity + 默认姿态误差近似，是训练成功门的可观测
   子集）；未做真实物理摔倒触发与恢复的 MuJoCo 验证；未做真机验证；未测 stand_up 模型

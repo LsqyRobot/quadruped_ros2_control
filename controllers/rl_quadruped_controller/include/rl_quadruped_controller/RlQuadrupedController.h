@@ -5,6 +5,7 @@
 #ifndef RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_
 #define RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -14,6 +15,7 @@
 
 #include <control_input_msgs/msg/inputs.hpp>
 #include <controller_interface/controller_interface.hpp>
+#include <std_msgs/msg/string.hpp>
 
 #include "controller_common/FSM/StateFixedDown.h"
 #include "controller_common/FSM/StatePassive.h"
@@ -58,6 +60,7 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
    private:
     std::shared_ptr<FSMState> getNextState(FSMStateName stateName) const;
     [[nodiscard]] double projectedGravityZ() const;
+    void publishFsmState();
 
     CtrlComponent ctrl_component_;
     CtrlInterfaces ctrl_interfaces_;
@@ -118,6 +121,11 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     std::size_t fall_detect_ticks_ = 0;
     std::size_t fall_damping_ticks_ = 0;
     bool fall_recovery_pending_ = false;
+
+    // FSM state feedback for GUI (rqt_rl_fsm_control); published on change and
+    // refreshed at 5 Hz so late subscribers converge.
+    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr fsm_state_publisher_;
+    std::uint32_t fsm_state_publish_counter_ = 0;
 };
 }  // namespace rl_quadruped_controller
 #endif  // RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_

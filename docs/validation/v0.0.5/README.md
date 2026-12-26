@@ -40,12 +40,29 @@
 
 ## 自动化检查（本次部署提交）
 
-- Build 9 packages 成功（无 warning）
+- Build 10 packages 成功（无 warning）
 - colcon：43 tests / 0 failures（gtest cases 36：model_manager 7、observation 6、
   policy_state 3、rl_inference 20）
 - 静态 pytest：17 passed
 - getup TorchScript vs ONNX：max abs diff ≈4.8e-7；ONNX 与 PyTorch（pytorch/类型目录）
   两个 backend 的默认 probe 均先加载 `stand_up` 再自动切 `himloco` 通过
+
+## 无手柄 rqt 控制页（v0.0.5 追加）
+
+![rqt RL FSM Control 页面：一键翻身站立后状态为 RL](/home/lsqy_robot/quadruped_ros2_control/docs/validation/v0.0.5/rqt_rl_fsm_control.png)
+
+- 启动：`bash scripts/run_rqt_control.sh`（终端 1 保持 RL bringup）；等价于
+  `ros2 run rqt_gui rqt_gui -s RlFsmControl`；或 rqt 菜单 Plugins → Robot Control → RL FSM Control。
+- 页面：**一键翻身站立**、阻尼 PASSIVE(1)、趴下 FIXEDDOWN(2)、进入 RL(3)、停止/取消宏，
+  以及 RL 速度 ly/lx/rx 的发送/停止；发布 `/control_input`。
+- 控制器新增 `/rl_quadruped_controller/fsm_state`（std_msgs/String：
+  passive / fixed down / fixed stand / rl；on_activate + 切换 + 5Hz，transient_local）。
+- 实机验证（MuJoCo，默认 fall_recovery 开启）：页面显示 PASSIVE → 鼠标点击「一键翻身站立」
+  → 日志 `Switched from passive to fixed down` → `... fixed stand` → `... rl`（fixed down
+  暂留 2.0 s 等 dwell，stand→RL 在 1.80 s 后由既有自动交接触发）；页面状态同步为
+  「RL · himloco 行走」，日志显示宏成功。截图即该时刻。
+- 其余单按钮（阻尼/趴下/进入 RL/速度）与手柄连续输入尚未逐项实机点测；
+  详见 `commands/rqt_rl_fsm_control/README.md`。
 
 ## 边界
 
