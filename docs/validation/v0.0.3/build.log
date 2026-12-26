@@ -1,0 +1,27 @@
+==> Building ROS2 Humble MuJoCo core stack in /home/lsqy_robot/quadruped_ros2_control
+    ROS_DISTRO=humble RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+    Conan toolchain: /home/lsqy_robot/quadruped_ros2_control/build/conan/conan_toolchain.cmake
+Starting >>> control_input_msgs
+Starting >>> quadruped_bringup
+Starting >>> rl_inference
+Starting >>> go2_description
+Starting >>> hardware_unitree_sdk2
+Finished <<< quadruped_bringup [0.06s]
+Finished <<< go2_description [0.07s]
+Finished <<< hardware_unitree_sdk2 [0.09s]
+Finished <<< rl_inference [0.14s]
+Finished <<< control_input_msgs [0.23s]
+Starting >>> controller_common
+Starting >>> keyboard_input
+Finished <<< keyboard_input [0.09s]
+Finished <<< controller_common [0.10s]
+Starting >>> rl_quadruped_controller
+Starting >>> unitree_guide_controller
+Finished <<< unitree_guide_controller [0.16s]
+Finished <<< rl_quadruped_controller [11.0s]
+
+Summary: 9 packages finished [11.5s]
+
+==> Build complete. Activate the workspace in a new terminal with:
+    source /home/lsqy_robot/quadruped_ros2_control/scripts/env.sh
+    bash /home/lsqy_robot/quadruped_ros2_control/scripts/run_mujoco.sh

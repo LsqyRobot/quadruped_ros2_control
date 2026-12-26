@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Launch the Unitree MuJoCo Go2 simulator (Unitree SDK2 / CycloneDDS side).
-# Run this in its own terminal before run_control.sh.
+# Launch the Unitree MuJoCo Go2 simulator (Unitree SDK2 / CycloneDDS side)
+# standalone. Normal use is one command: scripts/run_control.sh (or
+# ros2 launch <controller> mujoco.launch.py), which starts the simulator too.
+# Keep this script for simulator-only debugging / tests.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,6 +26,11 @@ if [ -z "${DISPLAY:-}" ]; then
 fi
 
 cd "${SIM_DIR}"
-echo "==> unitree_mujoco: go2 | DDS interface=lo | domain_id=1"
+BRIDGE_RATE="$(sed -n 's/^bridge_rate_hz:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "${SIM_DIR}/config.yaml" | head -n 1 || true)"
+BRIDGE_RATE="${BRIDGE_RATE:-500}"
+echo "==> unitree_mujoco: go2 | DDS interface=lo | domain_id=1 | bridge_rate=${BRIDGE_RATE} Hz"
 echo "    config: ${SIM_DIR}/config.yaml"
-exec "${SIM_BIN}" -r go2 -n lo -i 1 "$@"
+# Pass the configured rate explicitly: a pre-v0.0.3 binary will reject
+# --bridge_rate (clear signal to rerun setup_env.sh) instead of silently
+# running a 1000 Hz bridge against a 500 Hz controller_manager.
+exec "${SIM_BIN}" -r go2 -n lo -i 1 --bridge_rate "${BRIDGE_RATE}" "$@"

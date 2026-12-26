@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full v0.0.2 test suite (static/config tests + live MuJoCo 4.2.0 integration).
+# Full v0.0.3 test suite (static/config tests + live MuJoCo 4.2.0 integration).
 #
 # Requirements:
 #   * scripts/setup_env.sh has installed the external dependencies
@@ -25,6 +25,6 @@ export ROS_DOMAIN_ID="${QUADRUPED_TEST_ROS_DOMAIN_ID:-43}"
 export PYTHONUNBUFFERED=1
 cd "${REPO_ROOT}"
 
-echo "==> v0.0.2 test suite (ROS_DOMAIN_ID=${ROS_DOMAIN_ID}, Unitree DDS domain=1)"
-echo "==> Logs/artifacts: ${REPO_ROOT}/build/test_v002/"
+echo "==> v0.0.3 test suite (ROS_DOMAIN_ID=${ROS_DOMAIN_ID}, Unitree DDS domain=1)"
+echo "==> Logs/artifacts: ${REPO_ROOT}/build/test_v003/"
 exec python3 -m pytest -v "$@"

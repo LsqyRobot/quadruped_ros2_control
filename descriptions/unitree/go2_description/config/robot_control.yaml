@@ -1,7 +1,11 @@
 # Controller Manager configuration
 controller_manager:
   ros__parameters:
-    update_rate: 1000  # Hz
+    # v0.0.3: 500 Hz system rate. This is the rate at which controller_manager
+    # reads hardware/IMU and calls controllers update(), so it is also the
+    # imu_sensor_broadcaster / joint_state_broadcaster publish rate.
+    # Keep equal to unitree_mujoco's bridge_rate_hz (500 by default).
+    update_rate: 500  # Hz
 
     # Define the available controllers
     joint_state_broadcaster:
@@ -26,7 +30,7 @@ imu_sensor_broadcaster:
 
 unitree_guide_controller:
   ros__parameters:
-    update_rate: 200  # Hz
+    update_rate: 500  # Hz (must match controller_manager.update_rate)
     # v0.0.2 default order: FL, FR, RL, RR (front-left, front-right,
     # rear-left, rear-right). down_pos follows the same leg order.
     down_pos:
@@ -151,10 +155,20 @@ ocs2_quadruped_controller:
 
 rl_quadruped_controller:
   ros__parameters:
-    update_rate: 200  # Hz
+    update_rate: 500  # Hz; primary/proprioceptive observation update rate
     robot_pkg: "go2_description"
-#    use_rl_thread: false
+#    use_rl_thread: false  # default true: fixed-rate sampler + inference worker threads
     model_folder: "himloco"
+    # v0.0.3 observation pipeline: 500 Hz proprioceptive updates are sampled by
+    # a locked fixed-rate 50 Hz thread into a 100-frame ring queue; inference is
+    # also fixed at 50 Hz. These are the user-facing defaults.
+    observation_rate_hz: 500.0
+    inference_rate_hz: 50.0
+    observation_queue_size: 100
+    # Inference backend selected from the descriptor (available backends are
+    # logged at startup; e.g. torch -> .pt TorchScript, onnx -> .onnx, mnn -> .mnn).
+    inference_backend: "torch"
+    inference_model: ""  # empty: use model_folder/config.yaml model_name
     joints:
       - FL_hip_joint
       - FL_thigh_joint

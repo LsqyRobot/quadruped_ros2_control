@@ -1,14 +1,64 @@
 Quadruped ROS2 Control — Version Notes
 ======================================
 
-当前版本: v0.0.2
-下一版本: 待定
-基线: upstream main@5434c58 / v0.0.1 已合并到 LsqyRobot/main@36adc25
+当前版本: v0.0.3
+上一版本: v0.0.2（已合并到 main@5b95fd5）
+基线: main@5b95fd5（v0.0.2 已合并）
 日期: 2026-12-26
-验证环境: WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 + Conan 2.36.0
+验证环境: WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 + Conan 2.36.0 + libtorch 2.5.0 / ONNX Runtime 1.18.1 / MNN 3.0.0
 
-本版本已解决
-------------
+v0.0.3 本轮新增
+----------------
+- 单命令 launch：新增共享 `quadruped_bringup` 包（libraries/quadruped_bringup）。
+  `quadruped_bringup/launch/mujoco.launch.py` 一条命令启动外部 unitree_mujoco +
+  robot_state_publisher + controller_manager + 两个 broadcaster + 所选 controller
+  + 可选 RViz；`controllers/{unitree_guide,ocs2,rl}_quadruped_controller/launch/mujoco.launch.py`
+  改为薄包装并默认选择各自 controller。`start_sim:=true` 默认；`start_sim:=false`
+  接已有仿真实例；`bridge_rate_hz:=500`、`sim_startup_delay:=3.0` 等可调。
+  guide 仍用 `quadruped_control_node --executor single|multi`；OCS2/RL 用 stock
+  controller_manager。`scripts/run_control.sh` 也自动起仿真器；`run_mujoco.sh` 保留
+  为单独调试/测试用途。pytest/verify 自行管理仿真器并传 `start_sim:=false`。
+- RL（rl_quadruped_controller，首次纳入默认构建）：
+  - `StateRL` 在 controller_manager 500 Hz 更新中捕获本体观测帧并写入
+    `ProprioceptiveObservation` 的线程安全有界队列（默认 100 帧，满后覆盖最旧帧）；
+  - 另一个 50 Hz 固定节拍 sampler 线程（互斥锁/条件变量）锁内取最新帧，推入容量
+    100 的 inference queue；50 Hz inference 线程 latest-wins 消费并写回命令
+    （command mutex 保护）。`use_rl_thread: false` 保留同步 50 Hz 降级路径；
+  - 抽象：`ObservationSource`、`ProprioceptiveObservation`、`ObservationQueue<T>`、
+    `ObservationHistory`；后端无关的缩放/裁剪/历史/动作后处理（原 Torch-specific
+    ObservationBuffer 删除）。未来视觉源可复用泛型队列，推理固定 50 Hz；
+  - `robot_control.yaml` 中 `rl_quadruped_controller` 新参数：
+    `observation_rate_hz: 500.0`、`inference_rate_hz: 50.0`、
+    `observation_queue_size: 100`、`inference_backend: "torch"`、`inference_model: ""`。
+  - 实测 himloco/Torch：updates=500.0 Hz、sampled/inference≈50 Hz、obs_queue=100/100；
+    FSM passive→fixed down→fixed stand→rl，推理无错误。
+- 推理模块抽象 `libraries/rl_inference`（新包）：
+  `Tensor{name,shape,data}`、`InferenceRequest/Result`、纯虚 `InferenceBackend`
+  （name/inputNames/outputNames/load/infer）、`createInferenceBackend(name)` /
+  `availableInferenceBackends()`；实现并编译 `torch`（TorchScript .pt）、`onnx`
+  （ONNX Runtime 1.18.1 .onnx）、`mnn`（MNN 3.0.0 .mnn）三个可选后端；
+  `robot_control.yaml` 的 `inference_backend` 选择，缺少依赖/未知后端有清晰报错。
+  当前环境 available=[torch,onnx,mnn]；rl_inference gtest 4 suites/19 cases、
+  RL observation pipeline gtest 5 cases 通过。RL 默认 Torch+himloco 已实跑；
+  ONNX/MNN 仅有后端级验证，暂无 Go2 策略资产。
+- 频率核查与 500 Hz 统一：v0.0.2 实测 IMU=1000.2 Hz、/joint_states=1000.0 Hz
+  （stock imu_sensor_broadcaster 无 publish_rate，按 controller_manager update 发布；
+  unitree_mujoco bridge 硬编码 1000 µs）。v0.0.3 设 controller_manager.update_rate=500、
+  guide/RL update_rate=500；新增 unitree_mujoco bridge `bridge_rate_hz`（默认 500，
+  external config 可改，CLI `--bridge_rate`）及
+  `scripts/patches/unitree_mujoco_bridge_rate.patch`，setup_env 自动应用、launch 传
+  `--bridge_rate`；实测 IMU 501.3 Hz、joint_states 505.8 Hz（smoke，500±40 Hz 阈值）。
+  静态测试断言 controller_manager.update_rate、RL observation_rate_hz、
+  external bridge_rate_hz 与 launch bridge_rate_hz 一致。
+- 验证：完整 pytest **29 passed, 1 warning**（256.25 s，约 4 分 16 秒）；
+  smoke **20 / 20 PASS**（34.7 s）；单命令 launch guide + RL 各验证一次并干净退出；
+  `rl_inference` gtest 4/4 suites、RL observation gtest 5/5；新增证据目录
+  docs/validation/v0.0.3/。构建 9 包：control_input_msgs、controller_common、
+  go2_description、hardware_unitree_sdk2、keyboard_input、quadruped_bringup、
+  rl_inference、rl_quadruped_controller、unitree_guide_controller。
+
+v0.0.2 已包含（历史）
+----------------------
 - MuJoCo C++ SDK 从 3.3.3 升级到 4.2.0；新增并自动应用
   unitree_mujoco@ace9423 的 4.2.0 兼容补丁（simulate.cc / simulate.h）。
   4.2.0 官方 tar 已自带 CMake config，不再需要 3.3.3 的 CMake shim。
@@ -65,6 +115,10 @@ Quadruped ROS2 Control — Version Notes
 - 如需 `/joint_states.name` 固定为 FL, FR, RL, RR：替换/包装官方 broadcaster（其使用 unordered_map）；
   当前已验证的是 controller interface 顺序与配置/xacro 默认顺序。
 - 未验收路线（OCS2 静态 urdf/robot.urdf、Gazebo xacro/config 等）的旧关节顺序未统一迁移。
+- v0.0.3 后续：OCS2 单命令实跑与 OCS2 依赖验收；ONNX/MNN 的 Go2 策略资产/转换与精度对比；
+  RL 策略质量/长时稳定性与安全边界；视觉/深度等多速率观测源（当前仅抽象+队列，未实现源）；
+  100 帧 500 Hz ring（0.2 s）与训练观测窗口/历史对齐；rl_inference 依赖安装自动化/CI；
+  v0.0.2 的 CPU A/B 未在 500 Hz 下重跑。
 - 适配并验收其他机型、OCS2 / RL 控制器、Gazebo / Isaac 等仿真器，以及真实 Go2 部署。
 - 硬件接口健壮性（DDS 线程安全、断连/超时）、参数化 FSM 时序、键盘体验等 v0.0.1 遗留项。
 - 清理旧 /opt、/usr/local 遗留依赖；持续跟进 unitree_mujoco 新版本与 MuJoCo 4.2 补丁维护。

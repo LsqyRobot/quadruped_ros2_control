@@ -1,8 +1,39 @@
-# TODO — v0.0.2 未完成 / 未解决问题
+# TODO — v0.0.3 未完成 / 未解决问题
 
-- 对应版本：`v0.0.2`（2026-12-26，基于 `v0.0.1` / main@36adc25）
+- 对应版本：`v0.0.3`（2026-12-26，基于 main@5b95fd5 / v0.0.2 已合并）
 - 已完成事项摘要：[version.txt](version.txt)
-- 本次实测记录：[docs/validation/v0.0.2/README.md](docs/validation/v0.0.2/README.md)
+- 本次实测记录：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)
+
+## 0. v0.0.3 本轮已完成 / 新遗留
+
+已完成（详见 version.txt / docs/validation/v0.0.3）：
+- 单命令 `ros2 launch <controller> mujoco.launch.py`（共享 `quadruped_bringup`；guide/RL/OCS2
+  wrapper；`start_sim` 默认 true；`run_control.sh` 同步自动起 sim）。
+- RL 500 Hz 本体观测 → 50 Hz 带锁采样/队列/推理流水线（100 帧 ring；线程安全；
+  `ObservationSource`/`ProprioceptiveObservation`/`ObservationQueue<T>`/`ObservationHistory`）。
+- `rl_inference` 纯虚推理后端 + Torch/ONNX/MNN 可选后端，YAML `inference_backend` 选择。
+- 500 Hz 频率统一：controller_manager/guide/RL=500；unitree_mujoco bridge `bridge_rate_hz`
+  （默认 500、可配置、patch/setup_env/launch 已接）；实测 IMU≈500 Hz、joint_states≈500 Hz。
+- 构建 9 包；RL pipeline probe 500/50/50；rl_inference gtest 4/4 suites、RL observation gtest 5/5。
+
+新遗留 / 待下一轮：
+- [ ] **OCS2 单命令未实跑**：OCS2 launch 已接入共享 bringup，但 OCS2 / qpOASES 等依赖本机未装、
+  未构建/未验收；OCS2 的静态 URDF/config 旧关节顺序也未统一。
+- [ ] **ONNX/MNN 的 Go2 策略资产未提供**：后端级 gtest 已通过；需要在 model_folder 放入
+  `.onnx`/`.mnn`，并用 `inference_model` 指定后重新验收 RL 控制效果/精度；当前 RL 只验证
+  `torch` + `himloco.pt` 的观测/推理链路，**未验证策略质量、长时稳定性**。
+- [ ] **视觉/深度观测量**：只保留 `ObservationSource` 纯接口 + 泛型 `ObservationQueue<T>`；
+  尚未实现相机/深度源（10/50 Hz）、跨源时间对齐/融合、图像预处理；推理仍固定 50 Hz。
+- [ ] **观测窗口语义**：500 Hz × 100 帧 ring = 0.2 s，满后覆盖最旧帧（`obs_dropped` 是被覆盖
+  旧帧计数，不是丢失错误）；若训练需要 50 Hz × 100 帧（2 s）或更长历史，需按模型重新设计。
+- [ ] **RL 推理后端/依赖自动化**：libtorch/onnxruntime/MNN 目前手工装在 `~/quadruped_deps`
+  （`inference_env.sh` 可选）；setup_env 尚未自动安装这些可选依赖，需补安装脚本/CI/版本锁定。
+- [ ] **500 Hz 下 CPU/稳定性未重新基准**：v0.0.2 的 CPU A/B 是 1000 Hz 数据；500 Hz 下需重跑；
+  TROTTING 安全输入包络依旧，不宣称任意输入稳定。
+- [ ] **`use_rl_thread: false` 同步降级路径**：代码保留但未单独实跑验证；默认 threaded 已验证。
+- [ ] **`/joint_states.name` 顺序**：仍由官方 broadcaster unordered_map 决定（v0.0.2 笔记保留）。
+- [ ] **统一测试入口未覆盖 RL**：RL pipeline/后端目前由 gtest + 手工 probe 验证，尚未加入 pytest
+  自动门禁；`scripts/run_tests.sh` 仍为 guide 29 项 + 20 项 smoke。
 - 历史记录：[v0.0.1 验证](docs/validation/v0.0.1/README.md) · [v0.0.1 TODO 存档（36adc25）](https://github.com/LsqyRobot/quadruped_ros2_control/blob/36adc25/todo.md)
 - 说明：v0.0.1 已解决的事项（Humble 回移、MuJoCo 3.3.3 → 4.2.0 升级、依赖安装自动化、
   基础验收）不再重复；下面只列仍未完成、未验证或做得不够好的事项。
@@ -133,10 +164,10 @@
   不是“连续运动稳定”的证明。
 - [ ] **单实例限制**：Unitree DDS 固定 domain 1；测试/验收脚本要求系统内无其它
   `unitree_mujoco`；多实例/并行测试未支持。pytest 默认 ROS domain 43，验收脚本用 42。
-- [ ] **只支持 6 包核心集合**：在仓库根直接 `colcon build` 会因缺少 OCS2/RL/Gazebo
-  依赖失败；`scripts/build.sh` 只构建 control_input_msgs、go2_description、
-  hardware_unitree_sdk2、keyboard_input、controller_common、unitree_guide_controller。
-  需要 colcon preset 或按仿真器拆 workspace。
+- [ ] **默认只构建 9 包**：`scripts/build.sh` 构建 control_input_msgs、controller_common、
+  go2_description、hardware_unitree_sdk2、keyboard_input、quadruped_bringup、rl_inference、
+  rl_quadruped_controller、unitree_guide_controller；仓库根直接 `colcon build` 仍会因
+  缺少 OCS2/Gazebo 依赖失败。需要 colcon preset 或按仿真器拆 workspace。
 - [ ] **平台覆盖窄**：只在 x86_64 WSL2 + WSLg + 本机 GPU 工作；ARM64、原生 Ubuntu、
   Docker、不同 WSLg/GPU 驱动均未验证。
 - [ ] **rosdep 不完整**：两个 Conan 包不是 rosdep key；完整仓库 `rosdep install` 仍不可用；
@@ -146,7 +177,7 @@
 
 ## 6. 机型、控制器与真实部署
 
-- [ ] OCS2 / RL 控制器：依赖、构建、模型推理均未安装/未验收。
+- [ ] OCS2 控制器：依赖、构建、模型推理未安装/未验收（RL 已在 v0.0.3 构建并以 Torch/himloco 验证观测/推理链路；策略质量/稳定性未验收）。
 - [ ] Gazebo Classic/Harmonic、Isaac Sim：仅保留可选包，未构建/验证。
 - [ ] Go1、A1、Aliengo、B2、Lite3、X30、Cyberdog、MagicDog、ANYmal C 描述包未接入
   MuJoCo 验证；xacro、参数与站立目标需逐台适配。
@@ -157,7 +188,7 @@
 ## 7. 文档与版本管理
 
 - [ ] **子包 README 尚未统一**：多处仍按上游 `~/ros2_ws`、Jazzy、Gazebo 命令描述；
-  根 README、tests/README.md 与 conan/README.md 已更新到 v0.0.2。
+  根 README、tests/README.md 与 conan/README.md 已更新到 v0.0.3（部分子包 README 仍为上游 v0.0.2 描述）。
 - [ ] **没有正式 release/tag/changelog**：v0.0.2 目前为分支提交（用户将自行合并）；
   未打 tag / 生成 GitHub Release；`version.txt` 是简要版本状态。
 - [ ] **硬件接口/控制器单元测试**：所有 C++ 逻辑仍靠 MuJoCo E2E 间接验证，未拆出

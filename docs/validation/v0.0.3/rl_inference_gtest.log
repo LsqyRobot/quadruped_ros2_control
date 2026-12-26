@@ -1,0 +1,216 @@
+Starting >>> rl_inference
+UpdateCTestConfiguration  from :/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/CTestConfiguration.ini
+Parse Config file:/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/CTestConfiguration.ini
+   Site: zhangxiaolong
+   Build name: (empty)
+ Add coverage exclude regular expressions.
+Create new tag: 20261226-0140 - Experimental
+UpdateCTestConfiguration  from :/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/CTestConfiguration.ini
+Parse Config file:/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/CTestConfiguration.ini
+Test project /home/lsqy_robot/quadruped_ros2_control/build/rl_inference
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: test_rl_inference_factory
+
+1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_factory.gtest.xml" "--package-name" "rl_inference" "--output-file" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/ament_cmake_gtest/test_rl_inference_factory.txt" "--command" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_rl_inference_factory" "--gtest_output=xml:/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_factory.gtest.xml"
+1: Test timeout computed to be: 120
+1: -- run_test.py: invoking following command in '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference':
+1:  - /home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_rl_inference_factory --gtest_output=xml:/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_factory.gtest.xml
+1: Running main() from /opt/ros/humble/src/gtest_vendor/src/gtest_main.cc
+1: [==========] Running 6 tests from 2 test suites.
+1: [----------] Global test environment set-up.
+1: [----------] 1 test from TensorTest
+1: [ RUN      ] TensorTest.ShapeAndDataHelpers
+1: [       OK ] TensorTest.ShapeAndDataHelpers (0 ms)
+1: [----------] 1 test from TensorTest (0 ms total)
+1: 
+1: [----------] 5 tests from FactoryTest
+1: [ RUN      ] FactoryTest.AvailableBackendsMatchBuildConfiguration
+1: [       OK ] FactoryTest.AvailableBackendsMatchBuildConfiguration (0 ms)
+1: [ RUN      ] FactoryTest.CreatesEveryAvailableBackendUnloaded
+1: [       OK ] FactoryTest.CreatesEveryAvailableBackendUnloaded (0 ms)
+1: [ RUN      ] FactoryTest.UnknownBackendErrorNamesAvailableBackends
+1: [       OK ] FactoryTest.UnknownBackendErrorNamesAvailableBackends (0 ms)
+1: [ RUN      ] FactoryTest.DisabledBackendErrorNamesAvailableBackends
+1: [  SKIPPED ] FactoryTest.DisabledBackendErrorNamesAvailableBackends (0 ms)
+1: [ RUN      ] FactoryTest.LoadMissingModelFailsWithBackendAndPathContext
+1: Can't open file:/tmp/rl_inference_test_does_not_exist/model.bin
+1: Create interpreter failed, open /tmp/rl_inference_test_does_not_exist/model.bin error
+1: [       OK ] FactoryTest.LoadMissingModelFailsWithBackendAndPathContext (10 ms)
+1: [----------] 5 tests from FactoryTest (10 ms total)
+1: 
+1: [----------] Global test environment tear-down
+1: [==========] 6 tests from 2 test suites ran. (10 ms total)
+1: [  PASSED  ] 5 tests.
+1: [  SKIPPED ] 1 test, listed below:
+1: [  SKIPPED ] FactoryTest.DisabledBackendErrorNamesAvailableBackends
+1: -- run_test.py: return code 0
+1: -- run_test.py: inject classname prefix into gtest result file '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_factory.gtest.xml'
+1: -- run_test.py: verify result file '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_factory.gtest.xml'
+1/4 Test #1: test_rl_inference_factory ........   Passed    0.28 sec
+test 2
+    Start 2: test_rl_inference_torch
+
+2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_torch.gtest.xml" "--package-name" "rl_inference" "--output-file" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/ament_cmake_gtest/test_rl_inference_torch.txt" "--command" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_rl_inference_torch" "--gtest_output=xml:/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_torch.gtest.xml"
+2: Test timeout computed to be: 240
+2: -- run_test.py: invoking following command in '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference':
+2:  - /home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_rl_inference_torch --gtest_output=xml:/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_torch.gtest.xml
+2: Running main() from /opt/ros/humble/src/gtest_vendor/src/gtest_main.cc
+2: [==========] Running 5 tests from 1 test suite.
+2: [----------] Global test environment set-up.
+2: [----------] 5 tests from TorchBackendTest
+2: [ RUN      ] TorchBackendTest.LoadsHimlocoAndMatchesDirectTorchScript
+2: [       OK ] TorchBackendTest.LoadsHimlocoAndMatchesDirectTorchScript (49 ms)
+2: [ RUN      ] TorchBackendTest.RepeatedInferenceIsDeterministic
+2: [       OK ] TorchBackendTest.RepeatedInferenceIsDeterministic (8 ms)
+2: [ RUN      ] TorchBackendTest.MalformedRequestsAreRejected
+2: [       OK ] TorchBackendTest.MalformedRequestsAreRejected (4 ms)
+2: [ RUN      ] TorchBackendTest.ReloadingReplacesTheModel
+2: [       OK ] TorchBackendTest.ReloadingReplacesTheModel (10 ms)
+2: [ RUN      ] TorchBackendTest.MultiOutputTupleAndListModelsAreSupported
+2: [       OK ] TorchBackendTest.MultiOutputTupleAndListModelsAreSupported (2 ms)
+2: [----------] 5 tests from TorchBackendTest (73 ms total)
+2: 
+2: [----------] Global test environment tear-down
+2: [==========] 5 tests from 1 test suite ran. (73 ms total)
+2: [  PASSED  ] 5 tests.
+2: -- run_test.py: return code 0
+2: -- run_test.py: inject classname prefix into gtest result file '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_torch.gtest.xml'
+2: -- run_test.py: verify result file '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_torch.gtest.xml'
+2/4 Test #2: test_rl_inference_torch ..........   Passed    0.34 sec
+test 3
+    Start 3: test_rl_inference_onnx
+
+3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_onnx.gtest.xml" "--package-name" "rl_inference" "--output-file" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/ament_cmake_gtest/test_rl_inference_onnx.txt" "--command" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_rl_inference_onnx" "--gtest_output=xml:/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_onnx.gtest.xml"
+3: Test timeout computed to be: 120
+3: -- run_test.py: invoking following command in '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference':
+3:  - /home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_rl_inference_onnx --gtest_output=xml:/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_onnx.gtest.xml
+3: Running main() from /opt/ros/humble/src/gtest_vendor/src/gtest_main.cc
+3: [==========] Running 5 tests from 1 test suite.
+3: [----------] Global test environment set-up.
+3: [----------] 5 tests from OnnxBackendTest
+3: [ RUN      ] OnnxBackendTest.SmokeTestAddBiasWithTwoOutputs
+3: [       OK ] OnnxBackendTest.SmokeTestAddBiasWithTwoOutputs (8 ms)
+3: [ RUN      ] OnnxBackendTest.NamedInputsAndPositionalFallback
+3: [       OK ] OnnxBackendTest.NamedInputsAndPositionalFallback (0 ms)
+3: [ RUN      ] OnnxBackendTest.MultiInputNameMatchingAndPositionalOrder
+3: [       OK ] OnnxBackendTest.MultiInputNameMatchingAndPositionalOrder (1 ms)
+3: [ RUN      ] OnnxBackendTest.RejectsIncompatibleInputShapes
+3: [       OK ] OnnxBackendTest.RejectsIncompatibleInputShapes (0 ms)
+3: [ RUN      ] OnnxBackendTest.InferBeforeLoadThrowsAndMissingModelHasContext
+3: [       OK ] OnnxBackendTest.InferBeforeLoadThrowsAndMissingModelHasContext (0 ms)
+3: [----------] 5 tests from OnnxBackendTest (9 ms total)
+3: 
+3: [----------] Global test environment tear-down
+3: [==========] 5 tests from 1 test suite ran. (9 ms total)
+3: [  PASSED  ] 5 tests.
+3: -- run_test.py: return code 0
+3: -- run_test.py: inject classname prefix into gtest result file '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_onnx.gtest.xml'
+3: -- run_test.py: verify result file '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_onnx.gtest.xml'
+3/4 Test #3: test_rl_inference_onnx ...........   Passed    0.28 sec
+test 4
+    Start 4: test_rl_inference_mnn
+
+4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_mnn.gtest.xml" "--package-name" "rl_inference" "--output-file" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/ament_cmake_gtest/test_rl_inference_mnn.txt" "--command" "/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_rl_inference_mnn" "--gtest_output=xml:/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_mnn.gtest.xml"
+4: Test timeout computed to be: 120
+4: -- run_test.py: invoking following command in '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference':
+4:  - /home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_rl_inference_mnn --gtest_output=xml:/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_mnn.gtest.xml
+4: Running main() from /opt/ros/humble/src/gtest_vendor/src/gtest_main.cc
+4: [==========] Running 4 tests from 1 test suite.
+4: [----------] Global test environment set-up.
+4: [----------] 4 tests from MnnBackendTest
+4: [ RUN      ] MnnBackendTest.SmokeTestAddBias
+4: The device supports: i8sdot:0, fp16:0, i8mm: 0, sve2: 0
+4: [       OK ] MnnBackendTest.SmokeTestAddBias (0 ms)
+4: [ RUN      ] MnnBackendTest.NamedInputsAndPositionalFallback
+4: [       OK ] MnnBackendTest.NamedInputsAndPositionalFallback (0 ms)
+4: [ RUN      ] MnnBackendTest.RejectsIncompatibleInputShapes
+4: [       OK ] MnnBackendTest.RejectsIncompatibleInputShapes (0 ms)
+4: [ RUN      ] MnnBackendTest.InferBeforeLoadThrowsAndMissingModelHasContext
+4: Can't open file:/tmp/rl_inference_missing_model.mnn
+4: Create interpreter failed, open /tmp/rl_inference_missing_model.mnn error
+4: [       OK ] MnnBackendTest.InferBeforeLoadThrowsAndMissingModelHasContext (0 ms)
+4: [----------] 4 tests from MnnBackendTest (0 ms total)
+4: 
+4: [----------] Global test environment tear-down
+4: [==========] 4 tests from 1 test suite ran. (0 ms total)
+4: [  PASSED  ] 4 tests.
+4: -- run_test.py: return code 0
+4: -- run_test.py: inject classname prefix into gtest result file '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_mnn.gtest.xml'
+4: -- run_test.py: verify result file '/home/lsqy_robot/quadruped_ros2_control/build/rl_inference/test_results/rl_inference/test_rl_inference_mnn.gtest.xml'
+4/4 Test #4: test_rl_inference_mnn ............   Passed    0.28 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Label Time Summary:
+gtest    =   1.17 sec*proc (4 tests)
+
+Total Test time (real) =   1.17 sec
+Finished <<< rl_inference [1.25s]
+Starting >>> rl_quadruped_controller
+UpdateCTestConfiguration  from :/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/CTestConfiguration.ini
+Parse Config file:/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/CTestConfiguration.ini
+   Site: zhangxiaolong
+   Build name: (empty)
+ Add coverage exclude regular expressions.
+Create new tag: 20261226-0140 - Experimental
+UpdateCTestConfiguration  from :/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/CTestConfiguration.ini
+Parse Config file:/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/CTestConfiguration.ini
+Test project /home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: test_observation_pipeline
+
+1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/test_results/rl_quadruped_controller/test_observation_pipeline.gtest.xml" "--package-name" "rl_quadruped_controller" "--output-file" "/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/ament_cmake_gtest/test_observation_pipeline.txt" "--command" "/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/test_observation_pipeline" "--gtest_output=xml:/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/test_results/rl_quadruped_controller/test_observation_pipeline.gtest.xml"
+1: Test timeout computed to be: 60
+1: -- run_test.py: invoking following command in '/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller':
+1:  - /home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/test_observation_pipeline --gtest_output=xml:/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/test_results/rl_quadruped_controller/test_observation_pipeline.gtest.xml
+1: Running main() from /opt/ros/humble/src/gtest_vendor/src/gtest_main.cc
+1: [==========] Running 5 tests from 3 test suites.
+1: [----------] Global test environment set-up.
+1: [----------] 3 tests from ObservationQueue
+1: [ RUN      ] ObservationQueue.DefaultCapacityIsOneHundredFrames
+1: [       OK ] ObservationQueue.DefaultCapacityIsOneHundredFrames (0 ms)
+1: [ RUN      ] ObservationQueue.LatestAndPopLatestAreLatestWins
+1: [       OK ] ObservationQueue.LatestAndPopLatestAreLatestWins (0 ms)
+1: [ RUN      ] ObservationQueue.ClearResetsQueueAndCounters
+1: [       OK ] ObservationQueue.ClearResetsQueueAndCounters (0 ms)
+1: [----------] 3 tests from ObservationQueue (0 ms total)
+1: 
+1: [----------] 1 test from ProprioceptiveObservation
+1: [ RUN      ] ProprioceptiveObservation.KeepsBoundedQueueAndMetadata
+1: [       OK ] ProprioceptiveObservation.KeepsBoundedQueueAndMetadata (0 ms)
+1: [----------] 1 test from ProprioceptiveObservation (0 ms total)
+1: 
+1: [----------] 1 test from ObservationHistory
+1: [ RUN      ] ObservationHistory.EmitsNewestToOldestLikeLegacyBuffer
+1: [       OK ] ObservationHistory.EmitsNewestToOldestLikeLegacyBuffer (0 ms)
+1: [----------] 1 test from ObservationHistory (0 ms total)
+1: 
+1: [----------] Global test environment tear-down
+1: [==========] 5 tests from 3 test suites ran. (0 ms total)
+1: [  PASSED  ] 5 tests.
+1: -- run_test.py: return code 0
+1: -- run_test.py: inject classname prefix into gtest result file '/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/test_results/rl_quadruped_controller/test_observation_pipeline.gtest.xml'
+1: -- run_test.py: verify result file '/home/lsqy_robot/quadruped_ros2_control/build/rl_quadruped_controller/test_results/rl_quadruped_controller/test_observation_pipeline.gtest.xml'
+1/1 Test #1: test_observation_pipeline ........   Passed    0.28 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+gtest    =   0.28 sec*proc (1 test)
+
+Total Test time (real) =   0.28 sec
+Finished <<< rl_quadruped_controller [0.55s]
+
+Summary: 2 packages finished [1.99s]

@@ -1,0 +1,191 @@
+[INFO] [launch]: All log files can be found below /home/lsqy_robot/.ros/log/2026-12-26-09-46-41-251935-zhangxiaolong-202053
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [unitree_mujoco-1]: process started with pid [202054]
+[unitree_mujoco-1] MuJoCo version 4.2.0
+[unitree_mujoco-1] Mujoco data is prepared
+[unitree_mujoco-1] 1798249601.970052 [1] unitree_mu: selected interface "lo" is not multicast-capable: disabling multicast
+[unitree_mujoco-1] <<------------- Link ------------->> 
+[unitree_mujoco-1] Link_index: 0, name: world
+[unitree_mujoco-1] Link_index: 1, name: base_link
+[unitree_mujoco-1] Link_index: 2, name: FL_hip
+[unitree_mujoco-1] Link_index: 3, name: FL_thigh
+[unitree_mujoco-1] Link_index: 4, name: FL_calf
+[unitree_mujoco-1] Link_index: 5, name: FL_foot
+[unitree_mujoco-1] Link_index: 6, name: FR_hip
+[unitree_mujoco-1] Link_index: 7, name: FR_thigh
+[unitree_mujoco-1] Link_index: 8, name: FR_calf
+[unitree_mujoco-1] Link_index: 9, name: FR_foot
+[unitree_mujoco-1] Link_index: 10, name: RL_hip
+[unitree_mujoco-1] Link_index: 11, name: RL_thigh
+[unitree_mujoco-1] Link_index: 12, name: RL_calf
+[unitree_mujoco-1] Link_index: 13, name: RL_foot
+[unitree_mujoco-1] Link_index: 14, name: RR_hip
+[unitree_mujoco-1] Link_index: 15, name: RR_thigh
+[unitree_mujoco-1] Link_index: 16, name: RR_calf
+[unitree_mujoco-1] Link_index: 17, name: RR_foot
+[unitree_mujoco-1] 
+[unitree_mujoco-1] <<------------- Joint ------------->> 
+[unitree_mujoco-1] Joint_index: 1, name: FL_hip_joint
+[unitree_mujoco-1] Joint_index: 2, name: FL_thigh_joint
+[unitree_mujoco-1] Joint_index: 3, name: FL_calf_joint
+[unitree_mujoco-1] Joint_index: 4, name: FR_hip_joint
+[unitree_mujoco-1] Joint_index: 5, name: FR_thigh_joint
+[unitree_mujoco-1] Joint_index: 6, name: FR_calf_joint
+[unitree_mujoco-1] Joint_index: 7, name: RL_hip_joint
+[unitree_mujoco-1] Joint_index: 8, name: RL_thigh_joint
+[unitree_mujoco-1] Joint_index: 9, name: RL_calf_joint
+[unitree_mujoco-1] Joint_index: 10, name: RR_hip_joint
+[unitree_mujoco-1] Joint_index: 11, name: RR_thigh_joint
+[unitree_mujoco-1] Joint_index: 12, name: RR_calf_joint
+[unitree_mujoco-1] 
+[unitree_mujoco-1] <<------------- Actuator ------------->> 
+[unitree_mujoco-1] Actuator_index: 0, name: FR_hip
+[unitree_mujoco-1] Actuator_index: 1, name: FR_thigh
+[unitree_mujoco-1] Actuator_index: 2, name: FR_calf
+[unitree_mujoco-1] Actuator_index: 3, name: FL_hip
+[unitree_mujoco-1] Actuator_index: 4, name: FL_thigh
+[unitree_mujoco-1] Actuator_index: 5, name: FL_calf
+[unitree_mujoco-1] Actuator_index: 6, name: RR_hip
+[unitree_mujoco-1] Actuator_index: 7, name: RR_thigh
+[unitree_mujoco-1] Actuator_index: 8, name: RR_calf
+[unitree_mujoco-1] Actuator_index: 9, name: RL_hip
+[unitree_mujoco-1] Actuator_index: 10, name: RL_thigh
+[unitree_mujoco-1] Actuator_index: 11, name: RL_calf
+[unitree_mujoco-1] 
+[unitree_mujoco-1] <<------------- Sensor ------------->> 
+[unitree_mujoco-1] Sensor_index: 0, name: FR_hip_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 1, name: FR_thigh_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 2, name: FR_calf_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 3, name: FL_hip_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 4, name: FL_thigh_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 5, name: FL_calf_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 6, name: RR_hip_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 7, name: RR_thigh_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 8, name: RR_calf_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 9, name: RL_hip_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 10, name: RL_thigh_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 11, name: RL_calf_pos, dim: 1
+[unitree_mujoco-1] Sensor_index: 12, name: FR_hip_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 13, name: FR_thigh_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 14, name: FR_calf_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 15, name: FL_hip_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 16, name: FL_thigh_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 17, name: FL_calf_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 18, name: RR_hip_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 19, name: RR_thigh_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 20, name: RR_calf_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 21, name: RL_hip_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 22, name: RL_thigh_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 23, name: RL_calf_vel, dim: 1
+[unitree_mujoco-1] Sensor_index: 24, name: FR_hip_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 25, name: FR_thigh_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 26, name: FR_calf_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 27, name: FL_hip_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 28, name: FL_thigh_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 29, name: FL_calf_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 30, name: RR_hip_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 31, name: RR_thigh_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 32, name: RR_calf_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 33, name: RL_hip_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 34, name: RL_thigh_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 35, name: RL_calf_torque, dim: 1
+[unitree_mujoco-1] Sensor_index: 36, name: imu_quat, dim: 4
+[unitree_mujoco-1] Sensor_index: 40, name: imu_gyro, dim: 3
+[unitree_mujoco-1] Sensor_index: 43, name: imu_acc, dim: 3
+[unitree_mujoco-1] Sensor_index: 46, name: frame_pos, dim: 3
+[unitree_mujoco-1] Sensor_index: 49, name: frame_vel, dim: 3
+[unitree_mujoco-1] Sensor_index: 52, name: FR_touch, dim: 1
+[unitree_mujoco-1] Sensor_index: 53, name: FL_touch, dim: 1
+[unitree_mujoco-1] Sensor_index: 54, name: RR_touch, dim: 1
+[unitree_mujoco-1] Sensor_index: 55, name: RL_touch, dim: 1
+[unitree_mujoco-1] 
+[INFO] [robot_state_publisher-2]: process started with pid [202085]
+[INFO] [ros2_control_node-3]: process started with pid [202087]
+[INFO] [spawner-4]: process started with pid [202089]
+[robot_state_publisher-2] [INFO] [1798249604.637917982] [robot_state_publisher]: got segment FL_calf
+[robot_state_publisher-2] [INFO] [1798249604.638009372] [robot_state_publisher]: got segment FL_foot
+[robot_state_publisher-2] [INFO] [1798249604.638015460] [robot_state_publisher]: got segment FL_hip
+[robot_state_publisher-2] [INFO] [1798249604.638017918] [robot_state_publisher]: got segment FL_thigh
+[robot_state_publisher-2] [INFO] [1798249604.638019935] [robot_state_publisher]: got segment FR_calf
+[robot_state_publisher-2] [INFO] [1798249604.638021868] [robot_state_publisher]: got segment FR_foot
+[robot_state_publisher-2] [INFO] [1798249604.638023786] [robot_state_publisher]: got segment FR_hip
+[robot_state_publisher-2] [INFO] [1798249604.638025790] [robot_state_publisher]: got segment FR_thigh
+[robot_state_publisher-2] [INFO] [1798249604.638027684] [robot_state_publisher]: got segment RL_calf
+[robot_state_publisher-2] [INFO] [1798249604.638029612] [robot_state_publisher]: got segment RL_foot
+[robot_state_publisher-2] [INFO] [1798249604.638031476] [robot_state_publisher]: got segment RL_hip
+[robot_state_publisher-2] [INFO] [1798249604.638033389] [robot_state_publisher]: got segment RL_thigh
+[robot_state_publisher-2] [INFO] [1798249604.638035324] [robot_state_publisher]: got segment RR_calf
+[robot_state_publisher-2] [INFO] [1798249604.638037167] [robot_state_publisher]: got segment RR_foot
+[robot_state_publisher-2] [INFO] [1798249604.638038987] [robot_state_publisher]: got segment RR_hip
+[robot_state_publisher-2] [INFO] [1798249604.638040871] [robot_state_publisher]: got segment RR_thigh
+[robot_state_publisher-2] [INFO] [1798249604.638042698] [robot_state_publisher]: got segment base
+[robot_state_publisher-2] [INFO] [1798249604.638044689] [robot_state_publisher]: got segment front_camera
+[robot_state_publisher-2] [INFO] [1798249604.638046674] [robot_state_publisher]: got segment imu_link
+[robot_state_publisher-2] [INFO] [1798249604.638048504] [robot_state_publisher]: got segment lidar
+[robot_state_publisher-2] [INFO] [1798249604.638050318] [robot_state_publisher]: got segment trunk
+[ros2_control_node-3] [INFO] [1798249605.179375861] [controller_manager]: Subscribing to '~/robot_description' topic for robot description file.
+[ros2_control_node-3] [INFO] [1798249605.180188124] [controller_manager]: update rate is 500 Hz
+[ros2_control_node-3] [INFO] [1798249605.180221951] [controller_manager]: Spawning controller_manager RT thread with scheduler priority: 50
+[ros2_control_node-3] [WARN] [1798249605.180330445] [controller_manager]: Could not enable FIFO RT scheduling policy: with error number <1>(Operation not permitted). See [https://control.ros.org/master/doc/ros2_control/controller_manager/doc/userdoc.html] for details on how to enable realtime scheduling.
+[ros2_control_node-3] [INFO] [1798249605.190755829] [controller_manager]: Received robot description file.
+[ros2_control_node-3] [INFO] [1798249605.191189997] [resource_manager]: Loading hardware 'UnitreeSystem' 
+[ros2_control_node-3] [INFO] [1798249605.193579501] [resource_manager]: Initialize hardware 'UnitreeSystem' 
+[ros2_control_node-3] [INFO] [1798249605.193667329] [hardware_unitree_sdk2]:  network_interface: lo, domain: 1
+[ros2_control_node-3] 1798249605.195029 [1] ros2_contr: selected interface "lo" is not multicast-capable: disabling multicast
+[spawner-4] [INFO] [1798249605.205123496] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[ros2_control_node-3] [INFO] [1798249605.331372138] [resource_manager]: Successful initialization of hardware 'UnitreeSystem'
+[ros2_control_node-3] [INFO] [1798249605.331518091] [resource_manager]: 'configure' hardware 'UnitreeSystem' 
+[ros2_control_node-3] [INFO] [1798249605.331525256] [resource_manager]: Successful 'configure' of hardware 'UnitreeSystem'
+[ros2_control_node-3] [INFO] [1798249605.331536095] [resource_manager]: 'activate' hardware 'UnitreeSystem' 
+[ros2_control_node-3] [INFO] [1798249605.331538749] [resource_manager]: Successful 'activate' of hardware 'UnitreeSystem'
+[ros2_control_node-3] [INFO] [1798249605.537601689] [controller_manager]: Loading controller 'joint_state_broadcaster'
+[spawner-4] [INFO] [1798249605.543409627] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
+[ros2_control_node-3] [INFO] [1798249605.625105280] [controller_manager]: Configuring controller 'joint_state_broadcaster'
+[ros2_control_node-3] [INFO] [1798249605.625254429] [joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[spawner-4] [INFO] [1798249605.633199963] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mjoint_state_broadcaster[0m
+[INFO] [spawner-4]: process has finished cleanly [pid 202089]
+[INFO] [spawner-5]: process started with pid [202152]
+[ros2_control_node-3] [INFO] [1798249606.171193404] [controller_manager]: Loading controller 'imu_sensor_broadcaster'
+[spawner-5] [INFO] [1798249606.183814918] [spawner_imu_sensor_broadcaster]: [94mLoaded [1mimu_sensor_broadcaster[0m
+[ros2_control_node-3] [INFO] [1798249606.184690741] [controller_manager]: Configuring controller 'imu_sensor_broadcaster'
+[spawner-5] [INFO] [1798249606.191123378] [spawner_imu_sensor_broadcaster]: [92mConfigured and activated [1mimu_sensor_broadcaster[0m
+[INFO] [spawner-5]: process has finished cleanly [pid 202152]
+[INFO] [spawner-6]: process started with pid [202164]
+[ros2_control_node-3] [INFO] [1798249606.719430026] [controller_manager]: Loading controller 'rl_quadruped_controller'
+[ros2_control_node-3] [INFO] [1798249606.957970411] [rl_quadruped_controller]: Controller Update Rate: 500 Hz
+[ros2_control_node-3] [INFO] [1798249606.958016991] [rl_quadruped_controller]: Enable Estimator
+[ros2_control_node-3] dt: 0.002
+[spawner-6] [INFO] [1798249606.966016943] [spawner_rl_quadruped_controller]: [94mLoaded [1mrl_quadruped_controller[0m
+[ros2_control_node-3] [INFO] [1798249606.967091285] [controller_manager]: Configuring controller 'rl_quadruped_controller'
+[ros2_control_node-3] [INFO] [1798249606.970771161] [rl_quadruped_controller]: Using robot model from go2_description
+[ros2_control_node-3] [INFO] [1798249606.971288923] [rl_quadruped_controller]: RL inference: requested backend 'torch'; available: [torch, onnx, mnn]
+[ros2_control_node-3] [INFO] [1798249606.971317817] [rl_quadruped_controller]: Loading RL model '/home/lsqy_robot/quadruped_ros2_control/install/go2_description/share/go2_description/config/himloco/himloco.pt' with backend 'torch'
+[ros2_control_node-3] robot_legs_.size(): 4
+[ros2_control_node-3] [INFO] [1798249606.986279361] [rl_quadruped_controller]: Loaded RL model '/home/lsqy_robot/quadruped_ros2_control/install/go2_description/share/go2_description/config/himloco/himloco.pt' (1 inputs, 1 outputs)
+[ros2_control_node-3] [INFO] [1798249606.986353587] [rl_quadruped_controller]: RL observation pipeline configured: observation_rate=500.0 Hz, inference_rate=50.0 Hz, queue_size=100, controller_update_rate=500 Hz
+[spawner-6] [INFO] [1798249606.987519191] [spawner_rl_quadruped_controller]: [92mConfigured and activated [1mrl_quadruped_controller[0m
+[INFO] [spawner-6]: process has finished cleanly [pid 202164]
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[ros2_control_node-3] [INFO] [1798249625.128983899] [rclcpp]: signal_handler(signum=2)
+[ros2_control_node-3] [INFO] [1798249625.129076023] [controller_manager]: Shutdown request received....
+[ros2_control_node-3] [INFO] [1798249625.129138494] [controller_manager]: Shutting down all controllers in the controller manager.
+[ros2_control_node-3] [INFO] [1798249625.129157299] [controller_manager]: Deactivating controller 'joint_state_broadcaster'
+[ros2_control_node-3] [INFO] [1798249625.129179077] [controller_manager]: Shutting down controller 'joint_state_broadcaster'
+[robot_state_publisher-2] [INFO] [1798249625.128989855] [rclcpp]: signal_handler(signum=2)
+[INFO] [ros2_control_node-3]: sending signal 'SIGINT' to process[ros2_control_node-3]
+[INFO] [robot_state_publisher-2]: sending signal 'SIGINT' to process[robot_state_publisher-2]
+[INFO] [unitree_mujoco-1]: sending signal 'SIGINT' to process[unitree_mujoco-1]
+[ros2_control_node-3] [INFO] [1798249625.129194620] [controller_manager]: Deactivating controller 'imu_sensor_broadcaster'
+[ros2_control_node-3] [INFO] [1798249625.129204311] [controller_manager]: Shutting down controller 'imu_sensor_broadcaster'
+[ros2_control_node-3] [INFO] [1798249625.129219759] [controller_manager]: Deactivating controller 'rl_quadruped_controller'
+[ros2_control_node-3] [INFO] [1798249625.129241519] [controller_manager]: Shutting down controller 'rl_quadruped_controller'
+[ros2_control_node-3] [INFO] [1798249625.129257177] [resource_manager]: 'deactivate' hardware 'UnitreeSystem' 
+[ros2_control_node-3] [INFO] [1798249625.129295215] [resource_manager]: Successful 'deactivate' of hardware 'UnitreeSystem'
+[ros2_control_node-3] [INFO] [1798249625.129297916] [resource_manager]: 'shutdown' hardware 'UnitreeSystem' 
+[ros2_control_node-3] [INFO] [1798249625.129301379] [resource_manager]: Successful 'shutdown' of hardware 'UnitreeSystem'
+[ros2_control_node-3] [INFO] [1798249625.129304125] [controller_manager]: Shutting down the controller manager.
+[ros2_control_node-3] [INFO] [1798249625.130910377] [rclcpp]: signal_handler(signum=2)
+[robot_state_publisher-2] [INFO] [1798249625.131171521] [rclcpp]: signal_handler(signum=2)
+[ERROR] [unitree_mujoco-1]: process has died [pid 202054, exit code -2, cmd '/home/lsqy_robot/quadruped_deps/unitree_mujoco/simulate/build/unitree_mujoco -r go2 -n lo -i 1 --bridge_rate 500'].
+[INFO] [robot_state_publisher-2]: process has finished cleanly [pid 202085]
+[INFO] [ros2_control_node-3]: process has finished cleanly [pid 202087]

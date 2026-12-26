@@ -9,7 +9,7 @@
 #   bash scripts/verify_mujoco_sim.sh
 #   QUADRUPED_VERIFY_ROS_DOMAIN_ID=77 bash scripts/verify_mujoco_sim.sh
 #
-# Logs + summary.json are written to build/verify_v002/.
+# Logs + summary.json are written to build/verify_v003/.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

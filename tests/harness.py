@@ -1,4 +1,4 @@
-"""Reusable harness for the v0.0.2 MuJoCo integration tests.
+"""Reusable harness for the v0.0.3 MuJoCo integration tests.
 
 The harness owns:
   * the unitree_mujoco process (started via scripts/run_mujoco.sh)
@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ARTIFACT_DIR = REPO_ROOT / 'build' / 'test_v002'
+ARTIFACT_DIR = REPO_ROOT / 'build' / 'test_v003'
 EXPECTED_MUJOCO_VERSION = '4.2.0'
 CONTROLLERS = (
     'joint_state_broadcaster',
@@ -221,7 +221,7 @@ class MujocoStack:
         self._ctrl_fh = self.ctrl_log.open('w', encoding='utf-8', errors='replace')
         self.ctrl_proc = subprocess.Popen(
             ['bash', str(REPO_ROOT / 'scripts' / 'run_control.sh'), 'use_rviz:=false',
-             f'control_executor:={self.control_executor}'],
+             'start_sim:=false', f'control_executor:={self.control_executor}'],
             cwd=str(REPO_ROOT), env=env, stdin=subprocess.DEVNULL,
             stdout=self._ctrl_fh, stderr=subprocess.STDOUT, start_new_session=True)
 

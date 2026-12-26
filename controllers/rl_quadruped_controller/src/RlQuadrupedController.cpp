@@ -215,7 +215,16 @@ namespace rl_quadruped_controller
         state_list_.passive = std::make_shared<StatePassive>(ctrl_interfaces_);
         state_list_.fixedDown = std::make_shared<StateFixedDown>(ctrl_interfaces_, down_pos_, stand_kp_, stand_kd_);
         state_list_.fixedStand = std::make_shared<StateFixedStand>(ctrl_interfaces_, stand_pos_, stand_kp_, stand_kd_);
-        state_list_.rl = std::make_shared<StateRL>(ctrl_interfaces_, ctrl_component_, stand_pos_);
+        try
+        {
+            state_list_.rl = std::make_shared<StateRL>(ctrl_interfaces_, ctrl_component_, stand_pos_);
+        }
+        catch (const std::exception& e)
+        {
+            RCLCPP_ERROR(get_node()->get_logger(),
+                         "Failed to initialize RL observation/inference pipeline: %s", e.what());
+            return CallbackReturn::ERROR;
+        }
 
         // Initialize FSM
         current_state_ = state_list_.passive;
@@ -230,6 +239,13 @@ namespace rl_quadruped_controller
     controller_interface::CallbackReturn LeggedGymController::on_deactivate(
         const rclcpp_lifecycle::State& /*previous_state*/)
     {
+        // Stop worker threads / reset the active FSM state before interfaces are
+        // released. (Deactivating while in RL must not leave the 50 Hz sampler
+        // and inference threads running against stale queued frames.)
+        if (current_state_)
+        {
+            current_state_->exit();
+        }
         release_interfaces();
         return CallbackReturn::SUCCESS;
     }

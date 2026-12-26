@@ -1,0 +1,82 @@
+diff --git a/simulate/src/main.cc b/simulate/src/main.cc
+index 7b13c54..68007f9 100755
+--- a/simulate/src/main.cc
++++ b/simulate/src/main.cc
+@@ -556,9 +556,9 @@ void *UnitreeSdk2BridgeThread(void *arg)
+   
+   std::unique_ptr<UnitreeSDK2BridgeBase> interface = nullptr;
+   if (m->nu > NUM_MOTOR_IDL_GO) {
+-    interface = std::make_unique<G1Bridge>(m, d);
++    interface = std::make_unique<G1Bridge>(m, d, param::config.bridge_rate_hz);
+   } else {
+-    interface = std::make_unique<Go2Bridge>(m, d);
++    interface = std::make_unique<Go2Bridge>(m, d, param::config.bridge_rate_hz);
+   }
+   
+   while (true)
+diff --git a/simulate/src/param.h b/simulate/src/param.h
+index 76d1137..d96a943 100644
+--- a/simulate/src/param.h
++++ b/simulate/src/param.h
+@@ -22,6 +22,7 @@ inline struct SimulationConfig
+     int joystick_bits;
+ 
+     int print_scene_information;
++    int bridge_rate_hz = 500;  // LowState bridge publish rate in Hz
+ 
+     int enable_elastic_band;
+     int band_attached_link = 0;
+@@ -40,6 +41,9 @@ inline struct SimulationConfig
+             joystick_device = cfg["joystick_device"].as<std::string>();
+             joystick_bits = cfg["joystick_bits"].as<int>();
+             print_scene_information = cfg["print_scene_information"].as<int>();
++            if (cfg["bridge_rate_hz"]) {
++                bridge_rate_hz = cfg["bridge_rate_hz"].as<int>();
++            }
+             enable_elastic_band = cfg["enable_elastic_band"].as<int>();
+         }
+         catch(const std::exception& e)
+@@ -63,6 +67,7 @@ inline po::variables_map helper(int argc, char** argv)
+         ("network,n", po::value<std::string>(&config.interface), "DDS network interface; -n eth0")
+         ("robot,r", po::value<std::string>(&config.robot), "Robot type; -r go2")
+         ("scene,s", po::value<std::filesystem::path>(&config.robot_scene), "Robot scene file; -s scene_terrain.xml")
++        ("bridge_rate", po::value<int>(&config.bridge_rate_hz), "LowState bridge publish rate in Hz; --bridge_rate 500")
+     ;
+ 
+     po::variables_map vm;
+diff --git a/simulate/src/unitree_sdk2_bridge.h b/simulate/src/unitree_sdk2_bridge.h
+index 6e995a1..32ba63c 100644
+--- a/simulate/src/unitree_sdk2_bridge.h
++++ b/simulate/src/unitree_sdk2_bridge.h
+@@ -114,7 +114,7 @@ protected:
+   }
+ 
+ public:
+-  RobotBridge(mjModel* model, mjData* data) : UnitreeSDK2BridgeBase(
++  RobotBridge(mjModel* model, mjData* data, int bridge_rate_hz = 500) : UnitreeSDK2BridgeBase(
+       model, data) {
+     lowcmd = std::make_shared<LowCmd_t>("rt/lowcmd");
+     lowstate = std::make_unique<LowState_t>();
+@@ -122,8 +122,10 @@ public:
+     highstate = std::make_unique<HighState_t>();
+     wireless_controller = std::make_unique<WirelessController_t>();
+     wireless_controller->joystick = joystick;
++    const int safe_rate_hz = bridge_rate_hz > 0 ? bridge_rate_hz : 500;
++    const uint64_t interval_us = static_cast<uint64_t>(1000000 / safe_rate_hz);
+     thread_ = std::make_shared<unitree::common::RecurrentThread>(
+-        "unitree_bridge", UT_CPU_ID_NONE, 1000,
++        "unitree_bridge", UT_CPU_ID_NONE, interval_us,
+         std::bind(&RobotBridge::run, this));
+   }
+ 
+@@ -229,8 +231,8 @@ class Go2Bridge : public RobotBridge<
+       unitree::robot::go2::subscription::LowCmd,
+       unitree::robot::go2::publisher::LowState> {
+ public:
+-  Go2Bridge(mjModel* model, mjData* data)
+-    : RobotBridge(model, data) {}
++  Go2Bridge(mjModel* model, mjData* data, int bridge_rate_hz = 500)
++    : RobotBridge(model, data, bridge_rate_hz) {}
+ 
+ protected:
+   void processTouchSensors() override {
