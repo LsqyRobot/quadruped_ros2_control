@@ -164,8 +164,14 @@ rl_quadruped_controller:
     # Optional per-slot overrides take precedence over the manifest:
     #   inference_backend: "torch" | "onnx" | "mnn"
     #   inference_model: "himloco.onnx"   # empty = manifest / auto by backend
-    # FSM states bind a slot: StateRL owns "rl"; future model-driven stand/down
-    # states can add "stand"/"down" entries and bind their own slot on enter.
+    # FSM states bind a slot: StateRL owns "rl". If "stand" and/or "down" slots
+    # are configured, FixedStand/FixedDown become model-driven PolicyState;
+    # otherwise they keep the legacy PD implementation. Example (real stand/down
+    # policies are not shipped yet):
+    #   stand:
+    #     folder: "stand_policy"
+    #   down:
+    #     folder: "down_policy"
     policy_models:
       rl:
         folder: "himloco"

@@ -1,0 +1,136 @@
+//
+// Generic model-driven FSM state.
+//
+// v0.0.3: 500 Hz proprioceptive observation queue, locked 50 Hz sampler and
+// backend-agnostic 50 Hz inference worker. v0.0.4: each state binds one
+// `policy_models.<slot>` model at construction (loaded eagerly at controller
+// startup); the FSM transition selects which policy is active. Stand/down can
+// become model-driven by configuring `stand`/`down` slots; otherwise the
+// controller keeps using the legacy PD states.
+//
+
+#ifndef POLICYSTATE_H
+#define POLICYSTATE_H
+
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <rl_quadruped_controller/FSM/PolicyTransition.h>
+#include <rl_quadruped_controller/control/CtrlComponent.h>
+#include <rl_quadruped_controller/model/PolicyModelConfig.h>
+#include <rl_quadruped_controller/model/RLModelManager.h>
+#include <rl_quadruped_controller/observation/ObservationHistory.h>
+#include <rl_quadruped_controller/observation/ObservationQueue.h>
+#include <rl_quadruped_controller/observation/ProprioceptiveObservation.h>
+
+#include "controller_common/FSM/FSMState.h"
+
+struct CtrlComponent;
+
+using rl_quadruped_controller::kProprioceptiveJointCount;
+using rl_quadruped_controller::ProprioceptiveFrame;
+
+class PolicyState : public FSMState
+{
+public:
+  PolicyState(CtrlInterfaces& ctrl_interfaces,
+              CtrlComponent& ctrl_component,
+              FSMStateName state_name,
+              std::string state_name_string,
+              std::string policy_slot,
+              rl_quadruped_controller::PolicyTransition transition);
+
+  ~PolicyState() override;
+
+  void enter() override;
+
+  void run(const rclcpp::Time& time,
+           const rclcpp::Duration& period) override;
+
+  void exit() override;
+
+  FSMStateName checkChange() override;
+
+protected:
+  using Clock = std::chrono::steady_clock;
+
+  struct CommandState
+  {
+    std::array<double, kProprioceptiveJointCount> position{};
+    std::array<double, kProprioceptiveJointCount> velocity{};
+    std::array<double, kProprioceptiveJointCount> torque{};
+    std::array<double, kProprioceptiveJointCount> kp{};
+    std::array<double, kProprioceptiveJointCount> kd{};
+  };
+
+  void configureForModel(const std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel>& model);
+
+  void captureProprioceptiveFrame(ProprioceptiveFrame& frame);
+  [[nodiscard]] std::vector<float> computeObservation(const ProprioceptiveFrame& frame) const;
+  [[nodiscard]] std::vector<float> clampObservation(std::vector<float> observation, double limit) const;
+  void inferOnce(const ProprioceptiveFrame& frame);
+  void setCommand() const;
+  void resetCommandState();
+
+  void startWorkers();
+  void stopWorkers();
+  void samplerLoop();
+  void inferenceLoop();
+  void runSynchronousInference();
+  void maybeLogStats(Clock::time_point now);
+
+  std::shared_ptr<rclcpp_lifecycle::LifecycleNode> node_;
+  std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel> active_model_;
+  std::string policy_slot_;
+  rl_quadruped_controller::PolicyTransition transition_;
+  std::size_t min_dwell_ticks_{0};
+  std::size_t dwell_ticks_{0};
+
+  double observation_rate_hz_ = rl_quadruped_controller::kDefaultObservationRateHz;
+  double inference_rate_hz_ = rl_quadruped_controller::kDefaultInferenceRateHz;
+  std::size_t observation_queue_size_ = rl_quadruped_controller::kDefaultObservationQueueSize;
+  bool use_rl_thread_ = true;
+
+  // Observation pipeline
+  std::unique_ptr<rl_quadruped_controller::ProprioceptiveObservation> observation_;
+  std::unique_ptr<rl_quadruped_controller::ObservationQueue<rl_quadruped_controller::ProprioceptiveFrame>>
+  inference_queue_;
+  std::unique_ptr<rl_quadruped_controller::ObservationHistory> history_;
+
+  // Shared command/action state (controller thread writes commands, inference
+  // thread updates them; protected by command_mutex_). last_action_ is in the
+  // active model's joint order (same order as the policy's `actions` tensor).
+  mutable std::mutex command_mutex_;
+  CommandState command_;
+  std::array<float, rl_quadruped_controller::kProprioceptiveJointCount> last_action_{};
+
+  // Worker lifecycle
+  std::atomic<bool> running_{false};
+  std::thread sampler_thread_;
+  std::thread inference_thread_;
+  std::mutex worker_mutex_;
+  std::condition_variable worker_cv_;
+  Clock::time_point next_sync_tick_{};
+  Clock::time_point next_observation_tick_{};
+
+  // Diagnostics/rate counters
+  std::uint64_t observation_sequence_{0};
+  std::atomic<std::uint64_t> observation_updates_{0};
+  std::atomic<std::uint64_t> sampled_frames_{0};
+  std::atomic<std::uint64_t> inference_runs_{0};
+  Clock::time_point enter_time_{};
+  Clock::time_point stats_time_{};
+  std::uint64_t last_stats_updates_{0};
+  std::uint64_t last_stats_samples_{0};
+  std::uint64_t last_stats_inferences_{0};
+};
+
+#endif  // POLICYSTATE_H

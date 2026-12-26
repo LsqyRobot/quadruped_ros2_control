@@ -194,11 +194,28 @@ controller_interface::CallbackReturn LeggedGymController::on_activate(const rclc
         }
     }
 
-    // Create FSM List. StateRL binds the `rl` slot model at construction; a future
-    // model-driven stand/down state would bind its own slot from the same manager.
+    // Create FSM List. Every model-driven state binds its own policy slot from the
+    // manager loaded at on_configure; fixed down/stand fall back to legacy PD states
+    // when no `down`/`stand` policy slot was configured.
     state_list_.passive = std::make_shared<StatePassive>(ctrl_interfaces_);
-    state_list_.fixedDown = std::make_shared<StateFixedDown>(ctrl_interfaces_, down_pos_, stand_kp_, stand_kd_);
-    state_list_.fixedStand = std::make_shared<StateFixedStand>(ctrl_interfaces_, stand_pos_, stand_kp_, stand_kd_);
+    if (ctrl_component_.model_manager_->hasSlot("down")) {
+        state_list_.fixedDown = std::make_shared<PolicyState>(
+            ctrl_interfaces_, ctrl_component_, FSMStateName::FIXEDDOWN, "fixed down", "down",
+            PolicyTransition::DOWN);
+        RCLCPP_INFO(get_node()->get_logger(), "FSM fixed down state: model-driven (policy slot 'down')");
+    } else {
+        state_list_.fixedDown = std::make_shared<StateFixedDown>(ctrl_interfaces_, down_pos_, stand_kp_, stand_kd_);
+        RCLCPP_INFO(get_node()->get_logger(), "FSM fixed down state: legacy PD (no 'down' policy slot configured)");
+    }
+    if (ctrl_component_.model_manager_->hasSlot("stand")) {
+        state_list_.fixedStand = std::make_shared<PolicyState>(
+            ctrl_interfaces_, ctrl_component_, FSMStateName::FIXEDSTAND, "fixed stand", "stand",
+            PolicyTransition::STAND);
+        RCLCPP_INFO(get_node()->get_logger(), "FSM fixed stand state: model-driven (policy slot 'stand')");
+    } else {
+        state_list_.fixedStand = std::make_shared<StateFixedStand>(ctrl_interfaces_, stand_pos_, stand_kp_, stand_kd_);
+        RCLCPP_INFO(get_node()->get_logger(), "FSM fixed stand state: legacy PD (no 'stand' policy slot configured)");
+    }
     try {
         state_list_.rl = std::make_shared<StateRL>(ctrl_interfaces_, ctrl_component_);
     } catch (const std::exception& e) {

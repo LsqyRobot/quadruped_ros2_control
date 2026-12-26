@@ -25,10 +25,10 @@
 namespace rl_quadruped_controller {
 struct FSMStateList {
     std::shared_ptr<FSMState> invalid;
-    std::shared_ptr<StatePassive> passive;
-    std::shared_ptr<StateFixedDown> fixedDown;
-    std::shared_ptr<StateFixedStand> fixedStand;
-    std::shared_ptr<StateRL> rl;
+    std::shared_ptr<FSMState> passive;
+    std::shared_ptr<FSMState> fixedDown;
+    std::shared_ptr<FSMState> fixedStand;
+    std::shared_ptr<FSMState> rl;
 };
 
 class LeggedGymController final : public controller_interface::ControllerInterface {

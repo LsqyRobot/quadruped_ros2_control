@@ -229,6 +229,11 @@ std::shared_ptr<LoadedPolicyModel> RLModelManager::loadModel(
   return loaded;
 }
 
+bool RLModelManager::hasSlot(const std::string& slot) const
+{
+  return slot_models_.find(slot) != slot_models_.end();
+}
+
 std::shared_ptr<const LoadedPolicyModel> RLModelManager::modelForSlot(
   const std::string& slot) const
 {

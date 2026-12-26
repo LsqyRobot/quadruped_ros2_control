@@ -4,12 +4,12 @@ Unitree Go2 的 RL 控制器插件（`rl_quadruped_controller/LeggedGymControlle
 `controller_manager` 加载。当前 `v0.0.4` 重点是**按 FSM 槽位一次性加载多策略模型**：
 
 - `robot_control.yaml` 的 `policy_models.<fsm_slot>` 声明每个 FSM 状态需要哪些策略
-  （当前只有 `rl: himloco`；未来可加 `stand`/`down`）；
+  （默认只有 `rl: himloco`；可选 `stand`/`down` 槽，配置后 FixedStand/FixedDown 变为模型驱动）；
 - Controller 初始化时**一次性加载所有配置的模型**（Torch/ONNX/MNN 都通过统一的
   `rl_inference::InferenceBackend` 纯虚接口），加载失败直接使 `on_configure` 报错；
-- FSM 状态按槽位绑定自己的模型：`StateRL` 构造时取 `rl` 槽；将来模型驱动的
-  `stand`/`down` 状态各自取自己的槽。**策略切换随 FSM 状态切换发生，不需要运行时
-  topic/pending 队列**；
+- FSM 状态按槽位绑定自己的模型：`StateRL` 取 `rl` 槽；配置了 `stand`/`down` 槽后，
+  `FixedStand`/`FixedDown` 由通用 `PolicyState` 驱动（未配置则保留旧 PD 实现）。
+  **策略切换随 FSM 状态切换发生，不需要运行时 topic/pending 队列**；
 - 模型清单的 `joint_order` 负责不同训练工程的 action/dof 观测索引顺序映射；
 - **旧 Kalman Estimator / KDL robot model / LowPassFilter 已删除**；RL 不再加载 URDF/
   质量/惯量/运动学信息。
@@ -23,8 +23,10 @@ Unitree Go2 的 RL 控制器插件（`rl_quadruped_controller/LeggedGymControlle
 ```text
 include/rl_quadruped_controller/
   RlQuadrupedController.h                  # controller_manager plugin
-  FSM/StateRL.h                            # RL 状态，绑定 policy_models.rl 槽
-  FSM/StateFixedStand.h                    # 既有 PD 站立（未来可替换为模型）
+  FSM/PolicyState.h                        # 通用模型驱动状态（观测/推理/动作映射）
+  FSM/PolicyTransition.h                   # RL / STAND / DOWN 的 command -> FSM 映射
+  FSM/StateRL.h                            # PolicyState 的 rl 槽薄包装
+  FSM/StateFixedStand.h                    # 未配置 stand 槽时的旧 PD fallback
   control/CtrlComponent.h                  # node + shared model_manager
   model/PolicyModelConfig.h                # 模型清单解析 + joint order/action adapter
   model/RLModelManager.h                   # 启动时按 FSM 槽位 eager-load 的模型注册表
@@ -34,11 +36,12 @@ include/rl_quadruped_controller/
   observation/ObservationHistory.h         # 后端无关历史（newest→oldest）
 src/                                       # 仅 .cpp；src/ 不持有头文件
   RlQuadrupedController.cpp
-  FSM/StateRL.cpp, FSM/StateFixedStand.cpp
+  FSM/PolicyState.cpp, FSM/StateFixedStand.cpp
   model/PolicyModelConfig.cpp, model/RLModelManager.cpp
   observation/ObservationHistory.cpp, observation/ProprioceptiveObservation.cpp
 test/
   test_model_manager.cpp                   # manifest/joint-order/eager-slot-manager gtest
+  test_policy_state.cpp                    # command -> FSM transition mapping gtest
   test_observation_pipeline.cpp            # queue/history gtest
 ```
 
@@ -46,9 +49,9 @@ test/
 
 ```text
 controller on_configure: policy_models (YAML) -> RLModelManager 一次性加载全部槽位
-controller on_activate:  StateRL 构造 -> model_manager->modelForSlot("rl")
+controller on_activate:  StateRL -> modelForSlot("rl"); 若配置 stand/down 槽则对应 Fixed 状态用 PolicyState
 controller_manager update @ 500 Hz
-  -> StateRL::run() 捕获 ProprioceptiveFrame（IMU/关节/命令/上一动作，last_action 为模型 joint_order）
+  -> PolicyState::run() 捕获 ProprioceptiveFrame（IMU/关节/命令/上一动作，last_action 为模型 joint_order）
   -> ProprioceptiveObservation 有界队列（100 帧）
   -> 50 Hz sampler 线程 (locked latest)
   -> active_model_->backend->infer({input_name: [1, num_observations * history_steps]})
@@ -57,9 +60,9 @@ controller_manager update @ 500 Hz
   -> command_mutex_ 保护 shared CommandState -> controller 线程 setCommand()
 ```
 
-- FSM 状态切换 = 策略切换：`StateRL` 构造时固定绑定 `rl` 槽的 `LoadedPolicyModel`；
-  未来模型驱动的 `stand`/`down` 状态在各自构造/enter 时绑定对应槽即可。没有运行时
-  模型切换 topic、pending 队列或热加载路径。
+- FSM 状态切换 = 策略切换：`StateRL` 构造时固定绑定 `rl` 槽；若配置了 `stand`/`down` 槽，
+  `FixedStand`/`FixedDown` 构造为 `PolicyState` 并绑定对应槽（否则用旧 PD `StateFixedStand`/
+  `StateFixedDown`）。没有运行时模型切换 topic、pending 队列或热加载路径。
 - `last_action`、`actions` 观测、`rl_kp/rl_kd`、clip 动作、hip 索引、`default_dof_pos`、
   `torque_limits` 都按模型清单的 `joint_order` 解释；观测 `dof_pos`/`dof_vel` 也按
   `joint_order` 从机器人状态重排。`commands` 3 维与 `gravity_vec` 3 维不受 joint order 影响。
@@ -109,7 +112,8 @@ rl_quadruped_controller:
         # 可选 per-slot 覆盖（优先于模型 config.yaml）：
         # inference_backend: "onnx"     # torch | onnx | mnn
         # inference_model: "himloco.onnx"
-      # 未来模型驱动状态：
+      # 可选：配置后 FixedStand/FixedDown 由 PolicyState 模型驱动；未配置保留旧 PD。
+      # 当前仓库尚无训练好的 stand/down 策略资产，默认不启用。
       # stand:
       #   folder: "stand_policy"
       # down:
@@ -126,9 +130,22 @@ rl_quadruped_controller:
   `on_configure` 构造 `RLModelManager`，**一次性加载所有槽位**；任一模型失败则 `on_configure`
   返回 ERROR。`inference_backend` 可为 `torch`/`onnx`/`mnn`，选 `onnx`/`mnn` 时默认加载同 stem
   的 `.onnx`/`.mnn`（`himloco.onnx`/`himloco.mnn` 已入库）。
-- **切换**：由 FSM 状态自己绑定槽位实现。`StateRL` 构造时 `model_manager_->modelForSlot("rl")`；
-  将来 `StateStand`/`StateDown` 绑定 `stand`/`down` 即可——切换模型即切换 FSM 状态。
-  当前 `StateFixedStand`/`StateFixedDown` 仍是旧 PD 状态，未消费模型槽。
+- **切换 / 模型驱动的 FixedStand、FixedDown（第一版）**：由 FSM 状态自己绑定槽位实现。
+  `StateRL` 绑定 `rl` 槽；若 `policy_models.stand` 存在，`FixedStand` 状态构造为
+  `PolicyState(FIXEDSTAND, slot="stand", PolicyTransition::STAND)`；若 `policy_models.down`
+  存在，`FixedDown` 构造为 `PolicyState(FIXEDDOWN, slot="down", PolicyTransition::DOWN)`；
+  否则回退旧 PD `StateFixedStand`/`StateFixedDown`。配置后切换模型即切换 FSM 状态，
+  状态进入/退出会启动/停止该状态自己的 50 Hz 推理线程并清空 history/队列。
+  - 模型状态沿用旧 PD 状态的 dwell 语义：进入 `STAND`/`DOWN` 后约 **1.8 s** 内不接受模式切换
+    （防止 down 后立刻被同一按键切回），之后按 command 映射：
+    - `STAND`: 1→PASSIVE，2→FIXEDDOWN，3→RL，默认 FIXEDSTAND；
+    - `DOWN`: 1→PASSIVE，2→FIXEDSTAND，默认 FIXEDDOWN（进入时清 command=0，与旧 FixedDown 一致）；
+    - `RL`: 1→PASSIVE，2→FIXEDDOWN，默认 RL。
+  - 这些状态共用同一套 500 Hz 观测/50 Hz 推理与 `joint_order` 适配；只配置其中一个槽时，
+    另一个状态仍走 PD fallback。当前默认配置只有 `rl` 槽，因此默认行为仍是 PD stand/down。
+  - **第一版边界**：仓库没有训练好的 stand/down 策略；用临时 `stand=legged_gym`、
+    `down=robot_lab` 策略验证了初始化加载、按槽绑定与 FSM 切换链路（见下文），
+    不能作为站立/趴下姿态质量的验收。
 - 旧配置兼容：若没有 `policy_models.rl.folder` 而存在旧 `model_folder`，controller 会把它当作
   `rl` 槽并打 warning（gazebo.yaml 等旧文件适用）。新配置请用 `policy_models`。
 - 没有运行时模型切换 topic / pending / preload 接口；所有需要的模型在启动时已加载到内存。
@@ -145,6 +162,7 @@ rl_quadruped_controller:
 | `availableModels()` | 扫描 root 下含 `config.yaml` 的模型目录 |
 | `slots()` | 已配置的 FSM 槽名（如 `["rl"]`） |
 | `loadedModels()` | 已加载的唯一模型 folder（启动后全部驻留） |
+| `hasSlot(slot)` | 是否配置/加载了某个 FSM 槽（controller 据此决定模型驱动或 PD fallback） |
 | `modelForSlot(slot)` | 返回该 FSM 槽的 `shared_ptr<const LoadedPolicyModel>`；未知槽抛错 |
 
 - 每个槽位持有自己的 `LoadedPolicyModel`（含独立 `InferenceBackend`），所以不同槽可同时用
@@ -166,10 +184,13 @@ bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契�
 ```
 
 当前验证：Build 9 packages 成功（无 warning）；静态 17 passed；`test_model_manager` 6 cases
-（manifest/旋转 joint_order/robot_lab 顺序/eager 槽位/全部已编译 backend）、observation 5 cases、
-`rl_inference` 19 cases；RL probe 默认 Torch、per-slot `onnx`、per-slot `mnn` 均通过
-（500 Hz updates、≈50 Hz inference、300 次推理）。
+（manifest/旋转 joint_order/robot_lab 顺序/eager 槽位/全部已编译 backend）、`test_policy_state`
+3 cases（command→FSM 映射）、observation 5 cases、`rl_inference` 19 cases；RL probe 默认 Torch、
+per-slot `onnx`、per-slot `mnn` 均通过（500 Hz updates、≈50 Hz inference、300 次推理）；
+临时配置 `stand=legged_gym`/`down=robot_lab` 实跑模型驱动 FixedStand/FixedDown 全流程通过
+（三模型 eager load、FSM 切换、各状态 500/50 Hz）。完整 pytest 29 passed（guide 回归）。
 
-未验收/限制：策略质量与长时稳定性未做完整验收；`lin_vel` 观测/Estimator safety 回退不提供；
-`joint_order` 同时覆盖 action 与 dof 观测；模型驱动的站立足/趴下状态尚未实现；无运行时
-unload/reload；其它 model_folder 的 ONNX/MNN 转换未验证。
+未验收/限制：**没有训练好的 stand/down 策略资产**，模型驱动的 stand/down 仅验证了链路，
+姿态/时序质量未验收；策略质量与长时稳定性未做完整验收；`lin_vel` 观测/Estimator safety
+回退不提供；`joint_order` 同时覆盖 action 与 dof 观测；无运行时 unload/reload；其它 model_folder
+的 ONNX/MNN 转换未验证。

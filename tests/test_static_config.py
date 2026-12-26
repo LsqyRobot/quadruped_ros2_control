@@ -184,6 +184,8 @@ def test_controller_manager_configuration(control_cfg):
     include_root = rl_root / 'include' / 'rl_quadruped_controller'
     for rel in (
         'RlQuadrupedController.h',
+        'FSM/PolicyState.h',
+        'FSM/PolicyTransition.h',
         'FSM/StateRL.h',
         'model/PolicyModelConfig.h',
         'model/RLModelManager.h',

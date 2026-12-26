@@ -6,7 +6,7 @@
 // PolicyModelConfig adapts observations and targets in both directions.
 //
 
-#include "rl_quadruped_controller/FSM/StateRL.h"
+#include "rl_quadruped_controller/FSM/PolicyState.h"
 
 #include <rclcpp/logging.hpp>
 
@@ -62,17 +62,24 @@ std::string toLower(std::string value)
 }
 }  // namespace
 
-StateRL::StateRL(CtrlInterfaces& ctrl_interfaces, CtrlComponent& ctrl_component)
-  : FSMState(FSMStateName::RL, "rl", ctrl_interfaces),
-    node_(ctrl_component.node_)
+PolicyState::PolicyState(CtrlInterfaces& ctrl_interfaces,
+                         CtrlComponent& ctrl_component,
+                         FSMStateName state_name,
+                         std::string state_name_string,
+                         std::string policy_slot,
+                         rl_quadruped_controller::PolicyTransition transition)
+  : FSMState(state_name, std::move(state_name_string), ctrl_interfaces),
+    node_(ctrl_component.node_),
+    policy_slot_(std::move(policy_slot)),
+    transition_(transition)
 {
   if (!node_)
   {
-    throw std::runtime_error("StateRL: CtrlComponent::node_ is null");
+    throw std::runtime_error("PolicyState: CtrlComponent::node_ is null");
   }
   if (!ctrl_component.model_manager_)
   {
-    throw std::runtime_error("StateRL: CtrlComponent::model_manager_ is null");
+    throw std::runtime_error("PolicyState: CtrlComponent::model_manager_ is null");
   }
 
   auto get_or_declare = [this](const std::string& name, auto default_value) {
@@ -97,7 +104,7 @@ StateRL::StateRL(CtrlInterfaces& ctrl_interfaces, CtrlComponent& ctrl_component)
       {
         return parameter.as_double();
       }
-      throw std::runtime_error("StateRL: parameter '" + name + "' must be numeric");
+      throw std::runtime_error("PolicyState: parameter '" + name + "' must be numeric");
     };
 
   use_rl_thread_ = get_or_declare(std::string("use_rl_thread"), use_rl_thread_);
@@ -108,15 +115,15 @@ StateRL::StateRL(CtrlInterfaces& ctrl_interfaces, CtrlComponent& ctrl_component)
 
   if (observation_rate_hz_ <= 0.0)
   {
-    throw std::runtime_error("StateRL: observation_rate_hz must be positive");
+    throw std::runtime_error("PolicyState: observation_rate_hz must be positive");
   }
   if (inference_rate_hz_ <= 0.0)
   {
-    throw std::runtime_error("StateRL: inference_rate_hz must be positive");
+    throw std::runtime_error("PolicyState: inference_rate_hz must be positive");
   }
   if (observation_queue_size_ == 0)
   {
-    throw std::runtime_error("StateRL: observation_queue_size must be positive");
+    throw std::runtime_error("PolicyState: observation_queue_size must be positive");
   }
 
   observation_ = std::make_unique<rl_quadruped_controller::ProprioceptiveObservation>(
@@ -125,15 +132,21 @@ StateRL::StateRL(CtrlInterfaces& ctrl_interfaces, CtrlComponent& ctrl_component)
     std::make_unique<rl_quadruped_controller::ObservationQueue<
       rl_quadruped_controller::ProprioceptiveFrame>>(observation_queue_size_);
 
-  // FSM-level policy binding: StateRL owns the `rl` slot from robot_control.yaml's
-  // policy_models, loaded eagerly at controller initialization. A future
-  // model-driven stand/down state would bind its own slot from the same manager.
-  configureForModel(ctrl_component.model_manager_->modelForSlot("rl"));
+  // FSM-level policy binding: this state owns its `policy_slot` from
+  // robot_control.yaml's policy_models, loaded eagerly at controller init.
+  configureForModel(ctrl_component.model_manager_->modelForSlot(policy_slot_));
+  if (transition_ != rl_quadruped_controller::PolicyTransition::RL)
+  {
+    // Mirror the legacy FixedStand/FixedDown transition timing: don't accept a
+    // mode change before ~1.8 s of the new model has run.
+    min_dwell_ticks_ = static_cast<std::size_t>(
+      std::lround(1.8 * static_cast<double>(ctrl_interfaces_.frequency_)));
+  }
 
   RCLCPP_INFO(node_->get_logger(),
-              "RL observation pipeline configured: observation_rate=%.1f Hz, inference_rate=%.1f Hz, "
-              "queue_size=%zu, controller_update_rate=%d Hz",
-              observation_rate_hz_, inference_rate_hz_, observation_queue_size_,
+              "Policy observation pipeline configured (slot='%s'): observation_rate=%.1f Hz, "
+              "inference_rate=%.1f Hz, queue_size=%zu, controller_update_rate=%d Hz",
+              policy_slot_.c_str(), observation_rate_hz_, inference_rate_hz_, observation_queue_size_,
               ctrl_interfaces_.frequency_);
   const double controller_rate = static_cast<double>(ctrl_interfaces_.frequency_);
   if (observation_rate_hz_ > controller_rate + 0.5)
@@ -151,17 +164,17 @@ StateRL::StateRL(CtrlInterfaces& ctrl_interfaces, CtrlComponent& ctrl_component)
   }
 }
 
-StateRL::~StateRL()
+PolicyState::~PolicyState()
 {
   stopWorkers();
 }
 
-void StateRL::configureForModel(
+void PolicyState::configureForModel(
   const std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel>& model)
 {
   if (!model || !model->backend)
   {
-    throw std::runtime_error("StateRL: cannot configure a null/incomplete policy model");
+    throw std::runtime_error("PolicyState: cannot configure a null/incomplete policy model");
   }
   active_model_ = model;
   const auto& config = active_model_->config;
@@ -179,9 +192,10 @@ void StateRL::configureForModel(
   resetCommandState();
 
   RCLCPP_INFO(node_->get_logger(),
-              "Loaded RL model '%s' (%zu inputs, %zu outputs) with backend '%s'",
+              "Loaded policy model '%s' (%zu inputs, %zu outputs) with backend '%s' (slot '%s')",
               active_model_->model_file.c_str(), active_model_->backend->inputNames().size(),
-              active_model_->backend->outputNames().size(), active_model_->backend_name.c_str());
+              active_model_->backend->outputNames().size(), active_model_->backend_name.c_str(),
+              policy_slot_.c_str());
 
   std::ostringstream joint_order;
   for (std::size_t i = 0; i < config.joint_order.size(); ++i)
@@ -193,16 +207,17 @@ void StateRL::configureForModel(
     joint_order << config.joint_order[i];
   }
   RCLCPP_INFO(node_->get_logger(),
-              "RL policy model active: id='%s', backend='%s', file='%s', input='%s', output='%s', "
-              "obs=%d, history_steps=%zu, input_width=%zu, joint_order=[%s]",
-              config.id.c_str(), active_model_->backend_name.c_str(),
+              "Policy model active (slot='%s'): id='%s', backend='%s', file='%s', input='%s', "
+              "output='%s', obs=%d, history_steps=%zu, input_width=%zu, joint_order=[%s]",
+              policy_slot_.c_str(), config.id.c_str(), active_model_->backend_name.c_str(),
               active_model_->model_file.c_str(), config.input_name.c_str(),
               config.output_name.c_str(), config.num_observations, config.historySteps(),
               config.modelInputSize(), joint_order.str().c_str());
 }
 
-void StateRL::enter()
+void PolicyState::enter()
 {
+  dwell_ticks_ = 0;
   enter_time_ = Clock::now();
   stats_time_ = enter_time_;
   observation_sequence_ = 0;
@@ -224,6 +239,12 @@ void StateRL::enter()
     last_action_.fill(0.0f);
   }
   resetCommandState();
+  if (transition_ == rl_quadruped_controller::PolicyTransition::DOWN)
+  {
+    // Legacy FixedDown clear: holding command 2 must not bounce down -> stand
+    // immediately after the dwell; the user re-issues command 2 to go to stand.
+    ctrl_interfaces_.control_inputs_.command = 0;
+  }
 
   running_.store(true);
   next_sync_tick_ = Clock::now();
@@ -233,17 +254,23 @@ void StateRL::enter()
     startWorkers();
   }
   RCLCPP_INFO(node_->get_logger(),
-              "RL observation pipeline started: %s, target update %.1f Hz, sample/inference %.1f Hz, "
-              "queue %zu frames",
-              use_rl_thread_ ? "threaded" : "synchronous", observation_rate_hz_, inference_rate_hz_,
-              observation_queue_size_);
+              "Policy observation pipeline started (slot='%s'): %s, target update %.1f Hz, "
+              "sample/inference %.1f Hz, queue %zu frames",
+              policy_slot_.c_str(), use_rl_thread_ ? "threaded" : "synchronous",
+              observation_rate_hz_, inference_rate_hz_, observation_queue_size_);
 }
 
-void StateRL::run(const rclcpp::Time&/*time*/, const rclcpp::Duration&/*period*/)
+void PolicyState::run(const rclcpp::Time&/*time*/, const rclcpp::Duration&/*period*/)
 {
   if (!running_.load() || !observation_)
   {
     return;
+  }
+
+  if (transition_ != rl_quadruped_controller::PolicyTransition::RL &&
+      dwell_ticks_ < min_dwell_ticks_)
+  {
+    ++dwell_ticks_;
   }
 
   const auto now = Clock::now();
@@ -278,7 +305,7 @@ void StateRL::run(const rclcpp::Time&/*time*/, const rclcpp::Duration&/*period*/
   maybeLogStats(now);
 }
 
-void StateRL::exit()
+void PolicyState::exit()
 {
   stopWorkers();
   running_.store(false);
@@ -300,30 +327,28 @@ void StateRL::exit()
   }
 }
 
-FSMStateName StateRL::checkChange()
+FSMStateName PolicyState::checkChange()
 {
-  switch (ctrl_interfaces_.control_inputs_.command)
+  if (transition_ != rl_quadruped_controller::PolicyTransition::RL &&
+      dwell_ticks_ < min_dwell_ticks_)
   {
-  case 1:
-    return FSMStateName::PASSIVE;
-  case 2:
-    return FSMStateName::FIXEDDOWN;
-  default:
-    return FSMStateName::RL;
+    return state_name;
   }
+  return rl_quadruped_controller::policyCommandTarget(
+    transition_, ctrl_interfaces_.control_inputs_.command);
 }
 
-void StateRL::startWorkers()
+void PolicyState::startWorkers()
 {
   if (!use_rl_thread_ || sampler_thread_.joinable() || inference_thread_.joinable())
   {
     return;
   }
-  sampler_thread_ = std::thread(&StateRL::samplerLoop, this);
-  inference_thread_ = std::thread(&StateRL::inferenceLoop, this);
+  sampler_thread_ = std::thread(&PolicyState::samplerLoop, this);
+  inference_thread_ = std::thread(&PolicyState::inferenceLoop, this);
 }
 
-void StateRL::stopWorkers()
+void PolicyState::stopWorkers()
 {
   running_.store(false);
   worker_cv_.notify_all();
@@ -337,7 +362,7 @@ void StateRL::stopWorkers()
   }
 }
 
-void StateRL::samplerLoop()
+void PolicyState::samplerLoop()
 {
   const auto period = std::chrono::duration_cast<Clock::duration>(
     std::chrono::duration<double>(1.0 / inference_rate_hz_));
@@ -369,7 +394,7 @@ void StateRL::samplerLoop()
   }
 }
 
-void StateRL::inferenceLoop()
+void PolicyState::inferenceLoop()
 {
   while (running_.load())
   {
@@ -395,13 +420,13 @@ void StateRL::inferenceLoop()
     }
     catch (const std::exception& e)
     {
-      RCLCPP_ERROR(node_->get_logger(), "RL inference failed: %s", e.what());
+      RCLCPP_ERROR(node_->get_logger(), "Policy inference failed (slot '%s'): %s", policy_slot_.c_str(), e.what());
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
   }
 }
 
-void StateRL::runSynchronousInference()
+void PolicyState::runSynchronousInference()
 {
   const auto now = Clock::now();
   if (now < next_sync_tick_)
@@ -430,12 +455,12 @@ void StateRL::runSynchronousInference()
     }
     catch (const std::exception& e)
     {
-      RCLCPP_ERROR(node_->get_logger(), "RL inference failed: %s", e.what());
+      RCLCPP_ERROR(node_->get_logger(), "Policy inference failed (slot '%s'): %s", policy_slot_.c_str(), e.what());
     }
   }
 }
 
-void StateRL::maybeLogStats(const Clock::time_point now)
+void PolicyState::maybeLogStats(const Clock::time_point now)
 {
   const double elapsed = std::chrono::duration<double>(now - stats_time_).count();
   if (elapsed < 2.0)
@@ -446,9 +471,10 @@ void StateRL::maybeLogStats(const Clock::time_point now)
   const auto samples = sampled_frames_.load();
   const auto inferences = inference_runs_.load();
   RCLCPP_INFO(node_->get_logger(),
-              "RL observation pipeline stats: updates=%.1f Hz, sampled=%.1f Hz, inference=%.1f Hz, "
-              "obs_queue=%zu/%zu, sampled_queue=%zu/%zu, obs_updates=%llu, obs_dropped=%llu, "
-              "inference_runs=%llu, backend=%s",
+              "Policy observation pipeline stats (slot='%s'): updates=%.1f Hz, sampled=%.1f Hz, "
+              "inference=%.1f Hz, obs_queue=%zu/%zu, sampled_queue=%zu/%zu, obs_updates=%llu, "
+              "obs_dropped=%llu, inference_runs=%llu, backend=%s",
+              policy_slot_.c_str(),
               static_cast<double>(updates - last_stats_updates_) / elapsed,
               static_cast<double>(samples - last_stats_samples_) / elapsed,
               static_cast<double>(inferences - last_stats_inferences_) / elapsed,
@@ -467,7 +493,7 @@ void StateRL::maybeLogStats(const Clock::time_point now)
   last_stats_inferences_ = inferences;
 }
 
-void StateRL::captureProprioceptiveFrame(
+void PolicyState::captureProprioceptiveFrame(
   rl_quadruped_controller::ProprioceptiveFrame& frame)
 {
   frame.stamp = Clock::now();
@@ -509,12 +535,12 @@ void StateRL::captureProprioceptiveFrame(
   }
 }
 
-std::vector<float> StateRL::computeObservation(
+std::vector<float> PolicyState::computeObservation(
   const rl_quadruped_controller::ProprioceptiveFrame& frame) const
 {
   if (!active_model_)
   {
-    throw std::runtime_error("StateRL: no active policy model while building an observation");
+    throw std::runtime_error("PolicyState: no active policy model while building an observation");
   }
   const auto& config = active_model_->config;
   std::vector<float> obs;
@@ -573,7 +599,7 @@ std::vector<float> StateRL::computeObservation(
   return obs;
 }
 
-std::vector<float> StateRL::clampObservation(
+std::vector<float> PolicyState::clampObservation(
   std::vector<float> observation, const double limit_value) const
 {
   const float limit = static_cast<float>(limit_value);
@@ -584,11 +610,11 @@ std::vector<float> StateRL::clampObservation(
   return observation;
 }
 
-void StateRL::inferOnce(const rl_quadruped_controller::ProprioceptiveFrame& frame)
+void PolicyState::inferOnce(const rl_quadruped_controller::ProprioceptiveFrame& frame)
 {
   if (!active_model_ || !active_model_->backend)
   {
-    throw std::runtime_error("StateRL: no active policy model/backend");
+    throw std::runtime_error("PolicyState: no active policy model/backend");
   }
   const auto& config = active_model_->config;
   // The sampled frame captured state and last_action together at the same
@@ -706,7 +732,7 @@ void StateRL::inferOnce(const rl_quadruped_controller::ProprioceptiveFrame& fram
   }
 }
 
-void StateRL::setCommand() const
+void PolicyState::setCommand() const
 {
   CommandState command;
   {
@@ -726,7 +752,7 @@ void StateRL::setCommand() const
   }
 }
 
-void StateRL::resetCommandState()
+void PolicyState::resetCommandState()
 {
   if (!active_model_)
   {

@@ -63,6 +63,9 @@ public:
   /// Unique model folder names loaded into memory, sorted.
   [[nodiscard]] std::vector<std::string> loadedModels() const;
 
+  /// Whether an FSM slot (e.g. "rl", "stand", "down") was configured/loaded.
+  [[nodiscard]] bool hasSlot(const std::string& slot) const;
+
   /// Return the policy bound to an FSM slot (e.g. "rl"). Throws for unknown slot.
   [[nodiscard]] std::shared_ptr<const LoadedPolicyModel> modelForSlot(
     const std::string& slot) const;

@@ -36,7 +36,7 @@ add_library(${PROJECT_NAME} SHARED
         src/RlQuadrupedController.cpp
 
         src/FSM/StateFixedStand.cpp
-        src/FSM/StateRL.cpp
+        src/FSM/PolicyState.cpp
 
         src/observation/ObservationHistory.cpp
         src/observation/ProprioceptiveObservation.cpp
@@ -90,6 +90,9 @@ if (BUILD_TESTING)
 
     ament_add_gtest(test_model_manager test/test_model_manager.cpp)
     target_link_libraries(test_model_manager ${PROJECT_NAME})
+
+    ament_add_gtest(test_policy_state test/test_policy_state.cpp)
+    target_link_libraries(test_policy_state ${PROJECT_NAME})
 
     # The RL package carries legacy upstream sources that predate the ament
     # linters; keep its test target focused on the observation pipeline gtest.

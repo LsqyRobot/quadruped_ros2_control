@@ -213,9 +213,9 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
     # 未来模型驱动状态：stand / down 槽位
   ```
   Controller `on_init` 读取全部槽位，`on_configure` 构造 `RLModelManager` 并**一次性加载
-  所有已配置模型**（任一失败则 `on_configure` 返回 ERROR）；`StateRL` 构造时绑定 `rl` 槽，
-  未来 `stand`/`down` 状态在各自构造时绑定自己的槽。**策略切换 = FSM 状态切换**，没有运行时
-  model_request topic/pending/preload 路径。旧 `model_folder` 仍作为 `rl` 槽的兼容 fallback。
+  所有已配置模型**（任一失败则 `on_configure` 返回 ERROR）；`StateRL` 绑定 `rl` 槽。
+  **策略切换 = FSM 状态切换**，没有运行时 model_request topic/pending/preload 路径。
+  旧 `model_folder` 仍作为 `rl` 槽的兼容 fallback。
   per-slot `inference_backend: "onnx"|"mnn"` 会加载同 stem 转换文件（himloco 三格式已实跑）。
 - **模型清单 + 联合顺序适配**：[`PolicyModelConfig`](controllers/rl_quadruped_controller/include/rl_quadruped_controller/model/PolicyModelConfig.h)
   解析每个 `<config>/<folder>/config.yaml`，校验 observation layout/history/数组长度后建立
@@ -227,20 +227,30 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
     `default_dof_pos`（缺省用 `stand_pos` 按 `joint_order` 映射）；
   - himloco / legged_gym 的 `joint_order` 为 FL, FR, RL, RR；**robot_lab 为 FR, FL, RR, RL**
     （旧 gazebo.yaml RL 的 joints 顺序）并补 `default_dof_pos` hips=0.0。
+- **模型驱动的 FixedStand / FixedDown（第一版）**：新增通用 `PolicyState`（[`PolicyState.h`](controllers/rl_quadruped_controller/include/rl_quadruped_controller/FSM/PolicyState.h)），
+  从新增 `PolicyTransition.h` 取 `RL`/`STAND`/`DOWN` 的 command→FSM 映射。配置
+  `policy_models.stand` / `policy_models.down` 后，对应 `FixedStand`/`FixedDown` 状态改为
+  `PolicyState` 并绑定自己的模型槽（状态切换即换策略），未配置则回退旧 PD 状态。
+  `STAND`/`DOWN` 沿用旧 PD 的约 1.8 s dwell 语义；`StateRL` 改为绑定 `rl` 槽的薄包装。
+  **当前默认只配置 `rl`，没有训练好的 stand/down 策略资产**；用临时 `stand=legged_gym`、
+  `down=robot_lab` 验证了加载/绑定/切换链路，不代表姿态质量。
 - **`RLModelManager`**（[`RLModelManager.h`](controllers/rl_quadruped_controller/include/rl_quadruped_controller/model/RLModelManager.h)）：
   构造时 eager load `policy_models` 全部槽位；提供 `availableModels()`、`slots()`、
-  `loadedModels()`、`modelForSlot(slot)`；每个槽位持有独立 `LoadedPolicyModel`/`InferenceBackend`，
-  通过 `CtrlComponent` 共享给各 FSM 状态。没有 pending/热切换/卸载 API。
+  `loadedModels()`、`hasSlot(slot)`、`modelForSlot(slot)`；每个槽位持有独立
+  `LoadedPolicyModel`/`InferenceBackend`，通过 `CtrlComponent` 共享给各 FSM 状态。
+  没有 pending/热切换/卸载 API。
 - **删除 Estimator/KDL 旧估计栈**：`Estimator.{h,cpp}`、`QuadrupedRobot`/`RobotLeg`、
   `LowPassFilter` 及 `CtrlComponent` 估计器字段、robot_description 订阅、foot_force RL 参数全部移除。
   RL 不再解析 URDF/质量/惯量/KDL；不再提供 `lin_vel` 观测（清单明确拒绝），也不再有
   Estimator `safety()` 回退。旧 FixedDown/FixedStand 仍为 PD 实现，未来可由模型槽替代。
-- 验证：9 包构建通过（无 warning）；完整 pytest **29 passed**（247.40 s）；静态 17 passed；
-  `test_model_manager` 6 cases（旋转 joint_order/robot_lab 顺序/eager 槽位/全部已编译 backend）、
-  observation 5 cases、`rl_inference` 19 cases 通过；RL probe 默认 Torch、per-slot onnx、
-  per-slot mnn 均 500 Hz updates / ≈50 Hz inference / 300 次推理通过。
-- 未验收/限制：策略质量/长时稳定性；模型驱动站立足/趴下（槽位基础设施已备）；`lin_vel` 无来源；
-  `joint_order` 同时用于 action 与 dof 观测；无运行时 unload/reload；其它模型 ONNX/MNN 转换未验证。
+- 验证：9 包构建通过（无 warning）；完整 pytest **29 passed**（257.01 s）；静态 17 passed；
+  `test_model_manager` 6 cases、`test_policy_state` 3 cases（command/FSM 映射）、observation
+  5 cases、`rl_inference` 19 cases（共 7 gtest 套件/33 cases）通过；RL probe 默认 Torch、
+  per-slot onnx、per-slot mnn 均 500 Hz updates / ≈50 Hz inference / 300 次推理通过；
+  临时 `stand=legged_gym`/`down=robot_lab` 实跑模型驱动 FixedStand/FixedDown 全流程通过。
+- 未验收/限制：**没有训练好的 stand/down 策略资产**（模型驱动 stand/down 仅验证链路，姿态
+  质量未验收）；策略质量/长时稳定性；`lin_vel` 无来源；`joint_order` 同时用于 action 与 dof
+  观测；无运行时 unload/reload；其它模型 ONNX/MNN 转换未验证。
   详见 [`controllers/rl_quadruped_controller/README.md`](controllers/rl_quadruped_controller/README.md)。
 
 ## 1. v0.0.2 做了什么

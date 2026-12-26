@@ -85,7 +85,7 @@ def main():
             cwd=str(REPO), stdout=ctrl_log, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL, start_new_session=True)
         wait_log(OUT / 'control.log',
-                 ['Loaded RL model', 'Configured and activated', 'RL observation pipeline configured'],
+                 ['Loaded policy model', 'Configured and activated', 'Policy observation pipeline configured'],
                  30, ctrl)
 
         node = Node('rl_pipeline_probe')
@@ -133,9 +133,10 @@ def main():
         send_for(6.0, 0, ly=0.15)
         text = (OUT / 'control.log').read_text(errors='replace')
         lines = [line for line in text.splitlines()
-                 if ('RL observation pipeline' in line or 'Switched from' in line
-                     or 'RL inference failed' in line or 'Loaded RL model' in line
-                     or 'configured slots' in line or 'policy models at startup' in line)]
+                 if ('Policy observation pipeline' in line or 'Switched from' in line
+                     or 'Policy inference failed' in line or 'Loaded policy model' in line
+                     or 'configured slots' in line or 'policy models at startup' in line
+                     or 'FSM fixed' in line)]
         print('--- RL pipeline log lines ---')
         for line in lines:
             print(line)
