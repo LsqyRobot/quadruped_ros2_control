@@ -23,6 +23,7 @@ set(dependencies
         controller_interface
         realtime_tools
         control_input_msgs
+        std_msgs
         ament_index_cpp
         controller_common
 )

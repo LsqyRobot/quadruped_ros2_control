@@ -84,9 +84,12 @@ def main():
              'mujoco.launch.py pkg_description:=go2_description use_rviz:=false start_sim:=false'],
             cwd=str(REPO), stdout=ctrl_log, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL, start_new_session=True)
+        # WSLg + FastRTPS discovery can occasionally take 20-30 s before the
+        # controller_manager services become visible; allow ample headroom for
+        # the demo/CI environment rather than flaking at 30 s.
         wait_log(OUT / 'control.log',
                  ['Loaded policy model', 'Configured and activated', 'Policy observation pipeline configured'],
-                 30, ctrl)
+                 90, ctrl)
 
         node = Node('rl_pipeline_probe')
         pub = node.create_publisher(Inputs, '/control_input', 10)

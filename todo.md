@@ -1,31 +1,158 @@
-# TODO — v0.0.4 未完成 / 未解决问题
+# TODO — v0.0.5 未完成 / 未解决问题
 
-- 对应版本：`v0.0.4`（2026-12-26，基于 main@44b1ad6 / v0.0.3 已合并）
+- 对应版本：`v0.0.5`（2026-12-26，基于 main@6cfc702 / v0.0.4 已合并）
 - 已完成事项摘要：[version.txt](version.txt)
 - v0.0.3 实测记录：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)
 - 当前 RL 架构/槽位/验证边界：[controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)
+- AS2-W 官方描述（v0.0.5 已导入）：[descriptions/unitree/as2w_description/README.md](descriptions/unitree/as2w_description/README.md)
 
-## 下一轮（v0.0.5）重点待办：翻身站立（stand_up / recovery）模型 + himloco 接管
+## 已知问题 / 风险记录：摔倒恢复 & rqt 手动页（2026-12-26）
 
-> 用户已明确：下一轮专门处理这个问题，并提供训练好的“翻身站立”模型。当前 v0.0.4 的
-> `policy_models.stand=himloco` 只是临时占位（快、非慢速受控，不能从倾倒状态翻身站起），
-> 下一轮要把它替换为专门的 stand_up/recovery 策略，并在站立结束后调用 himloco。
+> 用户要求先记录当前问题和风险。以下**不是已完成项**，后续接手请逐条确认；不要把演示通过
+> 等同于安全验收。主要涉及 `b416675`（fall recovery）和 `ee8fb7c`（rqt 手动页）。
 
-- [ ] **接入 stand_up / recovery 模型**：提供 `config/<stand_up>/config.yaml`（`.pt`/`.onnx`/`.mnn`
-  均可，backend 可 per-slot 覆盖；按 `PolicyModelConfig` 写 `joint_order`、`default_dof_pos`、
-  观测布局/history、`rl_kp/kd`、clip 等）。`policy_models.stand`（或新增 `stand_up`/`recovery` 槽）
-  指向该模型；初始启动时与其他槽一起 eager-load。
-- [ ] **站立状态机调用该模型**：进入 `FixedStand`（PolicyState, `PolicyTransition::STAND`）后
-  调用翻身站立模型；模型应能从倾倒/侧翻等初始姿态恢复；确认 dwell/command 语义和所需观测
-  （当前 `lin_vel` 无来源，若 stand_up 策略需要需一并接入状态源）。
-- [ ] **“站立结束 → 调用 himloco”**：明确站立完成判据（姿态/基座高度/时间/策略完成信号等）；
-  当前 FixedStand→RL 仍需 command 3；下一轮要定义站起完成后如何进入 RL 状态并调用
-  `policy_models.rl=himloco`，以及未完成/失败/超时时的回退，避免无检测直接切 RL。
-- [ ] **验收**：从多种倾倒/趴下初始姿态启动 stand_up：站立成功率、耗时、站起后稳定性；
-  站立结束后 himloco 接管正常；模型/backend/槽位切换无错误；记录验证数据。
-- [ ] **保留 fallback**：stand_up 模型未配置/加载失败时仍能回退到当前 `stand=himloco` 或旧 PD，
-  不破坏现有 RL probe / 测试；明确默认策略。
-- 依赖：等待用户训练并提供 stand_up/recovery 策略资产（模型文件 + manifest/训练观测约定）。
+### A. 摔倒检测 → 阻尼 → stand_up 自动恢复
+
+- [ ] **真实物理摔倒未验证**：只做了 `fall_recovery.gravity_z_threshold=-1.5`（强制永远倒）
+  的状态机环测试；未在 MuJoCo 里实际把 Go2 推倒/侧翻后验证 gravity 触发 + stand_up 恢复。
+- [ ] **检测量单薄**：只看 IMU `projected_gravity_z > -0.5` 连续 0.4 s（约 >60° 倾斜）；
+  没有 base height / 足端接触 / 关节姿态。跳跃、爬楼、高台边缘等大姿态动作可能误触，
+  阈值/去抖需要按技能实测调参。
+- [ ] **覆盖状态有限**：只在 `RL` 中检测；`FIXEDSTAND(stand_up)`、`FIXEDDOWN` 中摔倒不会
+  触发“阻尼→stand_up”；`command=1/2` 时故意不做检测（保留人工覆盖）。
+- [ ] **stand_up 适用范围未扩大**：只在固定趴下姿态验证过；任意倾倒/侧翻/仰躺后是否可起身
+  未验证，也没有“恢复失败”判定。
+- [ ] **失败会停滞 / 无重试上限**：进入 FIXEDSTAND 后 stand_up 若一直起不来，无超时、无重试
+  次数上限、无回退 PASSIVE/告警，可能长期停留在 stand_up 尝试。
+- [ ] **无恢复统计 / 安全动作**：没有摔倒/恢复计数、指标或 bag；没有急停/扭矩关断/命令
+  看门狗；当前“阻尼”是软件 kp=0/kd=1，不等于硬件急停。
+- [ ] **时序未调参**：`hold_seconds=0.4`、`damping_seconds=0.6` 为初始拍定值；未做不同地面/
+  速度/技能下误触率与漏触率统计。
+
+### B. rqt 手动控制页（`commands/rqt_rl_fsm_control`）
+
+- [ ] **只逐项实测了「一键翻身站立」**：阻尼、趴下、进入 RL、停止/取消宏、速度发送/停止、
+  超时分支尚未逐个实机点测（命令映射与静态契约已检查）。
+- [ ] **速度指令是 latched 的，没有 deadman/看门狗**：`/control_input` 最后一次值会被
+  controller 保持；若 rqt 被关闭/崩溃/失联，机器狗可能继续按最后速度行走，直到用户手动
+  停止或切换状态。需要在 controller 侧增加 command timeout（或 UI 持续重发 + 失联清零）。
+- [ ] **没有连续摇杆输入**：速度只发一次，没有按住/松开连续指令，也没有加减速平滑；
+  直接改 `ly/lx/rx` 会阶跃变化。
+- [ ] **topic / namespace 写死**：`/control_input`、`/rl_quadruped_controller/fsm_state`
+  是绝对名，不支持多机器人、namespace 或 controller 改名。
+- [ ] **状态显示可能过期**：controller 停止/崩溃时页面保留最后一次状态，无在线/心跳检测；
+  controller 重启后需等新 publisher 的 transient_local/5 Hz 更新。
+- [ ] **宏对状态抢占的鲁棒性**：若 fall recovery 或外部命令介入，宏只能按超时取消并发送 0，
+  不会自动重规划/重试；超时与中途状态跳转未做完整测试。
+- [ ] **安全 / 体验功能缺失**：无键盘快捷键、无急停按钮、无“当前发送 command/速度”回显、
+  无操作日志保存；固定约 600 px 宽窗口在高 DPI/小屏未完整验证（WSLg Qt 5.15 中文正常）。
+- [ ] **domain / 启动方式**：`run_rqt_control.sh` 不设置 `ROS_DOMAIN_ID`，需与 controller
+  同 domain（默认 0）；未随 bringup 自动启动，需要用户另开终端。
+- [ ] **自动测试缺口**：rqt GUI 无自动化测试，当前只有静态契约（文件/plugin.xml/topic）
+  和一次人工 xdotool 点击测试；真实机器人桌面上的 rqt 插件发现/依赖未验证。
+- [ ] **fall recovery 与手动页交互未验证**：一键站立宏基于 FSM 状态推进，若宏运行期间
+  fall recovery 触发，宏只能超时退出；该并发场景未验证。
+
+### C. 之前已记录、仍开放的项
+
+见下方「Go2 翻身站立（stand_up / recovery）部署记录」「多技能 FSM」「AS2-W」各节的
+未完成/未验收条目；本次未改变其状态。
+
+## 策略布局 / 多技能 FSM 待办（v0.0.5）
+
+- [x] **训练结果/策略放描述包，启动方式不变**：模型目录 root = `<robot_pkg>/config`；
+  `robot_control.yaml` 用 `policy_models.<slot>.folder` 声明；`on_init` 从参数 overrides
+  动态发现所有 `policy_models.<slot>.*`（不再硬编码 `rl/stand/down`），启动时统一 eager-load；
+  新增训练结果只需在对应描述包内加目录+槽位配置。已用临时 `stairs=himloco` 槽实跑验证加载
+  （`configured slots: [rl=himloco, stairs=himloco, stand=himloco]`）。
+- [x] **按推理类型分目录（v0.0.5）**：描述包内 `config/onnx/<model>/`、`config/pytorch/<model>/`、
+  `config/mnn/<model>/` 各放 config.yaml + 对应权重；`robot_control.yaml` 的
+  `inference_backend`（全局默认 `onnx`，或 per-slot 覆盖 `onnx`/`pytorch`(=`torch`)/`mnn`）
+  选择类型目录，**仅初始化时读取**，不做运行时切换；`RLModelManager` 按类型目录解析
+  `config/<type>/<folder>`。已实跑默认 onnx（`config/onnx/himloco/himloco.onnx`）以及改为
+  `pytorch`（`config/pytorch/himloco/himloco.pt`）/`mnn`（`config/mnn/himloco/himloco.mnn`）。
+- [ ] **多技能 FSM 映射**：额外槽位目前只被加载（`configured slots`），FSM 仍只绑定
+  `rl`/`stand`/`down`；后续接入爬楼、跳高台、纯盲走等技能时，需要为它们定义 FSM 状态/
+  command 映射/切换逻辑（以及在 AS2-W 上验证）。
+
+## AS2-W（轮足）接入待办（v0.0.5）
+
+> 用户已训练 AS2-W 的相关强化技能：**翻身站立、爬楼梯、跳高台、纯盲走**，希望集成进当前
+> RL/FSM 控制器。官方 AS2-W URDF + STL 已导入 `descriptions/unitree/as2w_description/`
+> （源：`unitreerobotics/unitree_ros` commit `be7cab1`，BSD-3-Clause）。官方只有 URDF/STL，
+> 没有 AS2-W 的 MuJoCo MJCF、ros2_control 或 SDK 示例。
+
+- [x] **导入官方 AS2-W 描述**：`as2w.urdf` + 18 个 STL + `LICENSE.unitree_ros`；16 actuated
+  joints = 12 腿 revolute + 4 轮 continuous（`*_foot`），总质量 26.0kg；详见该目录 README。
+- [ ] **AS2-W MuJoCo 模型 + `unitree_mujoco` 接入**：官方 `unitree_mujoco` 只有 `as2`（无轮）
+  和 `go2w`，没有 `as2w`；需基于官方 URDF 建 MJCF/scene，或采用训练/社区模型（第三方
+  `rl_sar` 有 as2w 模型/配置可参考，但非官方）。验证轮地接触、碰撞、home pose、IMU 与
+  关节/轮传感器顺序。
+- [ ] **16-DOF + 轮足 action/obs**：当前 `kProprioceptiveJointCount=12` 且仅位置 action；
+  AS2-W 需要 16 维观测/动作：12 腿位置 + 4 轮速度（默认 ONNX，模型需提供 .onnx；
+  参考 rl_sar：轮 kp=0/kd=1、
+  action_scale=8.0，需以用户训练配置为准）。扩展 `ProprioceptiveObservation`/
+  `PolicyModelConfig`/`PolicyState`/`RlQuadrupedController` 的维度、joint_order、默认姿态、
+  kp/kd、torque limits，以及轮子的 velocity command 路径。
+- [ ] **AS2/AS2-W 硬件接口**：官方低层使用 `unitree_hg` 的 `LowCmd_`/`LowState_`（`rt/lowcmd`/
+  `rt/lowstate`），当前 `hardware_unitree_sdk2` 使用 `unitree_go`（Go2）；需要新接口/适配
+  与轮电机索引、模式、关节映射。AS2-W SDK 需按官方 `AS2_SDK_Development_Guide`/
+  `wheeled_sport` 接入（X/EDU 支持二次开发）。
+- [ ] **AS2-W xacro / ros2_control / robot_control.yaml**：为 AS2-W 建 robot description
+  包/launch、16 关节接口和控制器参数（`robot_pkg`、default pose、gains、commands）。
+- [ ] **用户训练技能接入**：翻身站立（stand_up/recovery）、爬楼梯、跳高台、纯盲走策略的
+  导出模型（TorchScript/ONNX/MNN）与 manifest（joint_order、观测/历史、action scale,
+  default pose、kp/kd、torque limits、wheel action 语义）；设计 FSM/skill 切换（与
+  stand_up→himloco 的下一轮任务衔接），并在 AS2-W 仿真/实机验证。
+- [ ] **依赖/待用户提供**：训练策略文件与训练配置、AS2-W 训练所用 MJCF/URDF 与 joint order、
+  AS2-W 实机 SDK/motor 映射；确认是否复用 `robot_lab` 的 AS2W 任务参数（如社区
+  `rl_sar` 所述：16 DOF、obs 57、默认姿态 `[0,0.75,-1.5]×4+[0]×4`、增益 40/40/60 与
+  2/2/3 等；这些来自第三方参考，需与用户训练配置核对）。
+
+## Go2 翻身站立（stand_up / recovery）部署记录（v0.0.5）
+
+> 用户已提供 IsaacLab 3.1 Go2-GetUp-Mixed 训练检查点 `go2_getup_final.pt`（iter 1800）；
+> v0.0.5 已部署为 `stand_up`，并在站立完成后自动切 `rl=himloco`。当前只验证了 MuJoCo 中
+> 固定趴下姿态 → 自动翻身站立 → 自动切 RL 的链路；其余边界见下。
+
+- [x] **接入 stand_up 模型**：导出 TorchScript（含 210 维 obs normalizer）→
+  `config/pytorch/stand_up/policy.pt`；转 ONNX → `config/onnx/stand_up/policy.onnx`
+  （opset 17，`observations`→`actions`，Torch vs ONNX max diff 4.8e-7）；两目录各带
+  `config.yaml`；`policy_models.stand.folder: "stand_up"`，启动时与 himloco 一起 eager-load。
+- [x] **观测/动作适配**：42 维/帧 × 5 帧 term-major 历史（210）；`history_order: "term"`；
+  无 commands/lin_vel；`action_scale=0.5`、clip ±5、EMA α=0.6、首次从当前
+  关节位置初始化；kp=25/kd=0.5；torque limits 23.7/45.43；`action_ema_alpha` 已实现。
+- [x] **关节顺序 remap**：`scripts/inspect_env.py` 确认训练侧为按类型分组
+  `FL_hip, FR_hip, RL_hip, RR_hip, FL_thigh, FR_thigh, RL_thigh, RR_thigh,
+  FL_calf, FR_calf, RL_calf, RR_calf`；`config.yaml` 显式写 `controller_joint_order`
+  （FL,FR,RL,RR 按腿）与 `joint_order`（训练侧）；`PolicyModelConfig` 按 joint name 生成
+  `model_to_robot`/`robot_to_model`，观测/动作/默认姿态/增益双向 remap（gtest 覆盖）。
+- [x] **“站立结束 → himloco”**：`auto_stand_to_rl: true` + `stand_complete_gravity_z:-0.90`
+  + `stand_complete_joint_error:0.35` + `stand_complete_hold_seconds:0.30`；STAND 1.8s dwell 后
+  同时满足直立与默认姿态误差持续 0.3s → 自动进入 RL（himloco）；command 1/2/3 仍可覆盖。
+- [x] **链路实测**：默认 probe `configured slots: [rl=himloco, stand=stand_up]`；fixed down
+  (PD) → fixed stand (stand_up ONNX) → 自动 RL (himloco)；getup 阶段 500/50 Hz 推理；监控
+  关节平均误差 ~0.6→~0.09 rad、gz −0.996→−1.0；固定 down→站立→自动切换成功。
+- [x] **摔倒检测 → 阻尼 → stand_up 自动恢复**：RL 中 IMU projected gravity z > −0.5 连续
+  0.4 s → PASSIVE 阻尼 0.6 s → FIXEDSTAND（stand_up）→ 自动 RL（himloco）；command 1/2 可
+  覆盖；参数在 `robot_control.yaml` 的 `fall_recovery.*`。强制阈值 −1.5 的状态机环实测通过；
+  默认阈值下 himloco 前行未误触。
+- [x] **无手柄 rqt 控制页（v0.0.5）**：`commands/rqt_rl_fsm_control` + `scripts/run_rqt_control.sh`；
+  控制器发布 `/rl_quadruped_controller/fsm_state`（std_msgs/String，切换+5Hz，transient_local）。
+  页面支持一键翻身站立（状态驱动 PASSIVE→FIXEDDOWN→stand_up→RL）、阻尼、趴下、进入 RL、
+  停止/取消宏、RL 速度 ly/lx/rx 与停止。MuJoCo 实机点击一键站立通过（日志
+  passive→fixed down→fixed stand→rl，页面状态同步）；`rqt_gui --list-plugins` 发现插件；
+  截图 `docs/validation/v0.0.5/rqt_rl_fsm_control.png`。阻尼/趴下/进入 RL/速度各按钮的
+  逐按钮实机点测与手柄连续输入尚未做。
+- [ ] **更全面验收**：尚未在 MuJoCo 复现任意倾倒/侧翻/楼梯/慢速平稳性；未有 base height/
+  足端接触观测（自动交接/摔倒检测用 gravity + 默认姿态误差近似，是训练成功门的可观测
+  子集）；未做真实物理摔倒触发与恢复的 MuJoCo 验证；未做真机验证；未测 stand_up 模型
+  加载失败时的运行期 fallback（失败会 on_configure ERROR）；大幅跳跃/爬楼姿态是否误触
+  摔倒阈值需实测调参。
+- [ ] **stair/high-platform/blind-walking 多技能 FSM**：用户训练的其它 AS2-W 技能尚未
+  提供资产/manifest；需定义 FSM 状态/command 映射（当前仅 rl/stand/down 三槽被 FSM 使用）。
+- [ ] **down / 慢速受控 / 任意倒地恢复策略**：`down` 仍未配置（FixedDown 旧 PD）；当前
+  stand_up 已覆盖翻身起身，但未做“慢速平稳”专项验收。
 
 ## 0. v0.0.3 本轮已完成 / 新遗留
 
@@ -46,9 +173,9 @@ v0.0.4 新遗留 / 待下一轮：
   未做稳定站位验收。
 - [x] **模型驱动 FixedDown（可选路径）**：配置 `policy_models.down` 后 FixedDown 由 PolicyState
   驱动，未配置回退旧 PD；已用临时 stand=legged_gym、down=robot_lab 验证链路。
-- [ ] **专属 stand_up / 趴下 / 倾倒恢复策略**：当前 `down` 未配置，FixedDown 仍用旧 PD；
-  默认 stand 复用 himloco（快、非慢速受控，不能从倾倒状态翻身站起）。需要训练/提供策略后
-  做慢速受控起立、稳定站位、趴下与恢复能力验收。
+- [x] **专属 stand_up 策略**：v0.0.5 已部署 `stand_up`（Go2-GetUp-Mixed）并在站立完成后
+  自动切 himloco；`down` 仍未配置（FixedDown 旧 PD）；慢速平稳/任意倾倒/楼梯/真机验收待做
+  （见上方部署记录）。
 - [ ] **`lin_vel` 观测源**：旧 Estimator 删除后没有 base linear velocity；`PolicyModelConfig`
   拒绝 `lin_vel/base_lin_vel`。若后续训练工程需要，需独立 odometry/状态源接入。
 - [ ] **多策略切换验收**：已验证 `rl` 槽（himloco 三后端/后端 override）及临时 stand/down
@@ -56,18 +183,23 @@ v0.0.4 新遗留 / 待下一轮：
   一次性加载，无运行时 unload/reload；如需在状态内切换同一槽的模型，需要扩展 FSM 槽位。
 - [ ] **模型 action/dof 顺序分离**：当前一个 `joint_order` 同时用于 action 输出与 dof 观测；
   若某训练工程两者索引不同，需要拆成两个 manifest 字段。
-- [ ] **其它模型 ONNX/MNN 转换**：只有 himloco 有 `.onnx`/`.mnn` 资产；legged_gym/robot_lab
-  目前仅 Torch 可加载。
+- [ ] **其它模型 ONNX/MNN 转换**：himloco/legged_gym/robot_lab/stand_up 已有 ONNX + PT；
+  只有 himloco 有 `.mnn` 资产。
 - [ ] **策略质量/长时稳定性**：各模型均未完成类似 guide 的步态/姿态/耐久验收。
 
 - [ ] **OCS2 可选模块（保留但不当前验证）**：OCS2 controller 注册、参数、共享 bringup 选项
   与旧资源均保留；当前 29 项 pytest/smoke 与 RL probe **不运行 OCS2**。本机仍缺 OCS2 依赖、
   未构建/未实跑；如后续要启用 OCS2 单命令，再单独装依赖验收。
 
-- [x] **ONNX/MNN 的 Go2 策略资产**：已把 `himloco.pt` 转为 `himloco.onnx` / `himloco.mnn`，
-  三后端数值等价（max diff 9.7e-7 / 2.5e-6 vs Torch）且 ONNX/MNN RL probe 各 300 次推理通过；
-  默认仍 torch。**仍未验证策略质量、长时稳定性**，其它 model_folder 尚未转换；
-  见 `docs/validation/v0.0.3/rl_backends/README.md`。
+- [x] **ONNX 默认 + 当前模型转换**：v0.0.5 起默认 backend = `onnx`
+  （`robot_control.yaml` + 代码默认值）；`himloco` / `legged_gym` / `robot_lab` 的 `.pt` 均已
+  转为 `config/onnx/<model>/` 下的 `.onnx`（opset 17，`observations`→`actions`），原 `.pt` 放
+  `config/pytorch/<model>/`，`himloco.mnn` 放 `config/mnn/himloco/`；初始化时加载所选类型目录；
+  Torch vs ONNX 最大绝对误差 1.3e-6 / 2.4e-6 / 7.6e-6；默认 RL probe 实测 `backend=onnx`、
+  500/50 Hz、300 次推理通过；静态测试断言默认 onnx 及 config/{onnx,pytorch,mnn} 布局。
+- [ ] **MNN 转换补齐**：目前只有 `himloco` 有 `config/mnn/himloco/himloco.mnn`；
+  `legged_gym`/`robot_lab` 仅 ONNX + PyTorch。
+  **仍未验证策略质量、长时稳定性**。
 - [ ] **视觉/深度观测量**：只保留 `ObservationSource` 纯接口 + 泛型 `ObservationQueue<T>`；
   尚未实现相机/深度源（10/50 Hz）、跨源时间对齐/融合、图像预处理；推理仍固定 50 Hz。
 - [ ] **观测窗口语义**：500 Hz × 100 帧 ring = 0.2 s，满后覆盖最旧帧（`obs_dropped` 是被覆盖

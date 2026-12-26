@@ -5,7 +5,9 @@
 #include "rl_quadruped_controller/RlQuadrupedController.h"
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
+#include <cmath>
 #include <filesystem>
+#include <set>
 #include <sstream>
 
 namespace rl_quadruped_controller {
@@ -45,10 +47,81 @@ controller_interface::InterfaceConfiguration LeggedGymController::state_interfac
     return conf;
 }
 
+void LeggedGymController::publishFsmState() {
+    if (!fsm_state_publisher_ || !current_state_) {
+        return;
+    }
+    std_msgs::msg::String message;
+    message.data = current_state_->state_name_string;
+    fsm_state_publisher_->publish(message);
+}
+
+double LeggedGymController::projectedGravityZ() const {
+    const auto& imu = ctrl_interfaces_.imu_state_interface_;
+    if (imu.size() < 4) {
+        return -1.0;  // unknown orientation: treat as upright, do not trigger a fall
+    }
+    // Same inverse-rotation of (0,0,-1) as the observation builder.
+    const double w = imu[0].get().get_value();
+    const double x = imu[1].get().get_value();
+    const double y = imu[2].get().get_value();
+    const double z = imu[3].get().get_value();
+    (void)x;
+    (void)y;
+    return 1.0 - 2.0 * (w * w + z * z);
+}
+
 controller_interface::return_type LeggedGymController::update(const rclcpp::Time& time, const rclcpp::Duration& period) {
     if (mode_ == FSMMode::NORMAL) {
         current_state_->run(time, period);
         next_state_name_ = current_state_->checkChange();
+
+        if (fall_recovery_enabled_) {
+            const int command = ctrl_interfaces_.control_inputs_.command;
+            if (current_state_->state_name == FSMStateName::RL && command != 1 && command != 2) {
+                // Sustained non-upright orientation in RL => fall. Ignore manual
+                // PASSIVE (1) / FIXEDDOWN (2) commands; brief tilts in jumps do
+                // not trigger because the condition must hold fall_hold_seconds_.
+                if (projectedGravityZ() > fall_gravity_z_threshold_) {
+                    ++fall_detect_ticks_;
+                    if (fall_detect_ticks_ >= fall_detect_hold_ticks_) {
+                        RCLCPP_WARN(get_node()->get_logger(),
+                                    "Fall detected in RL (projected_gravity_z=%.3f > %.3f for >= %.2f s): "
+                                    "entering PASSIVE damping before calling stand_up",
+                                    projectedGravityZ(), fall_gravity_z_threshold_, fall_hold_seconds_);
+                        next_state_name_ = FSMStateName::PASSIVE;
+                        fall_recovery_pending_ = true;
+                        fall_detect_ticks_ = 0;
+                        fall_damping_ticks_ = 0;
+                    }
+                } else {
+                    fall_detect_ticks_ = 0;
+                }
+            } else if (current_state_->state_name == FSMStateName::PASSIVE && fall_recovery_pending_) {
+                if (command == 1 || command == 2) {
+                    // Explicit operator override: stay passive or go fixed down.
+                    fall_recovery_pending_ = false;
+                    fall_damping_ticks_ = 0;
+                } else {
+                    ++fall_damping_ticks_;
+                    if (fall_damping_ticks_ >= fall_damping_duration_ticks_) {
+                        RCLCPP_INFO(get_node()->get_logger(),
+                                    "Fall recovery: PASSIVE damping complete -> FIXEDSTAND (stand_up model)");
+                        next_state_name_ = FSMStateName::FIXEDSTAND;
+                        fall_recovery_pending_ = false;
+                        fall_damping_ticks_ = 0;
+                    } else {
+                        next_state_name_ = FSMStateName::PASSIVE;
+                    }
+                }
+            } else {
+                fall_detect_ticks_ = 0;
+                if (current_state_->state_name != FSMStateName::PASSIVE) {
+                    fall_recovery_pending_ = false;
+                }
+            }
+        }
+
         if (next_state_name_ != current_state_->state_name) {
             mode_ = FSMMode::CHANGE;
             next_state_ = getNextState(next_state_name_);
@@ -60,6 +133,16 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
 
         current_state_->enter();
         mode_ = FSMMode::NORMAL;
+        fall_detect_ticks_ = 0;
+        if (current_state_->state_name != FSMStateName::PASSIVE) {
+            fall_damping_ticks_ = 0;
+        }
+        publishFsmState();
+    }
+
+    if (++fsm_state_publish_counter_ >= 100) {
+        fsm_state_publish_counter_ = 0;
+        publishFsmState();
     }
 
     return controller_interface::return_type::OK;
@@ -90,7 +173,29 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
         default_inference_backend_ = auto_declare<std::string>("inference_backend", default_inference_backend_);
         default_inference_model_ = auto_declare<std::string>("inference_model", default_inference_model_);
 
-        for (const std::string slot : {"rl", "stand", "down"}) {
+        // Discover every `policy_models.<slot>.*` configured in the robot
+        // description package's robot_control.yaml. Slots are NOT a hardcoded
+        // list: adding another training result only means adding a folder under
+        // <robot_pkg>/config/ and a policy_models.<slot>.folder entry there; the
+        // launch command stays the same. Keep rl/stand/down as compatibility
+        // defaults when a parameter source does not expose overrides.
+        std::set<std::string> policy_slots = {"rl", "stand", "down"};
+        if (const auto parameters_interface = get_node()->get_node_parameters_interface()) {
+            static const std::string prefix = "policy_models.";
+            for (const auto& parameter : parameters_interface->get_parameter_overrides()) {
+                const auto& name = parameter.first;
+                if (name.rfind(prefix, 0) != 0) {
+                    continue;
+                }
+                const auto rest = name.substr(prefix.size());
+                const auto separator = rest.find('.');
+                if (separator == std::string::npos || separator == 0) {
+                    continue;
+                }
+                policy_slots.insert(rest.substr(0, separator));
+            }
+        }
+        for (const auto& slot : policy_slots) {
             const std::string prefix = "policy_models." + slot + ".";
             const auto folder = auto_declare<std::string>(prefix + "folder", "");
             const auto backend = auto_declare<std::string>(prefix + "inference_backend", "");
@@ -107,8 +212,25 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
             policy_model_slots_["rl"] = PolicyModelSlot{legacy_folder, "", ""};
         }
 
+        fall_recovery_enabled_ = auto_declare<bool>("fall_recovery.enabled", fall_recovery_enabled_);
+        fall_gravity_z_threshold_ =
+            auto_declare<double>("fall_recovery.gravity_z_threshold", fall_gravity_z_threshold_);
+        fall_hold_seconds_ = auto_declare<double>("fall_recovery.hold_seconds", fall_hold_seconds_);
+        fall_damping_seconds_ = auto_declare<double>("fall_recovery.damping_seconds", fall_damping_seconds_);
+        if (fall_hold_seconds_ < 0.0 || fall_damping_seconds_ < 0.0) {
+            throw std::runtime_error("fall_recovery hold_seconds/damping_seconds must be >= 0");
+        }
+
         get_node()->get_parameter("update_rate", ctrl_interfaces_.frequency_);
         RCLCPP_INFO(get_node()->get_logger(), "Controller Update Rate: %d Hz", ctrl_interfaces_.frequency_);
+        RCLCPP_INFO(get_node()->get_logger(),
+                    "Fall recovery: %s (gravity_z_threshold=%.2f, hold=%.2fs, damping=%.2fs -> PASSIVE -> stand_up)",
+                    fall_recovery_enabled_ ? "enabled" : "disabled", fall_gravity_z_threshold_,
+                    fall_hold_seconds_, fall_damping_seconds_);
+        fall_detect_hold_ticks_ = std::max<std::size_t>(
+            1, static_cast<std::size_t>(std::lround(fall_hold_seconds_ * ctrl_interfaces_.frequency_)));
+        fall_damping_duration_ticks_ = std::max<std::size_t>(
+            1, static_cast<std::size_t>(std::lround(fall_damping_seconds_ * ctrl_interfaces_.frequency_)));
 
         ctrl_component_.node_ = get_node();
     } catch (const std::exception& e) {
@@ -216,6 +338,10 @@ controller_interface::CallbackReturn LeggedGymController::on_activate(const rclc
     next_state_ = current_state_;
     next_state_name_ = current_state_->state_name;
     mode_ = FSMMode::NORMAL;
+
+    fsm_state_publisher_ = get_node()->create_publisher<std_msgs::msg::String>(
+        "/rl_quadruped_controller/fsm_state", rclcpp::QoS(1).transient_local());
+    publishFsmState();
 
     return CallbackReturn::SUCCESS;
 }

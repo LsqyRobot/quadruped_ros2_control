@@ -1,10 +1,12 @@
 # v0.0.3 追加 — himloco.pt → ONNX / MNN 转换与三后端验证
 
 
+> **v0.0.5 目录迁移**：策略资产已迁到 `config/{onnx,pytorch,mnn}/<model>/`；以下历史命令/链接已同步到新路径。
+>
 > **v0.0.4 归档清理**：本目录原始 `.log` / `.typescript` 已从 git 移除并被 `.gitignore` 忽略；下文以代码字体出现的日志文件名仅作历史引用，验证结论与摘要保留在 README 与 JSON/stats/measurements 中。
 
 - 日期：2026-12-26（Asia/Shanghai）
-- 源模型：[descriptions/unitree/go2_description/config/himloco/himloco.pt](../../../../descriptions/unitree/go2_description/config/himloco/himloco.pt)
+- 源模型：[descriptions/unitree/go2_description/config/pytorch/himloco/himloco.pt](../../../../descriptions/unitree/go2_description/config/pytorch/himloco/himloco.pt)
   （TorchScript，969 KB；输入 `obs_history[1,270]`，输出 `[1,12]`）
 - 生成资产：`himloco.onnx`（978,197 B）、`himloco.mnn`（989,200 B），与 `.pt` 同目录；
   默认配置仍是 `inference_backend: "torch"`，切换只需改 `inference_backend`（`inference_model: ""`
@@ -16,15 +18,15 @@
 # ONNX（torch 2.7.0 / onnx 1.20.0 / opset 17；本次用 isaaclab Python 环境）
 /home/lsqy_robot/miniconda3/envs/env_isaaclab/bin/python3 \
   scripts/tools/convert_rl_policy.py \
-  --input descriptions/unitree/go2_description/config/himloco/himloco.pt \
-  --onnx  descriptions/unitree/go2_description/config/himloco/himloco.onnx
+  --input descriptions/unitree/go2_description/config/pytorch/himloco/himloco.pt \
+  --onnx  descriptions/unitree/go2_description/config/onnx/himloco/himloco.onnx
 
 # MNN（MNN 3.0.0，MNNConvert 由 mnn-3.0.0-source 以 -DMNN_BUILD_CONVERTER=ON 构建）
 /home/lsqy_robot/miniconda3/envs/env_isaaclab/bin/python3 \
   scripts/tools/convert_rl_policy.py \
-  --input descriptions/unitree/go2_description/config/himloco/himloco.pt \
-  --onnx  descriptions/unitree/go2_description/config/himloco/himloco.onnx \
-  --mnn   descriptions/unitree/go2_description/config/himloco/himloco.mnn \
+  --input descriptions/unitree/go2_description/config/pytorch/himloco/himloco.pt \
+  --onnx  descriptions/unitree/go2_description/config/onnx/himloco/himloco.onnx \
+  --mnn   descriptions/unitree/go2_description/config/mnn/himloco/himloco.mnn \
   --mnnconvert /tmp/mnn_src/build_convert/MNNConvert
 ```
 

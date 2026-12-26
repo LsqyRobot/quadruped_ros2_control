@@ -40,4 +40,33 @@ std::vector<float> ObservationHistory::get(const std::vector<int>& obs_ids) cons
     return result;
 }
 
+std::vector<float> ObservationHistory::getTermMajor(
+  const std::vector<int>& obs_ids,
+  const std::vector<std::size_t>& term_offsets,
+  const std::vector<std::size_t>& term_widths) const {
+    if (term_offsets.size() != term_widths.size()) {
+        throw std::invalid_argument("ObservationHistory: term_offsets/term_widths size mismatch");
+    }
+    for (const int obs_id : obs_ids) {
+        if (obs_id < 0 || static_cast<std::size_t>(obs_id) >= history_steps_) {
+            throw std::out_of_range("ObservationHistory: history id " + std::to_string(obs_id) + " outside [0, " + std::to_string(history_steps_) + ")");
+        }
+    }
+    std::vector<float> result;
+    result.reserve(obs_ids.size() * num_observations_);
+    for (std::size_t term = 0; term < term_offsets.size(); ++term) {
+        const std::size_t offset = term_offsets[term];
+        const std::size_t width = term_widths[term];
+        if (offset + width > num_observations_) {
+            throw std::invalid_argument("ObservationHistory: term slice exceeds observation width");
+        }
+        for (const int obs_id : obs_ids) {
+            const std::size_t slice = history_steps_ - 1 - static_cast<std::size_t>(obs_id);
+            result.insert(result.end(), frames_[slice].begin() + static_cast<std::ptrdiff_t>(offset),
+                          frames_[slice].begin() + static_cast<std::ptrdiff_t>(offset + width));
+        }
+    }
+    return result;
+}
+
 }  // namespace rl_quadruped_controller

@@ -31,6 +31,17 @@ public:
    */
   [[nodiscard]] std::vector<float> get(const std::vector<int>& obs_ids) const;
 
+  /**
+   * IsaacLab `history_order="term"` layout: for each term (in term_offsets /
+   * term_widths order), concatenate that term's history in the exact obs_ids
+   * order (0 = newest). E.g. widths {3, 3, 12, 12, 12} and ids {4,3,2,1,0}
+   * emit every term oldest -> newest, term by term (getup policy layout).
+   */
+  [[nodiscard]] std::vector<float> getTermMajor(
+    const std::vector<int>& obs_ids,
+    const std::vector<std::size_t>& term_offsets,
+    const std::vector<std::size_t>& term_widths) const;
+
   [[nodiscard]] std::size_t numObservations() const { return num_observations_; }
   [[nodiscard]] std::size_t historySteps() const { return history_steps_; }
 

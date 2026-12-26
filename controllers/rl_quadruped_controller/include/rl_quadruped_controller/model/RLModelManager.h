@@ -37,7 +37,7 @@ struct LoadedPolicyModel
 struct PolicyModelSlot
 {
   std::string folder;
-  std::string inference_backend;  // optional per-slot override (torch/onnx/mnn)
+  std::string inference_backend;  // optional per-slot override (onnx / torch|pytorch / mnn)
   std::string inference_model;    // optional per-slot file override (empty = manifest/auto)
 };
 
@@ -51,10 +51,11 @@ public:
                  std::vector<std::string> robot_joint_names,
                  std::vector<double> fallback_default_joint_position,
                  std::map<std::string, PolicyModelSlot> slots,
-                 std::string default_backend = "torch",
+                 std::string default_backend = "onnx",
                  std::string default_inference_model = "");
 
-  /// Names of subdirectories under models_root containing a config.yaml, sorted.
+  /// Model folder names found under config/{onnx,pytorch,mnn}/ (and legacy flat
+  /// directories), sorted.
   [[nodiscard]] std::vector<std::string> availableModels() const;
 
   /// Configured FSM slot names, sorted.
@@ -71,7 +72,6 @@ public:
     const std::string& slot) const;
 
 private:
-  bool isAvailable(const std::string& model_id) const;
   std::vector<std::string> availableModelsInternal() const;
   std::shared_ptr<LoadedPolicyModel> loadModel(const std::string& folder,
                                                const PolicyModelSlot& slot) const;

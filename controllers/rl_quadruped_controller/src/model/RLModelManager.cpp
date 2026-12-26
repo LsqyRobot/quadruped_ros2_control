@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -30,6 +31,93 @@ std::string lowerCase(std::string value)
                  [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
   return value;
 }
+
+// YAML may spell the Torch backend as "torch" or "pytorch"; its asset directory
+// is always config/pytorch/ (the other dirs are config/onnx/ and config/mnn/).
+std::string normalizeBackend(std::string value)
+{
+  value = lowerCase(std::move(value));
+  if (value == "pytorch" || value == "torchscript" || value == "libtorch")
+  {
+    return "torch";
+  }
+  return value;
+}
+
+std::string assetDirectory(const std::string& backend)
+{
+  return backend == "torch" ? "pytorch" : backend;
+}
+
+bool safeModelFolder(const std::string& folder)
+{
+  return !folder.empty() && folder != "." && folder != ".." &&
+         folder.find('/') == std::string::npos && folder.find('\\') == std::string::npos;
+}
+
+bool hasModelConfig(const std::filesystem::path& dir)
+{
+  std::error_code ec;
+  return std::filesystem::is_directory(dir, ec) &&
+         std::filesystem::exists(dir / "config.yaml", ec);
+}
+
+// Resolve <root>/config/<backend-dir>/<folder>, with config/<backend>/ and the
+// legacy flat config/<folder> accepted as compatibility fallbacks.
+std::optional<std::filesystem::path> resolveModelDir(
+  const std::filesystem::path& root, const std::string& folder, const std::string& backend)
+{
+  if (!safeModelFolder(folder))
+  {
+    return std::nullopt;
+  }
+  std::vector<std::string> dirs{assetDirectory(backend)};
+  if (dirs.front() != backend)
+  {
+    dirs.push_back(backend);
+  }
+  for (const auto& dir : dirs)
+  {
+    const auto candidate = root / dir / folder;
+    if (hasModelConfig(candidate))
+    {
+      return candidate;
+    }
+  }
+  const auto legacy = root / folder;
+  if (hasModelConfig(legacy))
+  {
+    return legacy;
+  }
+  return std::nullopt;
+}
+
+std::vector<std::string> availableModelsForBackend(
+  const std::filesystem::path& root, const std::string& backend)
+{
+  std::set<std::string> names;
+  std::vector<std::string> dirs{assetDirectory(backend)};
+  if (dirs.front() != backend)
+  {
+    dirs.push_back(backend);
+  }
+  for (const auto& dir : dirs)
+  {
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(root / dir, ec))
+    {
+      if (ec)
+      {
+        break;
+      }
+      if (entry.is_directory(ec) && hasModelConfig(entry.path()))
+      {
+        names.insert(entry.path().filename().string());
+      }
+    }
+  }
+  return {names.begin(), names.end()};
+}
 }  // namespace
 
 namespace rl_quadruped_controller
@@ -43,7 +131,7 @@ RLModelManager::RLModelManager(std::filesystem::path models_root,
   : models_root_(std::filesystem::absolute(std::move(models_root)).lexically_normal()),
     robot_joint_names_(std::move(robot_joint_names)),
     fallback_default_joint_position_(std::move(fallback_default_joint_position)),
-    default_backend_(std::move(default_backend)),
+    default_backend_(normalizeBackend(std::move(default_backend))),
     default_inference_model_(std::move(default_inference_model)),
     slots_(std::move(slots))
 {
@@ -91,20 +179,17 @@ RLModelManager::RLModelManager(std::filesystem::path models_root,
   }
 }
 
-bool RLModelManager::isAvailable(const std::string& model_id) const
-{
-  if (model_id.empty() || model_id.find('/') != std::string::npos ||
-      model_id.find('\\') != std::string::npos || model_id == "." || model_id == "..")
-  {
-    return false;
-  }
-  std::error_code ec;
-  return std::filesystem::exists(models_root_ / model_id / "config.yaml", ec);
-}
-
 std::vector<std::string> RLModelManager::availableModelsInternal() const
 {
-  std::vector<std::string> names;
+  // Model folders live under config/onnx/, config/pytorch/ and config/mnn/.
+  // Also include legacy flat config/<model>/ directories for old descriptions.
+  std::set<std::string> names;
+  static const std::vector<std::string> backend_dirs = {"onnx", "pytorch", "mnn", "torch"};
+  for (const auto& backend_dir : backend_dirs)
+  {
+    const auto found = availableModelsForBackend(models_root_, backend_dir == "pytorch" ? "torch" : backend_dir);
+    names.insert(found.begin(), found.end());
+  }
   std::error_code ec;
   for (const auto& entry : std::filesystem::directory_iterator(models_root_, ec))
   {
@@ -112,17 +197,16 @@ std::vector<std::string> RLModelManager::availableModelsInternal() const
     {
       break;
     }
-    if (!entry.is_directory(ec))
+    if (entry.is_directory(ec) && hasModelConfig(entry.path()))
     {
-      continue;
-    }
-    if (std::filesystem::exists(entry.path() / "config.yaml", ec))
-    {
-      names.push_back(entry.path().filename().string());
+      const auto name = entry.path().filename().string();
+      if (std::find(backend_dirs.begin(), backend_dirs.end(), name) == backend_dirs.end())
+      {
+        names.insert(name);
+      }
     }
   }
-  std::sort(names.begin(), names.end());
-  return names;
+  return {names.begin(), names.end()};
 }
 
 std::vector<std::string> RLModelManager::availableModels() const
@@ -154,34 +238,58 @@ std::vector<std::string> RLModelManager::loadedModels() const
 std::shared_ptr<LoadedPolicyModel> RLModelManager::loadModel(
   const std::string& folder, const PolicyModelSlot& slot) const
 {
-  if (!isAvailable(folder))
+  const std::string slot_backend = normalizeBackend(slot.inference_backend);
+  const std::string selected_backend = slot_backend.empty() ? default_backend_ : slot_backend;
+  if (selected_backend.empty())
   {
-    throw std::runtime_error(
-      "unknown RL model folder '" + folder + "'; available models: [" +
-      joinNames(availableModelsInternal()) + "]");
+    throw std::runtime_error("inference_backend must not be empty");
   }
+  auto resolveError = [&](const std::string& backend) {
+      return "unknown RL model folder '" + folder + "' for backend '" + backend +
+             "' (expected config/" + assetDirectory(backend) + "/" + folder +
+             "/config.yaml); available models: [" +
+             joinNames(availableModelsForBackend(models_root_, backend)) + "]";
+    };
 
-  const std::filesystem::path model_dir = models_root_ / folder;
+  auto model_dir = resolveModelDir(models_root_, folder, selected_backend);
+  if (!model_dir)
+  {
+    throw std::runtime_error(resolveError(selected_backend));
+  }
+  std::string backend_name = selected_backend;
   PolicyModelConfig config = PolicyModelConfig::load(
-    model_dir.string(), robot_joint_names_, fallback_default_joint_position_,
-    default_backend_, default_inference_model_);
+    model_dir->string(), robot_joint_names_, fallback_default_joint_position_,
+    backend_name, default_inference_model_);
 
-  // robot_control.yaml's per-slot overrides take precedence over the manifest
-  // (they are the user-facing "which file/backend should this FSM state load").
-  if (!slot.inference_backend.empty())
+  // A model manifest may name its backend too. Only honour that when there is
+  // no per-slot override; then resolve the folder from that backend's directory.
+  if (slot_backend.empty())
   {
-    config.inference_backend = lowerCase(slot.inference_backend);
+    const std::string manifest_backend = normalizeBackend(config.inference_backend);
+    if (!manifest_backend.empty() && manifest_backend != backend_name)
+    {
+      auto manifest_dir = resolveModelDir(models_root_, folder, manifest_backend);
+      if (!manifest_dir)
+      {
+        throw std::runtime_error(
+          "model manifest for '" + folder + "' selects backend '" + manifest_backend +
+          "' but config/" + assetDirectory(manifest_backend) + "/" + folder +
+          "/config.yaml was not found");
+      }
+      model_dir = manifest_dir;
+      backend_name = manifest_backend;
+      config = PolicyModelConfig::load(
+        model_dir->string(), robot_joint_names_, fallback_default_joint_position_,
+        backend_name, default_inference_model_);
+    }
   }
+  config.inference_backend = backend_name;
   if (!slot.inference_model.empty())
   {
     config.inference_model = slot.inference_model;
   }
-  if (config.inference_backend.empty())
-  {
-    throw std::runtime_error("inference_backend must not be empty");
-  }
 
-  const std::string backend_name = config.inference_backend;
+  // Resolve the actual weight file inside the selected backend directory.
   std::string model_file = config.inference_model;
   if (model_file.empty())
   {
@@ -202,18 +310,19 @@ std::shared_ptr<LoadedPolicyModel> RLModelManager::loadModel(
       const std::string converted =
         (has_extension ? configured_name.substr(0, dot) : configured_name) + backend_suffix;
       std::error_code ec;
-      if (!std::filesystem::exists(model_dir / converted, ec))
+      if (!std::filesystem::exists(*model_dir / converted, ec))
       {
         throw std::runtime_error(
           "inference_model is empty and converted policy '" + converted +
-          "' was not found for backend '" + backend_name +
+          "' was not found in config/" + assetDirectory(backend_name) + "/" + folder +
+          " for backend '" + backend_name +
           "'; convert the .pt policy or set inference_model explicitly");
       }
       model_file = converted;
     }
   }
 
-  const std::filesystem::path model_path = model_dir / model_file;
+  const std::filesystem::path model_path = *model_dir / model_file;
   std::error_code ec;
   if (!std::filesystem::exists(model_path, ec))
   {

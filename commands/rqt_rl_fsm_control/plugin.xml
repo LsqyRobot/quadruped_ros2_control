@@ -1,0 +1,18 @@
+<library path="src">
+  <class name="RlFsmControl" type="rqt_rl_fsm_control.fsm_control.RlFsmControl" base_class_type="rqt_gui_py::Plugin">
+    <description>
+      Manual Go2 RL FSM control page: one-click stand_up, damping/down/RL
+      commands and RL velocity controls (no gamepad required).
+    </description>
+    <qtgui>
+      <group>
+        <label>Robot Control</label>
+        <icon type="theme">applications-system</icon>
+        <statustip>Plugins for controlling the quadruped RL FSM.</statustip>
+      </group>
+      <label>RL FSM Control</label>
+      <icon type="theme">media-playback-start</icon>
+      <statustip>Manual damping / stand_up / RL control and state feedback for rl_quadruped_controller.</statustip>
+    </qtgui>
+  </class>
+</library>

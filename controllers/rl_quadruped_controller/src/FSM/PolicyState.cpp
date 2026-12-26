@@ -218,6 +218,8 @@ void PolicyState::configureForModel(
 void PolicyState::enter()
 {
   dwell_ticks_ = 0;
+  upright_ticks_ = 0;
+  action_ema_initialized_ = false;
   enter_time_ = Clock::now();
   stats_time_ = enter_time_;
   observation_sequence_ = 0;
@@ -239,6 +241,20 @@ void PolicyState::enter()
     last_action_.fill(0.0f);
   }
   resetCommandState();
+  if (active_model_ && active_model_->config.action_ema_alpha < 1.0 &&
+      ctrl_interfaces_.joint_position_state_interface_.size() >=
+        rl_quadruped_controller::kProprioceptiveJointCount)
+  {
+    // SmoothJointPositionAction initializes its filter from current joint
+    // positions on the first step after reset. Do the same here so the first
+    // getup command does not snap the robot toward the default pose.
+    const auto& joint_pos = ctrl_interfaces_.joint_position_state_interface_;
+    std::lock_guard<std::mutex> lock(command_mutex_);
+    for (std::size_t r = 0; r < rl_quadruped_controller::kProprioceptiveJointCount; ++r)
+    {
+      command_.position[r] = joint_pos[r].get().get_value();
+    }
+  }
   if (transition_ == rl_quadruped_controller::PolicyTransition::DOWN)
   {
     // Legacy FixedDown clear: holding command 2 must not bounce down -> stand
@@ -271,6 +287,42 @@ void PolicyState::run(const rclcpp::Time&/*time*/, const rclcpp::Duration&/*peri
       dwell_ticks_ < min_dwell_ticks_)
   {
     ++dwell_ticks_;
+  }
+
+  if (transition_ == rl_quadruped_controller::PolicyTransition::STAND &&
+      active_model_ && active_model_->config.auto_stand_to_rl)
+  {
+    const auto& imu = ctrl_interfaces_.imu_state_interface_;
+    const auto& joint_pos = ctrl_interfaces_.joint_position_state_interface_;
+    if (imu.size() >= 4 &&
+        joint_pos.size() >= rl_quadruped_controller::kProprioceptiveJointCount)
+    {
+      std::array<float, 4> quaternion{};
+      for (std::size_t i = 0; i < quaternion.size(); ++i)
+      {
+        quaternion[i] = static_cast<float>(imu[i].get().get_value());
+      }
+      const auto gravity = rotateVectorInverse(quaternion, {0.0f, 0.0f, -1.0f});
+      const auto default_pos = active_model_->config.defaultPositionRobotOrder();
+      float joint_error = 0.0f;
+      for (std::size_t r = 0; r < rl_quadruped_controller::kProprioceptiveJointCount; ++r)
+      {
+        joint_error += std::abs(
+          static_cast<float>(joint_pos[r].get().get_value()) - default_pos[r]);
+      }
+      joint_error /= static_cast<float>(rl_quadruped_controller::kProprioceptiveJointCount);
+      const bool upright =
+        gravity[2] <= static_cast<float>(active_model_->config.stand_complete_gravity_z) &&
+        joint_error <= static_cast<float>(active_model_->config.stand_complete_joint_error);
+      if (upright)
+      {
+        ++upright_ticks_;
+      }
+      else
+      {
+        upright_ticks_ = 0;
+      }
+    }
   }
 
   const auto now = Clock::now();
@@ -333,6 +385,32 @@ FSMStateName PolicyState::checkChange()
       dwell_ticks_ < min_dwell_ticks_)
   {
     return state_name;
+  }
+  if (transition_ == rl_quadruped_controller::PolicyTransition::STAND &&
+      active_model_ && active_model_->config.auto_stand_to_rl)
+  {
+    const int command = ctrl_interfaces_.control_inputs_.command;
+    if (command == 1)
+    {
+      return FSMStateName::PASSIVE;
+    }
+    if (command == 2)
+    {
+      return FSMStateName::FIXEDDOWN;
+    }
+    if (command == 3)
+    {
+      return FSMStateName::RL;
+    }
+    const auto hold_ticks = std::max<std::size_t>(
+      1, static_cast<std::size_t>(std::lround(
+           active_model_->config.stand_complete_hold_seconds *
+           static_cast<double>(ctrl_interfaces_.frequency_))));
+    if (upright_ticks_ >= hold_ticks)
+    {
+      return FSMStateName::RL;
+    }
+    return FSMStateName::FIXEDSTAND;
   }
   return rl_quadruped_controller::policyCommandTarget(
     transition_, ctrl_interfaces_.control_inputs_.command);
@@ -634,7 +712,24 @@ void PolicyState::inferOnce(const rl_quadruped_controller::ProprioceptiveFrame& 
   if (history_)
   {
     history_->insert(current);
-    model_input = history_->get(config.observations_history);
+    if (config.history_order == "term")
+    {
+      std::vector<std::size_t> term_offsets;
+      std::vector<std::size_t> term_widths;
+      std::size_t offset = 0;
+      for (const int width : config.observation_widths)
+      {
+        term_offsets.push_back(offset);
+        term_widths.push_back(static_cast<std::size_t>(width));
+        offset += static_cast<std::size_t>(width);
+      }
+      model_input =
+        history_->getTermMajor(config.observations_history, term_offsets, term_widths);
+    }
+    else
+    {
+      model_input = history_->get(config.observations_history);
+    }
   }
   else
   {
@@ -715,13 +810,28 @@ void PolicyState::inferOnce(const rl_quadruped_controller::ProprioceptiveFrame& 
   // `actions` observation and target commands are adapted through the manifest.
   const auto actions = config.clampAndApplyHipScale(raw_actions);
   const auto target_positions = config.targetPositionRobotOrder(actions);
+  auto commanded_positions = target_positions;
+  if (config.action_ema_alpha < 1.0)
+  {
+    if (!action_ema_initialized_)
+    {
+      action_ema_position_robot_ = frame.joint_position;
+      action_ema_initialized_ = true;
+    }
+    const auto alpha = static_cast<float>(config.action_ema_alpha);
+    for (std::size_t r = 0; r < rl_quadruped_controller::kPolicyJointCount; ++r)
+    {
+      action_ema_position_robot_[r] += alpha * (target_positions[r] - action_ema_position_robot_[r]);
+      commanded_positions[r] = action_ema_position_robot_[r];
+    }
+  }
   const auto kp = config.kpRobotOrder();
   const auto kd = config.kdRobotOrder();
 
   CommandState command;
   for (std::size_t r = 0; r < rl_quadruped_controller::kPolicyJointCount; ++r)
   {
-    command.position[r] = static_cast<double>(target_positions[r]);
+    command.position[r] = static_cast<double>(commanded_positions[r]);
     command.kp[r] = static_cast<double>(kp[r]);
     command.kd[r] = static_cast<double>(kd[r]);
   }

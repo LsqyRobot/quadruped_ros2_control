@@ -5,6 +5,7 @@
 #ifndef RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_
 #define RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -14,6 +15,7 @@
 
 #include <control_input_msgs/msg/inputs.hpp>
 #include <controller_interface/controller_interface.hpp>
+#include <std_msgs/msg/string.hpp>
 
 #include "controller_common/FSM/StateFixedDown.h"
 #include "controller_common/FSM/StatePassive.h"
@@ -57,6 +59,8 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
 
    private:
     std::shared_ptr<FSMState> getNextState(FSMStateName stateName) const;
+    [[nodiscard]] double projectedGravityZ() const;
+    void publishFsmState();
 
     CtrlComponent ctrl_component_;
     CtrlInterfaces ctrl_interfaces_;
@@ -82,7 +86,7 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     // Slots are FSM-owned policy bindings (current: rl; future: stand/down).
     std::string robot_pkg_ = "go2_description";
     std::map<std::string, rl_quadruped_controller::PolicyModelSlot> policy_model_slots_;
-    std::string default_inference_backend_ = "torch";
+    std::string default_inference_backend_ = "onnx";
     std::string default_inference_model_;
 
     std::unordered_map<std::string, std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface>>*> command_interface_map_ = {
@@ -103,6 +107,25 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     FSMStateList state_list_;
     std::shared_ptr<FSMState> current_state_;
     std::shared_ptr<FSMState> next_state_;
+
+    // Fall recovery: a fall detected in RL first enters PASSIVE (damping) for
+    // fall_damping_seconds_, then calls the stand_up model via FIXEDSTAND.
+    // Fall detection uses projected gravity z (IMU) held continuously;
+    // thresholds are configured in robot_control.yaml under `fall_recovery.*`.
+    bool fall_recovery_enabled_ = true;
+    double fall_gravity_z_threshold_ = -0.5;
+    double fall_hold_seconds_ = 0.4;
+    double fall_damping_seconds_ = 0.6;
+    std::size_t fall_detect_hold_ticks_ = 0;
+    std::size_t fall_damping_duration_ticks_ = 0;
+    std::size_t fall_detect_ticks_ = 0;
+    std::size_t fall_damping_ticks_ = 0;
+    bool fall_recovery_pending_ = false;
+
+    // FSM state feedback for GUI (rqt_rl_fsm_control); published on change and
+    // refreshed at 5 Hz so late subscribers converge.
+    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr fsm_state_publisher_;
+    std::uint32_t fsm_state_publish_counter_ = 0;
 };
 }  // namespace rl_quadruped_controller
 #endif  // RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_
