@@ -41,7 +41,6 @@ EXPECTED_CONTROLLERS = {
     'joint_state_broadcaster': 'joint_state_broadcaster/JointStateBroadcaster',
     'imu_sensor_broadcaster': 'imu_sensor_broadcaster/IMUSensorBroadcaster',
     'unitree_guide_controller': 'unitree_guide_controller/UnitreeGuideController',
-    'ocs2_quadruped_controller': 'ocs2_quadruped_controller/Ocs2QuadrupedController',
     'rl_quadruped_controller': 'rl_quadruped_controller/LeggedGymController',
 }
 
@@ -156,6 +155,9 @@ def test_controller_manager_configuration(control_cfg):
     assert params['update_rate'] == 500
     for name, expected_type in EXPECTED_CONTROLLERS.items():
         assert params[name]['type'] == expected_type, name
+    # v0.0.4: OCS2 is out of scope; no active controller/config/bringup references.
+    assert 'ocs2_quadruped_controller' not in params
+    assert 'ocs2_quadruped_controller' not in control_cfg
 
     rl = control_cfg['rl_quadruped_controller']['ros__parameters']
     assert rl['update_rate'] == 500

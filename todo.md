@@ -34,8 +34,10 @@ v0.0.4 新遗留 / 待下一轮：
   目前仅 Torch 可加载。
 - [ ] **策略质量/长时稳定性**：各模型均未完成类似 guide 的步态/姿态/耐久验收。
 
-- [ ] **OCS2 单命令未实跑**：OCS2 launch 已接入共享 bringup，但 OCS2 / qpOASES 等依赖本机未装、
-  未构建/未验收；OCS2 的静态 URDF/config 旧关节顺序也未统一。
+- [x] **OCS2 移出当前范围**：v0.0.4 已从 Go2 robot_control.yaml、quadruped_bringup、
+  静态契约/Go2 README、setup_env 提示中移除 OCS2 接入；`controllers/ocs2_quadruped_controller`
+  仅作为未构建 legacy 包保留，不再验收/维护。旧 OCS2 静态 URDF/资源也未迁移。
+
 - [x] **ONNX/MNN 的 Go2 策略资产**：已把 `himloco.pt` 转为 `himloco.onnx` / `himloco.mnn`，
   三后端数值等价（max diff 9.7e-7 / 2.5e-6 vs Torch）且 ONNX/MNN RL probe 各 300 次推理通过；
   默认仍 torch。**仍未验证策略质量、长时稳定性**，其它 model_folder 尚未转换；

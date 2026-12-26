@@ -8,21 +8,21 @@ source scripts/env.sh   # once per terminal: ROS2 Humble + Conan environment
 ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description
 # or:
 ros2 launch rl_quadruped_controller  mujoco.launch.py pkg_description:=go2_description
-ros2 launch ocs2_quadruped_controller mujoco.launch.py pkg_description:=go2_description
 ```
 
 The controller package's `mujoco.launch.py` is a thin wrapper around this
 package; the selected controller is still loaded as a normal `controller_manager`
 plugin from `robot_control.yaml`. Only the selected controller is spawned.
-All three wrappers start the simulator by default, so no second terminal is
-needed.
+Both active wrappers start the simulator by default, so no second terminal is
+needed. OCS2 is legacy/out of scope and is no longer wired into this bringup or
+the Go2 controller_manager configuration.
 
 ## Launch arguments
 
 | Argument | Default | Meaning |
 |---|---|---|
 | `pkg_description` | `go2_description` | robot description package |
-| `controller` | `unitree_guide_controller` | controller plugin to spawn (`unitree_guide_controller`, `ocs2_quadruped_controller`, `rl_quadruped_controller`) |
+| `controller` | `unitree_guide_controller` | controller plugin to spawn (`unitree_guide_controller`, `rl_quadruped_controller`) |
 | `start_sim` | `true` | start external `unitree_mujoco`; use `false` when a simulator is already running |
 | `sim_robot` | `go2` | robot passed to unitree_mujoco (`-r`) |
 | `sim_domain_id` / `sim_interface` | `1` / `lo` | Unitree DDS arguments (`-i` / `-n`), must match hardware xacro |

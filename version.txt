@@ -26,10 +26,13 @@ v0.0.4 本轮新增（RL 控制器）
   未配置回退旧 PD；STAND/DOWN 沿用约 1.8s dwell；StateRL 为绑定 rl 槽的薄包装。
   仓库尚无训练好的 stand/down 策略（默认仅 rl）；用临时 stand=legged_gym、down=robot_lab
   验证了加载/绑定/FSM 切换链路。
+- OCS2 移出活动 Go2 仿真路径：robot_control.yaml 删除 OCS2 controller 注册/参数块；
+  quadruped_bringup 删除 OCS2 rviz 分支与 controller 选项；静态测试不再期望 OCS2 并断言
+  其不存在；go2_description README/config、setup_env 提示同步清理；legacy OCS2 包仅保留不构建。
 - 删除旧 Estimator / KDL robot model / LowPassFilter 栈（Estimator.{h,cpp}、QuadrupedRobot/
   RobotLeg、LowPassFilter、CtrlComponent 估计器字段、robot_description 订阅、foot_force RL 参数）；
   RL 不再解析 URDF/质量/惯量/KDL；拒绝 lin_vel/base_lin_vel；移除 Estimator safety 回退。
-- 验证：完整 pytest 29 passed（257.01 s）；静态 17 passed；test_model_manager 6 cases +
+- 验证：完整 pytest 29 passed（244.71 s）；静态 17 passed；test_model_manager 6 cases +
   test_policy_state 3 cases + observation 5 cases + rl_inference 19 cases 通过（共 7 gtest
   套件/33 cases）；RL probe 默认 Torch、per-slot onnx、per-slot mnn 均通过；临时
   stand=legged_gym、down=robot_lab 实跑模型驱动 FixedStand/FixedDown 全流程通过。

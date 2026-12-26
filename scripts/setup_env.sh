@@ -256,7 +256,6 @@ Next steps:
      source ${REPO_ROOT}/scripts/env.sh
      ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description
      # RL:   ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description
-     # OCS2: ros2 launch ocs2_quadruped_controller mujoco.launch.py pkg_description:=go2_description
      # (already-running simulator: add start_sim:=false; headless: add use_rviz:=false)
      bash ${REPO_ROOT}/scripts/run_keyboard.sh    # optional second terminal for guide teleop
   3) bash ${REPO_ROOT}/scripts/run_tests.sh       # full static + E2E test suite

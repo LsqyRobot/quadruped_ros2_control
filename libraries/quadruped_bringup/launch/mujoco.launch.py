@@ -73,13 +73,7 @@ def launch_setup(context, *args, **kwargs):
         [FindPackageShare(pkg_description), 'config', 'robot_control.yaml']
     )
 
-    if controller == 'ocs2_quadruped_controller':
-        rviz_config_file = os.path.join(
-            get_package_share_directory('ocs2_quadruped_controller'),
-            'config', 'visualize_ocs2.rviz')
-    else:
-        rviz_config_file = os.path.join(
-            pkg_path, 'config', 'visualize_urdf.rviz')
+    rviz_config_file = os.path.join(pkg_path, 'config', 'visualize_urdf.rviz')
 
     rviz = Node(
         package='rviz2',
@@ -232,7 +226,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'controller',
             default_value='unitree_guide_controller',
-            description='controller plugin name to spawn (unitree_guide_controller, ocs2_quadruped_controller, rl_quadruped_controller)',
+            description='controller plugin name to spawn (unitree_guide_controller, rl_quadruped_controller)',
         ),
         DeclareLaunchArgument(
             'use_rviz',
