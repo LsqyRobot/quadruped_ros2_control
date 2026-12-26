@@ -165,6 +165,7 @@ def test_controller_manager_configuration(control_cfg):
     assert rl['inference_backend'] == 'torch'
     assert rl['inference_model'] == ''
     assert rl['policy_models']['rl']['folder'] == 'himloco'
+    assert rl['policy_models']['stand']['folder'] == 'himloco'
     assert 'model_request_topic' not in rl
 
     # v0.0.4 model manifests: every shipped model declares a 12-joint order that

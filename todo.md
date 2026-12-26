@@ -17,12 +17,15 @@
 - 构建 9 包；RL pipeline probe 500/50/50；rl_inference gtest 4/4 suites、RL observation gtest 5/5。
 
 v0.0.4 新遗留 / 待下一轮：
-- [x] **模型驱动的站立足/趴下状态（第一版）**：新增通用 `PolicyState`/`PolicyTransition`；
-  配置 `policy_models.stand`/`down` 后 FixedStand/FixedDown 由模型驱动，未配置回退旧 PD；
-  dwell≈1.8s；已用临时 stand=legged_gym、down=robot_lab 验证加载/绑定/FSM 切换链路。
-- [ ] **训练好的 stand/down 策略资产**：仓库尚无专门训练的站立/趴下策略；当前默认只配 `rl`，
-  FixedStand/FixedDown 仍用旧 PD。需要提供策略文件后做姿态/时序/切换质量验收；
-  临时用 locomotion 策略验证的只是链路，不代表动作正确。
+- [x] **模型驱动的 FixedStand（默认）**：新增通用 `PolicyState`/`PolicyTransition`；默认
+  robot_control.yaml 配 `rl=himloco`、`stand=himloco`，FixedStand 直接调用 himloco；dwell≈1.8s。
+  **注意**：himloco 是快速 locomotion 策略，非慢速受控起立，不能从倾倒状态翻身站起；
+  未做稳定站位验收。
+- [x] **模型驱动 FixedDown（可选路径）**：配置 `policy_models.down` 后 FixedDown 由 PolicyState
+  驱动，未配置回退旧 PD；已用临时 stand=legged_gym、down=robot_lab 验证链路。
+- [ ] **专属 stand_up / 趴下 / 倾倒恢复策略**：当前 `down` 未配置，FixedDown 仍用旧 PD；
+  默认 stand 复用 himloco（快、非慢速受控，不能从倾倒状态翻身站起）。需要训练/提供策略后
+  做慢速受控起立、稳定站位、趴下与恢复能力验收。
 - [ ] **`lin_vel` 观测源**：旧 Estimator 删除后没有 base linear velocity；`PolicyModelConfig`
   拒绝 `lin_vel/base_lin_vel`。若后续训练工程需要，需独立 odometry/状态源接入。
 - [ ] **多策略切换验收**：已验证 `rl` 槽（himloco 三后端/后端 override）及临时 stand/down

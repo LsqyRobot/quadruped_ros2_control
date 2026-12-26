@@ -4,7 +4,7 @@ Unitree Go2 的 RL 控制器插件（`rl_quadruped_controller/LeggedGymControlle
 `controller_manager` 加载。当前 `v0.0.4` 重点是**按 FSM 槽位一次性加载多策略模型**：
 
 - `robot_control.yaml` 的 `policy_models.<fsm_slot>` 声明每个 FSM 状态需要哪些策略
-  （默认只有 `rl: himloco`；可选 `stand`/`down` 槽，配置后 FixedStand/FixedDown 变为模型驱动）；
+  （默认 `rl=himloco`、`stand=himloco`；`down` 未配置，仍走旧 PD）；
 - Controller 初始化时**一次性加载所有配置的模型**（Torch/ONNX/MNN 都通过统一的
   `rl_inference::InferenceBackend` 纯虚接口），加载失败直接使 `on_configure` 报错；
 - FSM 状态按槽位绑定自己的模型：`StateRL` 取 `rl` 槽；配置了 `stand`/`down` 槽后，
@@ -112,10 +112,11 @@ rl_quadruped_controller:
         # 可选 per-slot 覆盖（优先于模型 config.yaml）：
         # inference_backend: "onnx"     # torch | onnx | mnn
         # inference_model: "himloco.onnx"
-      # 可选：配置后 FixedStand/FixedDown 由 PolicyState 模型驱动；未配置保留旧 PD。
-      # 当前仓库尚无训练好的 stand/down 策略资产，默认不启用。
-      # stand:
-      #   folder: "stand_policy"
+      # 默认 stand 也用 himloco（直接调用现有策略，无专属 stand_up 模型）：
+      # 能快速站立/进入 RL，但不是慢速受控起立，也不能从倾倒状态翻身站起。
+      stand:
+        folder: "himloco"
+      # down 未配置：暂无趴下策略，FixedDown 保留旧 PD；如提供模型可加：
       # down:
       #   folder: "down_policy"
     update_rate: 500
@@ -136,16 +137,20 @@ rl_quadruped_controller:
   存在，`FixedDown` 构造为 `PolicyState(FIXEDDOWN, slot="down", PolicyTransition::DOWN)`；
   否则回退旧 PD `StateFixedStand`/`StateFixedDown`。配置后切换模型即切换 FSM 状态，
   状态进入/退出会启动/停止该状态自己的 50 Hz 推理线程并清空 history/队列。
+  - 默认配置已启用 `stand=himloco`：FixedStand 状态是模型驱动的 PolicyState，直接调用
+    现有 locomotion 策略；`down` 未配置，FixedDown 仍是旧 PD。使用 himloco 站立意味着
+    **快速、非慢速受控起立**，且没有从倾倒/翻倒状态恢复的能力（训练域之外）；不是专属
+    stand_up 策略，未做慢速/稳定姿态验收。
   - 模型状态沿用旧 PD 状态的 dwell 语义：进入 `STAND`/`DOWN` 后约 **1.8 s** 内不接受模式切换
     （防止 down 后立刻被同一按键切回），之后按 command 映射：
     - `STAND`: 1→PASSIVE，2→FIXEDDOWN，3→RL，默认 FIXEDSTAND；
     - `DOWN`: 1→PASSIVE，2→FIXEDSTAND，默认 FIXEDDOWN（进入时清 command=0，与旧 FixedDown 一致）；
     - `RL`: 1→PASSIVE，2→FIXEDDOWN，默认 RL。
-  - 这些状态共用同一套 500 Hz 观测/50 Hz 推理与 `joint_order` 适配；只配置其中一个槽时，
-    另一个状态仍走 PD fallback。当前默认配置只有 `rl` 槽，因此默认行为仍是 PD stand/down。
-  - **第一版边界**：仓库没有训练好的 stand/down 策略；用临时 `stand=legged_gym`、
-    `down=robot_lab` 策略验证了初始化加载、按槽绑定与 FSM 切换链路（见下文），
-    不能作为站立/趴下姿态质量的验收。
+  - 这些状态共用同一套 500 Hz 观测/50 Hz 推理与 `joint_order` 适配。默认 `rl` 与 `stand`
+    都用 himloco（两个槽各自加载一份 backend）；`down` 未配置，仍走 PD fallback。
+  - **第一版边界**：仓库没有专属 stand/down 训练策略。默认 stand 直接复用 himloco，只验证
+    FSM/加载/推理链路，**不做慢速受控起立、稳定站位或翻倒恢复的验收**；如需如此应另训
+    stand_up/recovery 策略。`down` 仍需专门模型，当前保持旧 PD。
 - 旧配置兼容：若没有 `policy_models.rl.folder` 而存在旧 `model_folder`，controller 会把它当作
   `rl` 槽并打 warning（gazebo.yaml 等旧文件适用）。新配置请用 `policy_models`。
 - 没有运行时模型切换 topic / pending / preload 接口；所有需要的模型在启动时已加载到内存。
@@ -185,12 +190,13 @@ bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契�
 
 当前验证：Build 9 packages 成功（无 warning）；静态 17 passed；`test_model_manager` 6 cases
 （manifest/旋转 joint_order/robot_lab 顺序/eager 槽位/全部已编译 backend）、`test_policy_state`
-3 cases（command→FSM 映射）、observation 5 cases、`rl_inference` 19 cases；RL probe 默认 Torch、
-per-slot `onnx`、per-slot `mnn` 均通过（500 Hz updates、≈50 Hz inference、300 次推理）；
-临时配置 `stand=legged_gym`/`down=robot_lab` 实跑模型驱动 FixedStand/FixedDown 全流程通过
-（三模型 eager load、FSM 切换、各状态 500/50 Hz）。完整 pytest 29 passed（guide 回归）。
+3 cases（command→FSM 映射）、observation 5 cases、`rl_inference` 19 cases；RL probe 默认
+`rl=himloco, stand=himloco` 全流程通过（FixedStand 为模型驱动 PolicyState，down 为 PD；
+各状态 500 Hz updates / ≈50 Hz inference）；per-slot `onnx`、per-slot `mnn` 通过；临时
+`stand=legged_gym`/`down=robot_lab` 也验证过模型驱动 FixedDown 的加载/绑定/切换链路。
+完整 pytest 29 passed（guide 回归）。
 
-未验收/限制：**没有训练好的 stand/down 策略资产**，模型驱动的 stand/down 仅验证了链路，
-姿态/时序质量未验收；策略质量与长时稳定性未做完整验收；`lin_vel` 观测/Estimator safety
-回退不提供；`joint_order` 同时覆盖 action 与 dof 观测；无运行时 unload/reload；其它 model_folder
-的 ONNX/MNN 转换未验证。
+未验收/限制：默认 stand 用的是 himloco（不是专属 stand_up），**快、非慢速受控，不能从倾倒
+状态翻身站起**；`down` 仍为旧 PD，没有训练好的趴下策略；策略质量与长时稳定性未做完整验收；
+`lin_vel` 观测/Estimator safety 回退不提供；`joint_order` 同时覆盖 action 与 dof 观测；
+无运行时 unload/reload；其它 model_folder 的 ONNX/MNN 转换未验证。

@@ -24,10 +24,10 @@ v0.0.4 本轮新增（RL 控制器）
 - 新增 RLModelManager：构造时加载全部 policy_models 槽位；availableModels/slots/loadedModels/
   hasSlot/modelForSlot；各槽独立 LoadedPolicyModel/InferenceBackend；通过 CtrlComponent 共享。
 - 模型驱动 FixedStand/FixedDown 第一版：新增通用 PolicyState + PolicyTransition（RL/STAND/
-  DOWN）。配置 policy_models.stand/down 后 FixedStand/FixedDown 由 PolicyState 绑定对应槽，
-  未配置回退旧 PD；STAND/DOWN 沿用约 1.8s dwell；StateRL 为绑定 rl 槽的薄包装。
-  仓库尚无训练好的 stand/down 策略（默认仅 rl）；用临时 stand=legged_gym、down=robot_lab
-  验证了加载/绑定/FSM 切换链路。
+  DOWN）。默认 robot_control.yaml 配置 rl=himloco、stand=himloco：FixedStand 直接调用
+  himloco 策略（非专属 stand_up），无 down 槽→FixedDown 仍走旧 PD；STAND/DOWN 沿用约 1.8s dwell；
+  StateRL 为绑定 rl 槽的薄包装。himloco 站立是快速/非受控，不能从倾倒状态翻身站起；
+  尚未做稳定站立验收。另用临时 stand=legged_gym、down=robot_lab 验证过模型驱动 FixedDown 链路。
 - 删除旧 Estimator / KDL robot model / LowPassFilter 栈（Estimator.{h,cpp}、QuadrupedRobot/
   RobotLeg、LowPassFilter、CtrlComponent 估计器字段、robot_description 订阅、foot_force RL 参数）；
   RL 不再解析 URDF/质量/惯量/KDL；拒绝 lin_vel/base_lin_vel；移除 Estimator safety 回退。

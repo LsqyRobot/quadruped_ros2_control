@@ -5,7 +5,6 @@
 #include "rl_quadruped_controller/RlQuadrupedController.h"
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
-
 #include <filesystem>
 #include <sstream>
 
@@ -104,9 +103,7 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
         // `model_folder: X` maps to the `rl` slot when policy_models has no rl entry.
         const auto legacy_folder = auto_declare<std::string>("model_folder", "");
         if (!legacy_folder.empty() && policy_model_slots_.find("rl") == policy_model_slots_.end()) {
-            RCLCPP_WARN(get_node()->get_logger(),
-                        "model_folder is deprecated; use policy_models.rl.folder instead (using '%s' for the rl slot)",
-                        legacy_folder.c_str());
+            RCLCPP_WARN(get_node()->get_logger(), "model_folder is deprecated; use policy_models.rl.folder instead (using '%s' for the rl slot)", legacy_folder.c_str());
             policy_model_slots_["rl"] = PolicyModelSlot{legacy_folder, "", ""};
         }
 
@@ -125,14 +122,10 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
 controller_interface::CallbackReturn LeggedGymController::on_configure(const rclcpp_lifecycle::State& /*previous_state*/) {
     try {
         if (policy_model_slots_.find("rl") == policy_model_slots_.end()) {
-            throw std::runtime_error(
-                "policy_models must define the 'rl' slot, e.g. policy_models.rl.folder: himloco");
+            throw std::runtime_error("policy_models must define the 'rl' slot, e.g. policy_models.rl.folder: himloco");
         }
-        const std::filesystem::path models_root =
-            std::filesystem::path(ament_index_cpp::get_package_share_directory(robot_pkg_)) / "config";
-        ctrl_component_.model_manager_ = std::make_shared<RLModelManager>(
-            models_root, joint_names_, stand_pos_, policy_model_slots_,
-            default_inference_backend_, default_inference_model_);
+        const std::filesystem::path models_root = std::filesystem::path(ament_index_cpp::get_package_share_directory(robot_pkg_)) / "config";
+        ctrl_component_.model_manager_ = std::make_shared<RLModelManager>(models_root, joint_names_, stand_pos_, policy_model_slots_, default_inference_backend_, default_inference_model_);
 
         std::ostringstream slots_text;
         for (auto it = policy_model_slots_.begin(); it != policy_model_slots_.end(); ++it) {
@@ -145,10 +138,8 @@ controller_interface::CallbackReturn LeggedGymController::on_configure(const rcl
             if (i != 0) loaded_text << ", ";
             loaded_text << loaded[i];
         }
-        RCLCPP_INFO(get_node()->get_logger(), "RL policy model root: %s; configured slots: [%s]",
-                    models_root.c_str(), slots_text.str().c_str());
-        RCLCPP_INFO(get_node()->get_logger(), "Loaded all configured RL policy models at startup: [%s]",
-                    loaded_text.str().c_str());
+        RCLCPP_INFO(get_node()->get_logger(), "RL policy model root: %s; configured slots: [%s]", models_root.c_str(), slots_text.str().c_str());
+        RCLCPP_INFO(get_node()->get_logger(), "Loaded all configured RL policy models at startup: [%s]", loaded_text.str().c_str());
     } catch (const std::exception& e) {
         RCLCPP_ERROR(get_node()->get_logger(), "Failed to initialize RL policy models: %s", e.what());
         ctrl_component_.model_manager_.reset();
@@ -199,18 +190,14 @@ controller_interface::CallbackReturn LeggedGymController::on_activate(const rclc
     // when no `down`/`stand` policy slot was configured.
     state_list_.passive = std::make_shared<StatePassive>(ctrl_interfaces_);
     if (ctrl_component_.model_manager_->hasSlot("down")) {
-        state_list_.fixedDown = std::make_shared<PolicyState>(
-            ctrl_interfaces_, ctrl_component_, FSMStateName::FIXEDDOWN, "fixed down", "down",
-            PolicyTransition::DOWN);
+        state_list_.fixedDown = std::make_shared<PolicyState>(ctrl_interfaces_, ctrl_component_, FSMStateName::FIXEDDOWN, "fixed down", "down", PolicyTransition::DOWN);
         RCLCPP_INFO(get_node()->get_logger(), "FSM fixed down state: model-driven (policy slot 'down')");
     } else {
         state_list_.fixedDown = std::make_shared<StateFixedDown>(ctrl_interfaces_, down_pos_, stand_kp_, stand_kd_);
         RCLCPP_INFO(get_node()->get_logger(), "FSM fixed down state: legacy PD (no 'down' policy slot configured)");
     }
     if (ctrl_component_.model_manager_->hasSlot("stand")) {
-        state_list_.fixedStand = std::make_shared<PolicyState>(
-            ctrl_interfaces_, ctrl_component_, FSMStateName::FIXEDSTAND, "fixed stand", "stand",
-            PolicyTransition::STAND);
+        state_list_.fixedStand = std::make_shared<PolicyState>(ctrl_interfaces_, ctrl_component_, FSMStateName::FIXEDSTAND, "fixed stand", "stand", PolicyTransition::STAND);
         RCLCPP_INFO(get_node()->get_logger(), "FSM fixed stand state: model-driven (policy slot 'stand')");
     } else {
         state_list_.fixedStand = std::make_shared<StateFixedStand>(ctrl_interfaces_, stand_pos_, stand_kp_, stand_kd_);

@@ -230,13 +230,13 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
     `default_dof_pos`（缺省用 `stand_pos` 按 `joint_order` 映射）；
   - himloco / legged_gym 的 `joint_order` 为 FL, FR, RL, RR；**robot_lab 为 FR, FL, RR, RL**
     （旧 gazebo.yaml RL 的 joints 顺序）并补 `default_dof_pos` hips=0.0。
-- **模型驱动的 FixedStand / FixedDown（第一版）**：新增通用 `PolicyState`（[`PolicyState.h`](controllers/rl_quadruped_controller/include/rl_quadruped_controller/FSM/PolicyState.h)），
-  从新增 `PolicyTransition.h` 取 `RL`/`STAND`/`DOWN` 的 command→FSM 映射。配置
-  `policy_models.stand` / `policy_models.down` 后，对应 `FixedStand`/`FixedDown` 状态改为
-  `PolicyState` 并绑定自己的模型槽（状态切换即换策略），未配置则回退旧 PD 状态。
-  `STAND`/`DOWN` 沿用旧 PD 的约 1.8 s dwell 语义；`StateRL` 改为绑定 `rl` 槽的薄包装。
-  **当前默认只配置 `rl`，没有训练好的 stand/down 策略资产**；用临时 `stand=legged_gym`、
-  `down=robot_lab` 验证了加载/绑定/切换链路，不代表姿态质量。
+- **模型驱动的 FixedStand（默认已启用）与 FixedDown（可选）**：新增通用 `PolicyState`
+  （[`PolicyState.h`](controllers/rl_quadruped_controller/include/rl_quadruped_controller/FSM/PolicyState.h)），
+  从 `PolicyTransition.h` 取 `RL`/`STAND`/`DOWN` 的 command→FSM 映射。默认 `robot_control.yaml`
+  配置 **`rl=himloco`、`stand=himloco`**：FixedStand 由 PolicyState 直接调用 himloco 站立，
+  不再需要专属 stand_up 模型；`down` 尚未配置（无趴下策略），FixedDown 仍是旧 PD。
+  `STAND`/`DOWN` 沿用约 1.8 s dwell。**himloco 站立是快速/非受控起立，不是慢速站立，
+  且无法从倾倒状态翻身站起**；本轮只验证 FSM/加载/推理链路，不宣称稳定站立质量。
 - **`RLModelManager`**（[`RLModelManager.h`](controllers/rl_quadruped_controller/include/rl_quadruped_controller/model/RLModelManager.h)）：
   构造时 eager load `policy_models` 全部槽位；提供 `availableModels()`、`slots()`、
   `loadedModels()`、`hasSlot(slot)`、`modelForSlot(slot)`；每个槽位持有独立
@@ -248,12 +248,12 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   Estimator `safety()` 回退。旧 FixedDown/FixedStand 仍为 PD 实现，未来可由模型槽替代。
 - 验证：9 包构建通过（无 warning）；完整 pytest **29 passed**（257.01 s）；静态 17 passed；
   `test_model_manager` 6 cases、`test_policy_state` 3 cases（command/FSM 映射）、observation
-  5 cases、`rl_inference` 19 cases（共 7 gtest 套件/33 cases）通过；RL probe 默认 Torch、
-  per-slot onnx、per-slot mnn 均 500 Hz updates / ≈50 Hz inference / 300 次推理通过；
-  临时 `stand=legged_gym`/`down=robot_lab` 实跑模型驱动 FixedStand/FixedDown 全流程通过。
-- 未验收/限制：**没有训练好的 stand/down 策略资产**（模型驱动 stand/down 仅验证链路，姿态
-  质量未验收）；策略质量/长时稳定性；`lin_vel` 无来源；`joint_order` 同时用于 action 与 dof
-  观测；无运行时 unload/reload；其它模型 ONNX/MNN 转换未验证。
+  5 cases、`rl_inference` 19 cases（共 7 gtest 套件/33 cases）通过；RL probe 默认
+  `rl=himloco, stand=himloco` 全流程通过（FixedStand 模型驱动、FixedDown PD），per-slot
+  onnx/mnn 通过；临时 `stand=legged_gym`/`down=robot_lab` 验证过模型驱动 FixedDown 链路。
+- 未验收/限制：默认 stand 用 himloco，**快、非慢速受控，不能从倾倒状态翻身站起**；`down`
+  仍为旧 PD（无趴下策略）；策略质量/长时稳定性；`lin_vel` 无来源；`joint_order` 同时用于
+  action 与 dof 观测；无运行时 unload/reload；其它模型 ONNX/MNN 转换未验证。
   详见 [`controllers/rl_quadruped_controller/README.md`](controllers/rl_quadruped_controller/README.md)。
 
 ## 1. v0.0.2 做了什么
