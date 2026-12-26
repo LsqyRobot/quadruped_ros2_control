@@ -1,0 +1,24 @@
+
+xwininfo: Window id: 0x600007 "MuJoCo"
+
+  Absolute upper-left X:  2006
+  Absolute upper-left Y:  141
+  Relative upper-left X:  38
+  Relative upper-left Y:  59
+  Width: 1706
+  Height: 960
+  Depth: 24
+  Visual: 0x2f0
+  Visual Class: TrueColor
+  Border width: 0
+  Class: InputOutput
+  Colormap: 0x600006 (not installed)
+  Bit Gravity State: ForgetGravity
+  Window Gravity State: NorthWestGravity
+  Backing Store State: NotUseful
+  Save Under State: no
+  Map State: IsViewable
+  Override Redirect State: no
+  Corners:  +2006+141  -768+141  -768-339  +2006-339
+  -geometry 1706x960+2006+141
+

@@ -23,6 +23,9 @@ public:
 
     void update();
 
+    /// Restart the gait clock at phase 0 (used whenever TROTTING starts stepping).
+    void resetPhase() { start_t_ = getSystemTime(); }
+
     [[nodiscard]] double get_t_stance() const { return period_ * st_ratio_; }
     [[nodiscard]] double get_t_swing() const { return period_ * (1 - st_ratio_); }
     [[nodiscard]] double get_t() const { return period_; }

@@ -1,0 +1,4 @@
+===== ldd install lib with ROS env only (no conanrun) =====
+LD_LIBRARY_PATH=/tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/lib:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/x86_64-linux-gnu:/opt/ros/humble/lib
+	libddscxx.so.0 => /opt/unitree_robotics/lib/libddscxx.so.0 (0x00007630d2c00000)
+	libddsc.so.0 => /opt/unitree_robotics/lib/libddsc.so.0 (0x00007630d33b2000)

@@ -1,96 +1,164 @@
-# TODO — v0.0.1 未完成 / 未解决问题
+# TODO — v0.0.2 未完成 / 未解决问题
 
-- 对应版本：`v0.0.1`（2026-12-25）
+- 对应版本：`v0.0.2`（2026-12-26，基于 `v0.0.1` / main@36adc25）
 - 已完成事项摘要：[version.txt](version.txt)
-- 实测验收记录：[docs/validation/v0.0.1/README.md](docs/validation/v0.0.1/README.md)
-- 说明：这里只列本轮没有做、没有验证、或做得不够好的事项；已通过 20/20 验收的
-  Go2 + MuJoCo + `unitree_guide_controller` 基线不在此重复。
+- 本次实测记录：[docs/validation/v0.0.2/README.md](docs/validation/v0.0.2/README.md)
+- 历史记录：[v0.0.1 验证](docs/validation/v0.0.1/README.md) · [v0.0.1 TODO 存档（36adc25）](https://github.com/LsqyRobot/quadruped_ros2_control/blob/36adc25/todo.md)
+- 说明：v0.0.1 已解决的事项（Humble 回移、MuJoCo 3.3.3 → 4.2.0 升级、依赖安装自动化、
+  基础验收）不再重复；下面只列仍未完成、未验证或做得不够好的事项。
 
-## 1. 下一版本优先处理：硬件接口与运行时
+## 1. TROTTING 稳定性与控制安全（最高优先）
 
-- [ ] **DDS 回调与控制器线程安全**：`HardwareUnitree` 的 lowstate/highstate 回调与
+- [ ] **长时/高速侧移与转向偶发失稳**：完整测试套件多次运行中，TROTTING 在
+  `lx=±0.45 × 2.0 s`、`rx=±0.45 × 2.0 s` 等较大输入下偶发倒地（roll 可达 π）；
+  同一输入在不同运行/不同前置动作后表现不一致。当前回归测试使用已验证的安全包络
+  （yaw `rx=±0.45 × 1.2 s` 的最小可步进命令；lateral `lx=±0.35 × 1.8 s`），且
+  六个方向测试各自重启仿真/控制器，不能据此宣称大步/长时运动已稳定。
+  需要：系统扫参（速度/持续时间/增益）、检查步态相位与足端滑动、加入跌倒检测与
+  自动切 PASSIVE/安全停控；目前仅仿真验证。
+- [ ] **从 TROTTING 回到 FIXEDSTAND 时基座可能继续 yaw 漂移**：实测 yaw 后回站时
+  可观察到约 0.3 rad 的基座 yaw 变化（FIXEDSTAND 只做关节位置控制，不做姿态闭环）。
+  这会影响连续转向/侧移后的测试复现，需增加姿态保持或过渡平滑。
+- [ ] **yaw 指令死区**：`StateTrotting::checkStepOrNot()` 要求 `|d_yaw_cmd| > 0.20`；
+  `|rx| < ~0.4` 时不会起步（表现为无转向响应），本次测试已记录该边界。需要明确
+  文档化或改输入映射/阈值，避免用户误以为舵机无响应。
+- [ ] **连续模式切换的物理状态**：连续测试表明同一组输入在不同前置模式后结果不稳定；
+  测试通过“每个方向重新启动”“不把跨模式连续性当作已验收”规避。需要明确的过渡
+  策略与跨模式回归用例。
+- [ ] **启动瞬态**：控制栈处于 FIXEDSTAND 时热重启 unitree_mujoco，曾观察到基座初始
+  倒地（rpy≈π、z≈0.016）；之后同一操作复测未复现。建议先启动仿真器再启动控制栈
+  （默认 PASSIVE），或重启后先发 command=1 回到 PASSIVE 再站立；需根因分析/保护。
+- [ ] **跌倒检测、急停与安全限位**：没有姿态/高度异常自动切 PASSIVE 或停控；真实 Go2
+  的安全策略、急停与限位未实现。
+- [ ] **未覆盖的控制器模式**：FREE STAND、SWING TEST、BALANCE TEST、前进/后退/侧移/
+  转向已有功能回归，但只测小/中等输入、短时；跌倒恢复、极限输入、长时间耐久
+  （30+ 分钟）、重复进入/退出的稳定性仍未验证。
+
+## 2. 控制器/硬件接口的 v0.0.1 遗留问题
+
+- [ ] **Executor / CPU 进一步优化**：v0.0.2 已把默认 executor 切为
+  SingleThreadedExecutor（`quadruped_control_node`）并提供 1 行/秒 CPU 日志与
+  single/multi A/B 基准（`scripts/executor_cpu_benchmark.py`）。实测 controller
+  线程数 **45→22**，但 CPU 基本持平：FIXEDSTAND 整栈 76.96% vs 75.43%，TROTTING
+  80.68% vs 80.83%（占单核，n=24，差异在 ±1–2 pp 噪声内）；1000 Hz 更新线程、
+  unitree_mujoco（~32% 单核）与 robot_state_publisher（~8% 单核）才是 CPU 大头。
+  若目标是显著降低 CPU，需要单独评估 `controller_manager.update_rate`（现 1000 Hz）、
+  `robot_state_publisher` 发布频率和仿真渲染设置，并重新验证控制稳定性；本次没有
+  改这些参数。详见 `docs/validation/v0.0.2/executor_cpu_comparison.md`。
+- [ ] **DDS 回调与控制器线程安全**：`HardwareUnitree` lowstate/highstate 回调与
   `read()`/`write()` 无锁访问 `low_state_`、`high_state_`；`CtrlInterfaces::control_inputs_`
-  也由订阅回调写入、控制器更新线程读取。需要锁 / 原子快照 / 双缓冲，并避免实时路径阻塞。
-- [ ] **断连、过期数据与健康状态**：没有“仿真器未启动 / 状态超时 / 连接断开”的处理；
-  `read()` 始终返回 OK，可能继续使用初始零值或旧状态。需要超时检测、状态上报与安全行为。
-- [ ] **Go2 写死假设**：12 个电机、4 个足力、3 个传感器、IMU 字段以及关节顺序在
-  `HardwareUnitree`、`CtrlInterfaces`、FSM 与 KDL 模型里被写死；适配其它机型前需要由
-  `HardwareInfo` / 机型 profile 驱动。
-- [ ] **初始化与清理隐患**：`HardwareUnitree::on_init()` 调用了两次
-  `SystemInterface::on_init()`；`CtrlInterfaces::clear()` 没有清 odometer 接口，且 IMU
-  被清空两次；需要统一资源生命周期。
+  也由订阅回调写入、控制器更新线程读取。需要锁 / 原子快照 / 双缓冲。
+  本次 pytest 7 个控制会话中有 1 次在测试全部 PASS 后的 SIGINT 停栈阶段出现
+  CycloneDDS-C++ `EntityDelegate::prevent_callbacks()` 断言/backtrace
+  （`docs/validation/v0.0.2/session_logs/control_run2.log`），进一步说明回调/析构
+  生命周期需要整理；该次不影响测试结果，未修复。
+- [ ] **断连、过期数据与健康状态**：无“仿真器未启动 / 状态超时 / 连接断开”处理；
+  `read()` 始终返回 OK，可能使用旧状态或零值。需要超时检测与安全行为。
+- [ ] **Go2 写死假设**：12 电机、4 足力、IMU 字段、关节顺序写死在硬件接口、FSM 与
+  KDL 模型；适配其它机型前需 profile 化。
+- [ ] **初始化/清理隐患**：`HardwareUnitree::on_init()` 调用了两次
+  `SystemInterface::on_init()`；`CtrlInterfaces::clear()` 未清 odometer 接口，IMU
+  清空两次。
+- [ ] **FSM 时序/命令语义**：下蹲/站立过渡依赖 `frequency_ * 1.2`、`percent_ < 1.5`、
+  200 Hz 等常量；模式切换依赖重复按键和约 2 秒等待。应参数化时长，改用显式状态/
+  命令边沿接口；本次 pytest 也需按这些时序等待。
 - [ ] **遗留调试输出**：`Estimator.cpp` 的 `dt:` 与 `QuadrupedRobot.cpp` 的
-  `robot_legs_.size(): 4` 仍是 stdout 打印，应移除或降级到 debug。
-- [ ] **FSM 时序与命令语义**：下蹲/站立过渡依赖 `frequency_ * 1.2`、`percent_ < 1.5`、
-  200 Hz 等固定常量；模式切换依赖重复按键和约 2 秒等待。应参数化时长，并改为显式命令
-  边沿/状态机接口，避免依赖输入脉冲时序。
-- [ ] **键盘遥控体验**：松键后速度保留（必须按空格归零）；`keyboard_input` 用 10 kHz
-  定时器 + 字符轮询，`reset_count_` 逻辑较脆。需要按键释放归零/平滑限速并降低轮询开销。
-- [ ] **跌倒检测与安全停控**：没有检测姿态/高度异常并自动切回 PASSIVE 或安全停控的逻辑；
-  需配合仿真状态与真实机器人急停策略。
-- [ ] **控制参数与建模质量**：`go2_description/config/robot_control.yaml` 未显式给出一套
-  经过验证的站立/步态参数，仍依赖 `UnitreeGuideController.h` 中的默认 `stand_pos`；
-  步态时序、增益、足端接触与 KDL 动力学实现（上游提示有时不稳定）需要系统调优。
-- [ ] **未覆盖的控制器模式**：只自动验证了 FIXEDSTAND 与 TROTTING 前进；FREE STAND、
-  SWING TEST、BALANCE TEST、转向、侧移、后退、跌倒恢复的稳定性均未测试。
-- [ ] **传感器链路只验证了“存在”**：`foot_force` / `odometer` 状态接口由硬件导出，但当前
-  控制器/广播器没有消费；足端力阈值、IMU 噪声/漂移、里程计精度与坐标系尚未验证。
+  `robot_legs_.size(): 4` 仍为 stdout 打印，应移除或降级。
+- [ ] **键盘遥控体验**：松键后速度保留（须按空格归零）；`keyboard_input` 使用 10 kHz
+  定时器 + 字符轮询，`reset_count_` 较脆；需要按键释放归零/平滑限速并降低轮询开销。
+- [ ] **控制参数与建模质量**：`robot_control.yaml` 未显式给出经充分验证的站立/步态
+  参数（stand_pos 仍依赖 `UnitreeGuideController.h` 默认值）；步态时序、增益、
+  足端接触、KDL 动力学需要系统调优。
+- [ ] **传感器链路只验证“存在”**：`foot_force` / `odometer` 状态接口已导出，但
+  控制器/广播器未消费；足端力阈值、IMU 噪声/漂移、里程计精度与坐标系未验证。
 
-## 2. 机型与仿真器适配（v0.0.1 未做）
+## 3. MuJoCo 4.2.0 升级的未完成项
 
-- [ ] OCS2 控制器：OCS2 / Pinocchio 等依赖未安装、未构建、未验证。
-- [ ] RL 控制器：LibTorch 等依赖与模型推理未安装、未构建、未验证。
-- [ ] Gazebo Classic、Gazebo Harmonic、Isaac Sim：可选包保留，但未构建、未验证。
-- [ ] 其他描述包：Go1、A1、Aliengo、B2、Lite3、X30、Cyberdog、MagicDog、ANYmal C
-  均未接入 MuJoCo 验证；其 xacro、控制参数、站立目标可能需要逐台适配。
-- [ ] 真实 Go2 部署：未验证网络/domain 切换、安全保护、急停与现场操作；当前只建议仿真。
-- [ ] 通用验证脚本：`verify_mujoco_sim.sh` 的姿态、键位、阈值和 FSM 日志检查均为 Go2
-  专用，不能直接用于新机型；需要按机器人 profile 配置。
-- [ ] 复杂场景与传感器：只用默认 `scene.xml` 验证了平坦地面；LiDAR/相机、粗糙地形、
-  摩擦/质量参数变化与感知控制均未验证。
+- [ ] **默认关节顺序切换后的遗留**：已验证的 Go2 guide 路径（xacro/ros2_control/
+  YAML/内部/hardware 映射）已统一为 FL, FR, RL, RR；`urdf/robot.urdf`（OCS2 用的
+  旧静态 URDF）、`xacro/gazebo.xacro`、`config/gazebo.yaml` 等未验收路线仍可能为
+  旧顺序，OCS2/RL/Gazebo 未适配。`/joint_states.name` 顺序由官方
+  `joint_state_broadcaster` 的 `unordered_map` 决定，不保证；需要严格有序时需
+  替换/包装 broadcaster。Estimator 的 RInit_ 协方差块已按块置换以保留调参。
 
-## 3. 验证与工程化
+- [ ] **补丁维护**：`scripts/patches/unitree_mujoco_mujoco_4.2.0.patch` 是本仓库维护的
+  兼容补丁（simulate.cc / simulate.h，/opt/mujoco-4.2.0 已安装验证）；上游
+  unitree_mujoco@ace9423 不包含它，后续升级 MuJoCo/unitree_mujoco 需重新评估。
+- [ ] **默认 `ccd_iterations` 变化**：3.3.3 默认 50，4.2.0 默认 35；Go2 短暂测试未观察
+  到差异，未做长时间/高动态对比，也未显式设置回 50；需要决定是否固定。
+- [ ] **GUI/UI 信息时代差**：4.2.0 新增 `sleep_tolerance`/`fricmix`/`solmix`/
+  `disableactuator`/`sdf_iterations`/`sdf_initpoints` 等选项，unitree_mujoco 的 UI
+  仍是 3.3 时代（缺新控件、仍显示废弃 SDF Init）；本次不扩补丁，仅记外观差异。
+- [ ] **仅验证 Go2 + 默认 `scene.xml`**：其他机型、地形、摩擦/质量变化、传感器与
+  感知控制未验证；`jstest` 虽编译未实际运行；只读探针只取 Go2 字段。
+- [ ] **无头/自动截图**：集成测试与验收需要 WSLg `DISPLAY`；WSLg 下 X11 截图是黑图，
+  仍靠 Windows CUA 手工截图；无 Xvfb/EGL offscreen 与自动截图/视频方案。
 
-- [ ] **自动验收依赖 WSLg 与手工截图**：需要 `DISPLAY` 和可见 MuJoCo 窗口；WSLg 下
-  X11 `xwd`/`scrot` 为黑图，截图靠 Windows CUA 手工获取。需要无头 MuJoCo
-  （Xvfb/EGL offscreen）和自动截图/视频存档方案。
-- [ ] **验收时长与覆盖有限**：一次约 35 s 的固定序列，未做重复运行、参数扫描、长时间
-  耐久（30+ 分钟）、内存/CPU 泄漏检查；阈值与 Go2 姿态检查写死。
-- [ ] **无 CI / 无单元测试门禁**：未接 GitHub Actions 或其它 CI；没有对 xacro、
-  插件描述、接口匹配、C++ 单元测试的自动门禁（本次是静态人工检查 + 端到端脚本）。
-- [ ] **异常路径未测**：仿真器中途退出、DDS 断连、controller_manager 重启、话题丢失、
-  重复启动等故障注入未覆盖；`verify_mujoco_sim.sh` 只验证正常路径并负责收尾。
-- [ ] **平台覆盖窄**：只在 x86_64 WSL2 + WSLg + 本机 GPU 驱动下验证；ARM64、原生 Ubuntu、
-  Docker/容器、不同 WSLg/GPU 驱动均未验证（MuJoCo 下载包仅 x86_64）。
-- [ ] **全量构建不可用**：在仓库根直接 `colcon build` 会因缺失 OCS2/RL/Gazebo 依赖失败；
-  当前只支持 `scripts/build.sh` 指定的 6 个包，需要 colcon preset 或按仿真器拆分 workspace。
-- [ ] **单实例限制**：Unitree DDS 固定 domain 1，验收脚本要求系统内没有另一个
-  `unitree_mujoco`；多实例/并行测试未支持。
+## 4. Conan 2 的边界与未完成项
 
-## 4. 环境、依赖与复现
+- [ ] **只覆盖两个外部 native SDK**：`mujoco/4.2.0` 与
+  `unitree_sdk2/2.0.0+be1afa8`（含 bundled CycloneDDS 0.10.2）；ROS2/ros2_control/
+  pluginlib/backward_ros、Boost/glfw/yaml-cpp/fmt/X11、apt 与 colcon 不变。
+  `unitree_mujoco` 仍是外部 pinned 源码 + 仓库补丁，不是 Conan 包。
+- [ ] **仅 Linux x86_64**：两个 recipe 显式拒绝其它平台；aarch64 未验证。
+- [ ] **无干净机器/CI 安装验收**：本次验证了干净 `CONAN_HOME` + 工作区副本的远程
+  下载/lock/verify，以及本机完整 setup_env（从零清 build 后）→ build → pytest；
+  未从全新 Ubuntu 22.04 镜像/CI 跑过整套 `setup_env.sh`；apt 版本未锁定，不能保证
+  Ubuntu/ROS apt 源未来更新后的完全可复现。
+- [ ] **旧 /opt、/usr/local 依赖仍在**：v0.0.2 不再写入 /opt/ldconfig，env.sh 会
+  优先 Conan 并移除 `/opt/{unitree_robotics,mujoco}/lib`；本机旧 `/usr/local` 的
+  unitree_sdk2 / MuJoCo 3.3.5 文件与旧 ldconfig 配置未删除。全新机器（从未装过 /opt）
+  流程未单独跑通验证；迁移时建议手工清理旧文件并重跑 ldd 检查。
+- [ ] **绝对缓存路径**：`build/conan` 的 toolchain/runenv 与已安装 RUNPATH 含
+  `~/.conan2` 绝对路径；执行 `conan cache clean` / 移动 `CONAN_HOME` / 换用户后必须
+  重跑 `scripts/conan_install.sh` 并重新构建。
+- [ ] **lock 粒度**：`conan/conan.lock` 锁 recipe revision，不锁二进制包 revision；
+  package id 由 os/arch 决定。改 recipe 后必须 `CONAN_RELOCK=1 bash scripts/conan_install.sh`。
+- [ ] **RMW 约束**：控制器进程不可使用 `rmw_cyclonedds_cpp`（与 unitree_sdk2 自带
+  CycloneDDS 冲突）；env.sh 固定 FastDDS。unitree_sdk2 package_type=unknown，recipe
+  依赖显式 runenv 注入 `LD_LIBRARY_PATH`，升级 recipe 后需重新验证。
+- [ ] **CMakeLists 的 /opt fallback 未删除**：`hardware_unitree_sdk2` 与
+  `unitree_mujoco` 的 CMakeLists 仍带旧 `/opt/unitree_robotics` 追加查找；Conan
+  toolchain 优先级更高所以实测无误，但属于 fail-open，建议后续 gate 或删除。
 
-- [ ] **apt 依赖没有精确锁定**：`setup_env.sh` 会安装/升级 `controller_manager`、广播器、
-  `xacro`、`rviz2` 等；没有完整版本矩阵、apt pin/快照或容器。本次升级后组合通过，但
-  干净环境的可复现性尚未保证。
-- [ ] **只验证“已有 ROS2 Humble 的机器”**：脚本不安装 ROS2、不配置 ROS apt 源；
-  未从干净 Ubuntu 22.04 WSL 镜像做端到端安装验证。
-- [ ] **外部依赖补丁需手工维护**：`unitree_mujoco` 需 `mjENBL_ISLAND` 补丁；MuJoCo
-  官方二进制 tar 缺 CMake config，仓库补齐了 4 个手写 config；升级
-  MuJoCo / unitree_mujoco 后需重新验证。
-- [ ] **旧环境遗留**：`/usr/local` 下原有旧 unitree_sdk2 与 MuJoCo 3.3.5 未删除；虽然
-  `/opt` 与 `LD_LIBRARY_PATH`/ldconfig 已优先，仍可能误用。建议后续隔离/清理或加检测脚本。
-- [ ] **系统级修改无回滚**：新增 `/etc/ld.so.conf.d/00-quadruped_ros2_control.conf` 并全局
-  `ldconfig`；没有 uninstall/rollback 脚本或“仅本 workspace 生效”的方案。
-- [ ] **rosdep 不完整**：`unitree_sdk2`、MuJoCo 不是 rosdep key，完整仓库的
-  `rosdep install` 不可用；当前依赖主要由 `setup_env.sh` 管理，需补齐 package.xml/文档。
-- [ ] **强制重建/升级流程未写全**：脚本内部有 `FORCE_REBUILD=1` 等开关，README 未说明
-  何时使用；没有版本升级迁移脚本。
+## 5. 测试与工程化
 
-## 5. 文档与版本管理
+- [ ] **无 CI 门禁**：新增 `tests/` + `scripts/run_tests.sh`（29 项，约 4–5 分钟，
+  需要 WSLg）；未接 GitHub Actions，无 C++ 单元测试、静态检查门禁或自动覆盖率要求。
+- [ ] **测试覆盖边界**：集成测试只覆盖正常路径与小/中等输入；故障注入（仿真器退出、
+  DDS 断连、controller_manager 重启、话题丢失、重复启动）、长时耐久、内存/CPU 泄漏、
+  CPU 负载/实时性扰动未测。阈值与 Go2 参数写死。
+- [ ] **测试隔离靠重启**：六个 trot 方向测试各自重启仿真/控制器以规避 v0.0.1 步态的
+  状态敏感性；每次约 8–10 s，总时长约 4–5 分钟。这是稳定性/调参未解决的权宜之计，
+  不是“连续运动稳定”的证明。
+- [ ] **单实例限制**：Unitree DDS 固定 domain 1；测试/验收脚本要求系统内无其它
+  `unitree_mujoco`；多实例/并行测试未支持。pytest 默认 ROS domain 43，验收脚本用 42。
+- [ ] **只支持 6 包核心集合**：在仓库根直接 `colcon build` 会因缺少 OCS2/RL/Gazebo
+  依赖失败；`scripts/build.sh` 只构建 control_input_msgs、go2_description、
+  hardware_unitree_sdk2、keyboard_input、controller_common、unitree_guide_controller。
+  需要 colcon preset 或按仿真器拆 workspace。
+- [ ] **平台覆盖窄**：只在 x86_64 WSL2 + WSLg + 本机 GPU 工作；ARM64、原生 Ubuntu、
+  Docker、不同 WSLg/GPU 驱动均未验证。
+- [ ] **rosdep 不完整**：两个 Conan 包不是 rosdep key；完整仓库 `rosdep install` 仍不可用；
+  依赖由 setup_env.sh 管理。
+- [ ] **验收证据为时间点快照**：日志含 2026-12-26 的 PID/时间与 Conan cache 路径；
+  代码变化后需重跑并更新 `docs/validation/v0.0.2/`（当前无自动报告/波形生成）。
 
-- [ ] **子包 README 尚未统一**：多处仍按上游的 `~/ros2_ws`、Jazzy、Gazebo 命令描述；
-  只有根 README 已重写为 v0.0.1 的 WSL2/Humble 流程。
-- [ ] **没有正式 release/tag/changelog**：目前是本地 `v0.0.1` 分支 commit，尚未 push、
-  打 tag 或生成发布说明；`version.txt` 是本次新增的简要版本状态。
-- [ ] **验收证据是时间点快照**：日志含 2026-12-25 本次运行的 PID/时间，后续代码变化后
-  需重跑并更新 `docs/validation/`；尚无自动生成的报告/波形图。
+## 6. 机型、控制器与真实部署
+
+- [ ] OCS2 / RL 控制器：依赖、构建、模型推理均未安装/未验收。
+- [ ] Gazebo Classic/Harmonic、Isaac Sim：仅保留可选包，未构建/验证。
+- [ ] Go1、A1、Aliengo、B2、Lite3、X30、Cyberdog、MagicDog、ANYmal C 描述包未接入
+  MuJoCo 验证；xacro、参数与站立目标需逐台适配。
+- [ ] 真实 Go2：网络/domain 切换、安全保护、急停、现场操作未验证；当前只建议仿真。
+- [ ] 通用验证脚本：pytest/verify 的姿态、键位、阈值、FSM 日志检查为 Go2 专用，
+  不能直接用于新机型。
+
+## 7. 文档与版本管理
+
+- [ ] **子包 README 尚未统一**：多处仍按上游 `~/ros2_ws`、Jazzy、Gazebo 命令描述；
+  根 README、tests/README.md 与 conan/README.md 已更新到 v0.0.2。
+- [ ] **没有正式 release/tag/changelog**：v0.0.2 目前为分支提交（用户将自行合并）；
+  未打 tag / 生成 GitHub Release；`version.txt` 是简要版本状态。
+- [ ] **硬件接口/控制器单元测试**：所有 C++ 逻辑仍靠 MuJoCo E2E 间接验证，未拆出
+  gtest 单元测试与 mock 接口测试。

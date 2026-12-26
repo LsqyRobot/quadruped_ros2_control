@@ -1,0 +1,39 @@
+v0.0.2 Go2 default joint / leg order evidence
+============================================
+
+Expected default order: FL, FR, RL, RR
+
+xacro/robot.xacro leg include order: FL, FR, RL, RR
+xacro/ros2_control.xacro joint order:  FL_hip_joint, FL_thigh_joint, FL_calf_joint, FR_hip_joint, FR_thigh_joint, FR_calf_joint, RL_hip_joint, RL_thigh_joint, RL_calf_joint, RR_hip_joint, RR_thigh_joint, RR_calf_joint
+guide YAML joints:                     FL_hip_joint, FL_thigh_joint, FL_calf_joint, FR_hip_joint, FR_thigh_joint, FR_calf_joint, RL_hip_joint, RL_thigh_joint, RL_calf_joint, RR_hip_joint, RR_thigh_joint, RR_calf_joint
+guide YAML feet_names:                 FL_foot, FR_foot, RL_foot, RR_foot
+xacro foot_force sensor order:         FL, FR, RL, RR
+
+down_pos (joint order above):
+  FL_hip_joint: 0.01
+  FL_thigh_joint: 1.27
+  FL_calf_joint: -2.8
+  FR_hip_joint: -0.01
+  FR_thigh_joint: 1.27
+  FR_calf_joint: -2.8
+  RL_hip_joint: 0.3
+  RL_thigh_joint: 1.31
+  RL_calf_joint: -2.8
+  RR_hip_joint: -0.3
+  RR_thigh_joint: 1.31
+  RR_calf_joint: -2.8
+
+Runtime controller interface order (from build/test_v002/control*.log):
+  Joint state interface order: FL_hip_joint FL_thigh_joint FL_calf_joint FR_hip_joint FR_thigh_joint FR_calf_joint RL_hip_joint RL_thigh_joint RL_calf_joint RR_hip_joint RR_thigh_joint RR_calf_joint
+  Joint command interface order: FL_hip_joint FL_thigh_joint FL_calf_joint FR_hip_joint FR_thigh_joint FR_calf_joint RL_hip_joint RL_thigh_joint RL_calf_joint RR_hip_joint RR_thigh_joint RR_calf_joint
+
+Note: /joint_states.name order is NOT stable: the stock ros-humble
+joint_state_broadcaster 2.54.1 builds joint_names_ from std::unordered_map.
+Values are correct by joint name.  pytest/test_01 asserts the controller
+state/command interface order above (and the static config/xacro order).
+To force a deterministic /joint_states array order a custom broadcaster or
+reorder relay would be required; not part of this change.
+
+Unitree SDK wire order remains FR, FL, RR, RL; HardwareUnitree maps
+joint and foot_force names to wire indices in read()/write() and exports
+interfaces in the new default order.

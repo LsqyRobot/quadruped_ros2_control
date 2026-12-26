@@ -132,6 +132,25 @@ Estimator::Estimator(CtrlInterfaces &ctrl_interfaces, CtrlComponent &ctrl_compon
             0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000,
             0.000, 0.000, 0.000, 1.0;
 
+    // RInit_ below is copied from the original Unitree guide tuning and is laid
+    // out for the old FR, FL, RR, RL leg order: velocity block 0..11 (3/leg),
+    // position block 12..23 (3/leg), height block 24..27 (1/leg). Permute the
+    // per-leg blocks to the v0.0.2 FL, FR, RL, RR order.
+    // New leg -> old leg: FL->1, FR->0, RL->3, RR->2.
+    {
+        constexpr int old_leg_for_new[4] = {1, 0, 3, 2};
+        Eigen::Array<int, 28, 1> perm;
+        for (int leg = 0; leg < 4; ++leg) {
+            for (int joint = 0; joint < 3; ++joint) {
+                perm(3 * leg + joint) = 3 * old_leg_for_new[leg] + joint;
+                perm(12 + 3 * leg + joint) = 12 + 3 * old_leg_for_new[leg] + joint;
+            }
+            perm(24 + leg) = 24 + old_leg_for_new[leg];
+        }
+        const Eigen::Matrix<double, 28, 28> R_old_order = RInit_;
+        RInit_ = R_old_order(perm, perm);
+    }
+
     Cu << 268.573, -43.819, -147.211, -43.819, 92.949, 58.082, -147.211, 58.082,
             302.120;
 

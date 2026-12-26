@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end v0.0.1 MuJoCo smoke test for the Go2 ROS2 control stack.
+"""End-to-end v0.0.2 MuJoCo smoke test for the Go2 ROS2 control stack.
 
 It starts unitree_mujoco and `unitree_guide_controller` headlessly, drives the
 FSM from PASSIVE -> FIXEDDOWN -> FIXEDSTAND -> TROTTING -> FIXEDSTAND, and
@@ -134,12 +134,19 @@ def stop_group(proc, sig, wait_seconds):
 def build_odometry_probe(outdir):
     src = REPO_ROOT / 'scripts' / 'tools' / 'sportmode_probe'
     build = outdir / 'sportmode_probe_build'
-    sdk_prefix = os.environ.get('UNITREE_SDK2_PREFIX', '/opt/unitree_robotics')
+    toolchain = REPO_ROOT / 'build' / 'conan' / 'conan_toolchain.cmake'
     log_path = outdir / 'probe_build.log'
+    cmake_args = ['cmake', '-S', str(src), '-B', str(build),
+                  '-DCMAKE_BUILD_TYPE=Release']
+    if toolchain.exists():
+        # v0.0.2 default: unitree_sdk2 comes from the Conan cache.
+        cmake_args.append(f'-DCMAKE_TOOLCHAIN_FILE={toolchain}')
+    else:
+        # Legacy /opt fallback for a v0.0.1-style environment.
+        sdk_prefix = os.environ.get('UNITREE_SDK2_PREFIX', '/opt/unitree_robotics')
+        cmake_args.append(f'-DCMAKE_PREFIX_PATH={sdk_prefix}')
     cfg = subprocess.run(
-        ['cmake', '-S', str(src), '-B', str(build), '-DCMAKE_BUILD_TYPE=Release',
-         f'-DCMAKE_PREFIX_PATH={sdk_prefix}'],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        cmake_args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     bld = subprocess.run(
         ['cmake', '--build', str(build), '--target', 'sportmode_probe', '-j4'],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -267,7 +274,7 @@ class TeleopDriver:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output-dir', default=str(REPO_ROOT / 'build' / 'verify_v001'),
+    parser.add_argument('--output-dir', default=str(REPO_ROOT / 'build' / 'verify_v002'),
                         help='directory for logs and summary.json')
     args = parser.parse_args()
 
@@ -333,7 +340,7 @@ def main():
             ['bash', str(REPO_ROOT / 'scripts' / 'run_mujoco.sh')],
             cwd=str(REPO_ROOT), env=env, stdin=subprocess.DEVNULL,
             stdout=sim_fh, stderr=subprocess.STDOUT, start_new_session=True)
-        wait_for_text(sim_log, ['MuJoCo version 3.3.3', 'Mujoco data is prepared'], 30, sim_proc)
+        wait_for_text(sim_log, ['MuJoCo version 4.2.0', 'Mujoco data is prepared'], 30, sim_proc)
         log('MuJoCo is ready')
 
         log('starting ROS2 controller stack headlessly (use_rviz:=false)')
@@ -358,7 +365,7 @@ def main():
               'joint_state_broadcaster, imu_sensor_broadcaster, unitree_guide_controller')
         check('launch has no rviz process',
               'rviz2' not in ctrl_log.read_text(encoding='utf-8', errors='replace'),
-              'use_rviz:=false starts only robot_state_publisher and ros2_control_node')
+              'use_rviz:=false starts only robot_state_publisher and the controller_manager runner (quadruped_control_node)')
 
         import rclpy
         rclpy.init()

@@ -1,76 +1,191 @@
 # Quadruped ROS2 Control
 
-**v0.0.1 · WSL2 / Ubuntu 22.04 · ROS2 Humble · MuJoCo**
+**v0.0.2 · WSL2 / Ubuntu 22.04 · ROS2 Humble · MuJoCo 4.2.0 · Conan 2**
 
 这是 [`legubiao/quadruped_ros2_control`](https://github.com/legubiao/quadruped_ros2_control)
-的 fork。当前 `v0.0.1` 分支的目标很明确：先把 **Unitree Go2 的 MuJoCo 仿真闭环**
-在 WSL2 + ROS2 Humble 下真正跑通，并把环境安装、构建、启动和验收全部脚本化，作为
-后续适配更多机型和仿真器的基线。
+的 fork。`v0.0.1` 已把 **Unitree Go2 + MuJoCo + ros2_control + unitree_guide_controller**
+在 WSL2 + ROS2 Humble 下跑通；`v0.0.2` 在最新 `main`（`v0.0.1` 合并后）上继续完成：
 
-> **v0.0.1 状态**：Go2 的 `unitree_mujoco` 仿真、`ros2_control` 硬件接口、
-> `unitree_guide_controller`、`keyboard_input`、RViz2 均已在本机实测通过；
-> 自动端到端验收 **20 / 20 PASS**。
+- **MuJoCo 3.3.3 → 4.2.0** 升级（含 unitree_mujoco 兼容补丁与模型对比验证）；
+- **Conan 2 管理外部 native 依赖**（`mujoco/4.2.0`、`unitree_sdk2` + bundled CycloneDDS）；
+- **完整 pytest 测试套件**（17 项静态/契约 + 12 项 MuJoCo 4.2.0 实机集成，共 29 项）；
+- **controller_manager 默认改用 SingleThreadedExecutor**：仓库内 `quadruped_control_node`
+  （基于 controller_manager 2.54.4 官方 `ros2_control_node`），`control_executor:=multi`
+  可回退；新增 1 行/秒 CPU 监控与 single/multi A/B 基准；
+- **默认关节顺序统一为 FL, FR, RL, RR**（原 guide 为 FR, FL, RR, RL）：
+  Go2 xacro / `ros2_control` 接口 / guide `joints`、`down_pos`、`feet_names` /
+  `foot_force` 与控制器内部数组全部对齐；硬件按 joint 名映射 Unitree SDK 线序。详见 §1.4；
+- 修复集成测试暴露的 TROTTING 步态相位/yaw 指令状态残留问题，并更新文档与验证记录。
+
+> **v0.0.2 状态（2026-12-26，含 executor / joint-order 追加）**：`bash scripts/run_tests.sh` **29 passed**；
+> `bash scripts/verify_mujoco_sim.sh` **20 / 20 PASS**；`bash scripts/conan_verify.sh` **PASS**。
+> 默认 SingleThreadedExecutor 的 CPU 实测见 §1.3：线程数 45→22，但 CPU 基本持平。
+> 默认关节/腿顺序为 **FL, FR, RL, RR**（§1.4）。
+> 验证环境：WSL2 Ubuntu 22.04.5 + ROS2 Humble + MuJoCo 4.2.0 + Conan 2.36.0。
 >
-> 本次只验收 **Go2 + MuJoCo + unitree_guide_controller** 这一条路线。
-> 仓库里保留的 **OCS2 / RL / Gazebo / 其他机型** 尚未在 v0.0.1 中适配和验收，
-> 请不要把它们当作已可用功能。
->
-> 版本摘要见 [version.txt](version.txt)；未完成与未解决问题见 [todo.md](todo.md)。
+> 本次仍只验收 **Go2 + unitree_mujoco + unitree_guide_controller**。
+> OCS2 / RL / Gazebo / 其他机型 / 真实 Go2 未适配、未验收。
+> 已知边界（TROTTING 大步/长时输入偶发失稳、启动瞬态、Conan 适用范围）见下文与
+> [todo.md](todo.md)；版本摘要见 [version.txt](version.txt)。
+> 详细实测见 [`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)，
+> Conan 专项说明见 [`conan/README.md`](conan/README.md)。
 
 <p align="center">
   <img src="docs/images/v0.0.1-01-passive.webp" width="32%" alt="Go2 PASSIVE">
   <img src="docs/images/v0.0.1-02-fixed-stand.webp" width="32%" alt="Go2 FIXEDSTAND">
   <img src="docs/images/v0.0.1-03-trotting.webp" width="32%" alt="Go2 TROTTING">
 </p>
-<p align="center"><sub>实测截图（WSLg 窗口，2026-12-25）：PASSIVE → FIXEDSTAND → TROTTING</sub></p>
+<p align="center"><sub>v0.0.1 既有截图（WSLg，2026-12-25）；v0.0.2 升级 MuJoCo 4.2.0 后未重新截图，界面/模型一致</sub></p>
 
-## 1. v0.0.1 能做什么
+## 1. v0.0.2 做了什么
+
+| 项目 | v0.0.1 | v0.0.2 |
+|---|---|---|
+| MuJoCo C++ SDK | 3.3.3 → `/opt/mujoco` | **4.2.0**，Conan 包 `mujoco/4.2.0` |
+| unitree_sdk2 / CycloneDDS | 手装到 `/opt/unitree_robotics` | **Conan 2.36.0** 包 `unitree_sdk2/2.0.0+be1afa8`（含 bundled CycloneDDS 0.10.2） |
+| 外部 native 依赖安装方式 | `/opt` + 全局 ldconfig | **Conan 2 默认路径**（用户 cache，不写 `/opt`、不跑 ldconfig）；ROS2/apt/colcon 不变 |
+| unitree_mujoco 补丁 | 3.3.3 补丁 + 手写 CMake shim | **4.2.0 补丁**；4.2.0 官方 tar 自带 CMake config，不需要 shim |
+| 自动验收 | `verify_mujoco_sim.sh` 20 项 | 保持 20 项并更新到 4.2.0 + Conan；**新增 pytest 29 项** |
+| controller_manager executor | `ros2_control_node` 默认 `MultiThreadedExecutor` | 仓库自建 `quadruped_control_node` 默认 **`SingleThreadedExecutor`**；`control_executor:=multi` 回退 |
+| CPU 观测 | 无逐秒统计 | 1 s CPU monitor + single/multi A/B（3 trials/arm）；**CPU 基本持平，线程数 45→22** |
+| 默认关节/腿顺序 | guide: FR, FL, RR, RL；xacro 同为 FR 序 | **FL, FR, RL, RR**（xacro / ros2_control / guide 参数 / 控制器内部）；硬件按名称映射 SDK 线序 |
+| 控制器 | — | TROTTING 进入/重新起步重置步态相位与 yaw 滤波；WaveGenerator 成员初始化修复 |
+| 测试覆盖 | 站立、前进、键盘 | + FREE STAND、SWING TEST、BALANCE TEST、后退、左右侧移、左右转向、真实 PTY 键盘 |
+| 文档 | `docs/validation/v0.0.1/` | + `docs/validation/v0.0.2/`、`tests/README.md`、`conan/README.md` |
+
+### 1.1 MuJoCo 4.2.0 升级要点
+
+- 新增 [`scripts/patches/unitree_mujoco_mujoco_4.2.0.patch`](scripts/patches/unitree_mujoco_mujoco_4.2.0.patch)：
+  适配 4.2.0 移除的 `MJDATA_POINTERS_PREAMBLE` / `mjOption::apirate` / 旧
+  `mjv_moveCamera` 参数 / `mjWARN_VGEOMFULL`，并将 Island 检查改为 4.2.0 的
+  `!mjDISABLED(mjDSBL_ISLAND)`（3.3.3 的 `mjENBL_ISLAND` 已不存在）。
+- 固定 `unitree_mujoco@ace9423` 在 4.2.0 下 `loadXML` 无警告；Go2 模型统计量
+  （nq=19、nv=18、nu=12、nbody=18、ngeom=57、njnt=13、nsensor=45、nsensordata=56、
+  nkey=1）与 3.3.3 一致；零控制 6 s 被动跌落轨迹一致到 `1e-6`，足端接触力差 ≤0.003 N。
+- 唯一观察到的默认差异：`mjOption::ccd_iterations` 3.3.3=50 → 4.2.0=35；本次未观察
+  到 Go2 行为影响，未强制改回 50（见 [todo.md](todo.md)）。
+- 4.2.0 的 unitree_mujoco GUI 在 WSLg 下实测窗口可见、`lowstate` 探针约 889 Hz；
+  E2E 经 PASSIVE → FIXEDSTAND → TROTTING → FIXEDSTAND 已与 Conan/4.2.0 控制栈跑通。
+- 旧 3.3.3 补丁与手写 `mujoco-3.3.3-cmake/` 已从 v0.0.2 删除（历史保留在 `v0.0.1` 分支）。
+
+### 1.2 Conan 2 的结论（TL;DR）
+
+**可行，并且 v0.0.2 默认采用**，但边界是“**外部 native 依赖打包 + 工具链 + 运行环境**”：
+
+- ✅ Conan 管理：`mujoco/4.2.0`（官方 4.2.0 Linux x86_64 二进制 tar 重打包，含 headers、
+  `libmujoco.so.4.2.0`、上游 CMake config）与 `unitree_sdk2/2.0.0+be1afa8`（固定
+  commit archive，含 `libunitree_sdk2.a` 与 bundled `libddsc.so.0`/`libddscxx.so.0`）。
+- ✅ 默认流程：`scripts/setup_env.sh` → `scripts/conan_install.sh`（生成
+  `build/conan/*`）→ `scripts/build.sh`（colcon + Conan toolchain）→
+  `source scripts/env.sh`（自动 source `conanrun.sh`，并移除旧 `/opt` 路径）→ 运行。
+- ✅ 运行时 `ldd`/CMakeCache 指向 `~/.conan2/p/b/...`；没有写 `/opt`，没有运行
+  `ldconfig`。旧 `/opt`、`/usr/local` 文件保留但不再由 v0.0.2 流程使用。
+- ⚠️ 不管理：ROS2 / ros2_control / pluginlib / ament / colcon、Boost/glfw/yaml-cpp/fmt/
+  X11 等系统库；`unitree_mujoco` 源码与 patch 仍是外部 pinned 源码树（不是 Conan 包）。
+- ⚠️ 仅 Linux x86_64；无干净机器 CI；apt 版本未锁定；详见
+  [`conan/README.md`](conan/README.md) 与 [todo.md](todo.md)。
+
+### 1.3 SingleThreadedExecutor 与 CPU 实测（追加）
+
+- v0.0.2 默认把 `controller_manager` 的 ROS 回调 executor 从官方
+  `ros2_control_node` 的 `MultiThreadedExecutor` 换为仓库自建
+  `quadruped_control_node` 的 **`SingleThreadedExecutor`**；1000 Hz
+  controller_manager 更新线程逻辑与官方 2.54.4 一致。可用
+  `bash scripts/run_control.sh control_executor:=multi` 或
+  `CONTROL_EXECUTOR=multi` 回退多线程。
+- 同一二进制、3 trials ×（8 s FIXEDSTAND + 8 s TROTTING 前进）、1 s 采样：
+  相对 multi，single 的明确收益是 controller 进程线程数 **45 → 22**；
+  **CPU 没有大幅下降**：FIXEDSTAND 时 controller **35.38% vs 34.83%**、
+  整栈 **76.96% vs 75.43%**；TROTTING 时 controller **39.76% vs 39.67%**、
+  整栈 **80.68% vs 80.83%**（占单核，n=24，差异在 ±1–2 pp 噪声内）。
+  主要 CPU 在 1000 Hz 更新线程、`unitree_mujoco`（约 32% 单核）和
+  `robot_state_publisher`（约 8% 单核），不随 executor 改变。
+- 1 s 采样日志与统计：[`docs/validation/v0.0.2/executor_cpu/`](docs/validation/v0.0.2/executor_cpu/)；
+  方法、逐 trial/线程数/解释见
+  [`executor_cpu_comparison.md`](docs/validation/v0.0.2/executor_cpu_comparison.md)。
+  复跑：`bash scripts/run_executor_cpu_benchmark.sh --runs 3`；对运行中的栈也可用
+  `python3 scripts/cpu_monitor.py --duration 30` 输出同样的 1 行/秒统计。
+
+### 1.4 默认关节顺序 FL, FR, RL, RR（追加）
+
+- 用户默认偏好统一为 **FL, FR, RL, RR**（front-left, front-right, rear-left,
+  rear-right），替代原 guide 路径的 `FR, FL, RR, RL`。改动覆盖已验证的 Go2 路径：
+  - `xacro/robot.xacro` 的 leg include 顺序、`xacro/ros2_control.xacro` 的 12 个
+    `<joint>` 块与 `foot_force` 传感器接口顺序；
+  - `robot_control.yaml` 中 `unitree_guide_controller` 的 `joints`、`down_pos`
+    数值、`feet_names`（RL 的 `joints` 原本已是 FL, FR, RL, RR；OCS2 的静态
+    URDF/配置未统一，未验收、未改）；
+  - 控制器内部：`QuadrupedRobot` 的链/腿顺序、`StateSwingTest` 的 FR 腿（现为
+    index 1，低增益/力矩槽 3..5）、`StateFreeStand` 的 FR 锚点、`StateTrotting`
+    的 FR 脚高索引、`Estimator` 的 28×28 `RInit_` 协方差腿块（按块置换，
+    保持原调参）、`WaveGenerator` bias 重排为 `(0.5, 0, 0, 0.5)`（保持原物理
+    FR+RL 对角先迈）；
+  - `HardwareUnitree` 按 **joint/sensor 名称** 映射 Unitree SDK 线序
+    `FR(0..2), FL(3..5), RR(6..8), RL(9..11)` 与 `foot_force [FR,FL,RR,RL]`；
+    `read()/write()` 内部数组仍是 SDK 线序，导出接口按新默认顺序；
+  - 测试 `JOINT_ORDER`/`FEET`/`foot_force` 预期更新；`test_01` 断言 controller
+    日志中的 `Joint state interface order` / `Joint command interface order` 严格
+    为 FL, FR, RL, RR；`test_02/04/...` 按名称验证姿态与腿行为。
+- **`/joint_states.name` 顺序注意**：ROS2 Humble 的官方 `joint_state_broadcaster`
+  2.54.1 用 `std::unordered_map` 构建 `joint_names_`，因此 **该话题里的 name 数组
+  顺序不保证**（值按 name 对应正确）；这不是本仓库可配置的。若需要 `/joint_states`
+  也严格有序，需替换 broadcaster 或增加排序转发层（未在本次加入）。controller
+  实际收到的 state/command 接口顺序已被日志和 pytest 验证为 FL, FR, RL, RR。
+- 验证：完整 29 项 pytest、20 项 smoke 均在新顺序下通过（[validation](docs/validation/v0.0.2/README.md)、
+  [pytest.log](docs/validation/v0.0.2/pytest.log)）。
+- **未改的旧序遗留**：`descriptions/unitree/go2_description/urdf/robot.urdf`
+  （OCS2 的旧静态 URDF）、`xacro/gazebo.xacro`、`config/gazebo.yaml` 等未验收
+  路线仍可能保留旧顺序；OCS2/RL/Gazebo 未适配、未验收，详见 `todo.md` §6/§7。
+
+## 2. 能力与边界
 
 | 能力 | 状态 |
 |---|---|
 | WSL2 Ubuntu 22.04 + ROS2 Humble 环境适配 | ✅ 已验证 |
-| `unitree_mujoco` 中加载 Go2 场景（MuJoCo 3.3.3，WSLg 窗口） | ✅ 已验证 |
-| `hardware_unitree_sdk2` + `ros2_control`（1000 Hz controller manager，200 Hz 控制器） | ✅ 已验证 |
-| `unitree_guide_controller`：PASSIVE → FIXEDSTAND → TROTTING → FIXEDSTAND | ✅ 已验证 |
-| `/joint_states`、`/imu_sensor_broadcaster/imu`、IMU、足端力与里程计状态接口 | ✅ 已验证 |
-| `keyboard_input` 真实键盘节点遥控（伪终端自动化测试） | ✅ 已验证 |
-| RViz2 默认启动可视化（`use_rviz:=true`）与无头启动（`use_rviz:=false`） | ✅ 已验证 |
-| 一键环境安装 / 构建 / 运行 / 自动验收脚本 | ✅ 已提供 |
-| Go1 / A1 / Aliengo / B2 / Lite3 / X30 / Cyberdog / MagicDog / ANYmal C | ⚠️ 仅保留描述包，未接入验证 |
-| OCS2、RL、Gazebo、真实机器人 | ⚠️ 未在 v0.0.1 适配/验收 |
+| `unitree_mujoco` Go2 场景（MuJoCo **4.2.0**，WSLg 窗口） | ✅ 已验证 |
+| `hardware_unitree_sdk2` + `ros2_control`（controller_manager 1000 Hz，FSM 控制器 200 Hz） | ✅ 已验证 |
+| FSM：PASSIVE / FIXEDDOWN / FIXEDSTAND / FREE STAND / SWING TEST / BALANCE TEST / TROTTING | ✅ 功能回归已覆盖（中等输入/短时） |
+| TROTTING 前进 / 后退 / 左右侧移 / 左右转向 | ✅ 回归通过（安全输入包络，见 §5.3） |
+| 默认关节/腿顺序 | FL, FR, RL, RR（xacro、ros2_control、guide 参数、foot_force、控制器内部一致；硬件按名称映射 SDK 线序） |
+| `keyboard_input` 真实键盘节点（PTY 自动化） | ✅ 已验证 |
+| RViz2 默认启动 + `use_rviz:=false` 无头 | ✅ 已验证（无头流程在 pytest 中） |
+| 一键环境安装 / 构建 / 运行 / 验证 / 测试脚本 | ✅ 已提供 |
+| Conan 2 外部 native 依赖管理（默认） | ✅ 已验证；边界见 §1.2 |
+| TROTTING 大步/长时输入、跌倒恢复、长时间耐久 | ⚠️ 未稳定/未验收（见 todo.md §1） |
+| OCS2、RL、Gazebo、真实 Go2、其他机型 | ⚠️ 未在本次适配/验收 |
 
-上述截图对应的操作就是本 README 的 Quick Start；验收细节与原始结果见
-[`docs/validation/v0.0.1/`](docs/validation/v0.0.1/README.md)。
+## 3. 环境与架构
 
-## 2. 环境与架构
-
-### 2.1 已验证的环境
+### 3.1 已验证的环境
 
 | 项 | 版本 / 说明 |
 |---|---|
 | 系统 | Windows 11 + WSL2，Ubuntu 22.04.5 LTS（内核 `6.6.87.2-microsoft-standard-WSL2`） |
 | ROS2 | Humble，`/opt/ros/humble`（原生安装，`ros-humble-desktop`） |
 | ros2_control | `controller_manager` 2.54.4，`controller_interface` / `hardware_interface` 2.52.0 |
+| controller_manager executor | 仓库自建 `quadruped_control_node`（controller_manager 2.54.4 runner），默认 `SingleThreadedExecutor`；`control_executor:=multi` 回退 |
+| 默认关节/腿顺序 | **FL, FR, RL, RR**；Unitree SDK 线序 FR, FL, RR, RL 由 `HardwareUnitree` 按名称映射 |
 | 广播器 | `joint_state_broadcaster` 2.54.1，`imu_sensor_broadcaster` 2.54.1 |
-| 其他 | `xacro` 2.1.1，`rviz2` 11.2.30，GCC 11.4，CMake 3.22.1，Python 3.10.12 |
-| MuJoCo C++ SDK | 3.3.3 → `/opt/mujoco` |
-| `unitree_sdk2` | `be1afa825809fab7b0f1ebd42db6c25a6e080cdb` → `/opt/unitree_robotics` |
-| `unitree_mujoco` | `ace942311ffef188d6ce15fc6728a1aafceeba63` → `~/quadruped_deps/unitree_mujoco` |
+| 其他 | `xacro` 2.1.1，`rviz2` 11.2.30，GCC 11.4，CMake 3.22.1，Python 3.10.12，pytest 6.2.5 |
+| MuJoCo C++ SDK | **4.2.0** ← Conan `mujoco/4.2.0#5e62413f…`（官方 4.2.0 Linux x86_64 tar，sha256 `dcee29be…`） |
+| unitree_sdk2 | `be1afa825809fab7b0f1ebd42db6c25a6e080cdb` ← Conan `unitree_sdk2/2.0.0+be1afa8#61277281…`（含 bundled CycloneDDS 0.10.2） |
+| Conan | **2.36.0**，venv `~/.local/venvs/conan`，cache `~/.conan2`（可用 `QUADRUPED_CONAN_VENV` 等覆盖） |
+| unitree_mujoco | `ace942311ffef188d6ce15fc6728a1aafceeba63` → `~/quadruped_deps/unitree_mujoco`（源码 + 本仓库 patch） |
 | ROS2 RMW | `rmw_fastrtps_cpp`（FastDDS，`scripts/env.sh` 默认设置） |
 | Unitree DDS | unitree_sdk2 自带 CycloneDDS；仿真用 `interface=lo`，`domain_id=1` |
 | 显示 | WSLg（`DISPLAY=:0`）；本机 OpenGL 4.1（WSLg D3D12 / Intel UHD 770） |
 
-> 上游默认分支面向 ROS2 Jazzy；**本分支为 Humble 回移**，不要在同一工作区混用
-> Jazzy。`scripts/setup_env.sh` 的 apt 依赖以 Ubuntu 22.04 为准。
+> 上游默认分支面向 ROS2 Jazzy；**本分支为 Humble 回移**，不要在同一工作区混用 Jazzy。
+> `scripts/setup_env.sh` 的 apt 依赖以 Ubuntu 22.04 为准。
 
-### 2.2 数据流与两套 DDS
+### 3.2 数据流与两套 DDS
 
 ```text
-终端 A：unitree_mujoco (MuJoCo 3.3.3 + unitree_sdk2 的 Go2Bridge)
+终端 A：unitree_mujoco (MuJoCo 4.2.0 [Conan] + unitree_sdk2 [Conan] 的 Go2Bridge)
     │  CycloneDDS：lo，domain_id=1
     │  rt/lowstate ↑        rt/lowcmd ↓         rt/sportmodestate ↑
     ▼
-终端 B：ros2_control_node (ros2_control / FastDDS)
+终端 B：quadruped_control_node (ros2_control / FastDDS，默认 single executor)
     ├─ hardware_unitree_sdk2 : HardwareUnitree (SystemInterface 插件)
     ├─ unitree_guide_controller
     ├─ joint_state_broadcaster → /joint_states
@@ -81,86 +196,82 @@
 ```
 
 - **Unitree 侧**：`unitree_mujoco` 的 `Go2Bridge` 与 `hardware_unitree_sdk2` 通过
-  Unitree SDK2 的 `rt/lowstate`、`rt/lowcmd`、`rt/sportmodestate` 通信，使用
-  **CycloneDDS**，参数是 `interface=lo`、`domain_id=1`。`unitree_mujoco/simulate/config.yaml`
-  与 `go2_description/xacro/ros2_control.xacro`（默认 `domain=1`、`network_interface=lo`）
-  必须一致。
-- **ROS2 侧**：进程内同时链接了 unitree_sdk2 的 CycloneDDS 与 ROS2 的 FastDDS，
-  因此本分支固定使用 `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`。**不要**在该控制器进程中
-  把 ROS2 RMW 换成 `rmw_cyclonedds_cpp`（会与 unitree_sdk2 自带的 CycloneDDS 冲突或
-  重复）。
-- ROS2 自身的 domain 与 Unitree DDS 的 domain 1 无关：手工运行默认使用 ROS2 domain 0，
-  自动验收脚本使用 domain 42 以隔离已有 ROS2 节点。
+  `rt/lowstate`、`rt/lowcmd`、`rt/sportmodestate` 通信，使用 **CycloneDDS**，
+  `interface=lo`、`domain_id=1`。`simulate/config.yaml` 与
+  `go2_description/xacro/ros2_control.xacro` 默认值必须一致。
+- **ROS2 侧**：控制器进程同时链接 unitree_sdk2 的 CycloneDDS 与 ROS2 的 FastDDS，
+  因此固定 `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`。**不要**改用
+  `rmw_cyclonedds_cpp`（会与 unitree_sdk2 自带的 CycloneDDS 冲突/重复）。
+- ROS2 domain 与 Unitree DDS domain 1 无关：手工运行默认 ROS domain 0；
+  `verify_mujoco_sim.sh` 用 **42**；`run_tests.sh` 用 **43**（均可用环境变量覆盖）。
 
-## 3. Quick Start（WSL2 + ROS2 Humble）
+### 3.3 Conan 边界（详细版见 conan/README.md）
 
-### 3.1 前置条件
+- `scripts/conan_install.sh` 创建私有 Conan venv、`conan create` 两个本地 recipe、
+  校验 `conan/conan.lock`、执行 `conan install conan --output-folder=build/conan`，
+  生成 `conan_toolchain.cmake`、CMakeDeps config（`mujoco-config.cmake`、
+  `unitree_sdk2-config.cmake`）和 `conanrun.sh`。
+- `scripts/setup_env.sh` 用该 toolchain 构建 `unitree_mujoco`；
+  `scripts/build.sh` 用该 toolchain 构建 6 个 ROS2 包。
+- `scripts/env.sh` 自动激活 ROS2 + workspace + FastDDS，并 source
+  `build/conan/conanrun.sh`、从 `LD_LIBRARY_PATH` 移除旧 `/opt/unitree_robotics/lib`
+  与 `/opt/mujoco/lib`。只需 `source scripts/env.sh`；不需要再 source `conan_env.sh`
+  （后者保留为独立/备用 helper）。
+- 不使用 ConanCenter（4.2.0 未上架）；两个 recipe 都没有远程依赖；`--no-remote`
+  下从 GitHub 官方 tar/archive 下载并做 sha256 校验。离线可用
+  `QUADRUPED_CONAN_MUJOCO_TARBALL` / `QUADRUPED_CONAN_UNITREE_SDK2_TARBALL` 指定本地 tar。
+- 修改 recipe 后需 `CONAN_RELOCK=1 bash scripts/conan_install.sh`；清理
+  `~/.conan2` 或改 `CONAN_HOME` 后需重跑 `conan_install.sh` 并重新构建（生成文件含
+  绝对 cache 路径）。
 
-- Windows 11 的 **WSL2 + WSLg**（或可用的 X server）；本分支需要能打开 MuJoCo 窗口。
-- Ubuntu 22.04 WSL 发行版，**已安装 ROS2 Humble**（`/opt/ros/humble/setup.bash` 存在；
+## 4. Quick Start（WSL2 + ROS2 Humble）
+
+### 4.1 前置条件
+
+- Windows 11 的 **WSL2 + WSLg**（或可用 X server）；需要能打开 MuJoCo 窗口。
+- Ubuntu 22.04 WSL，**已安装 ROS2 Humble**（`/opt/ros/humble/setup.bash` 存在；
   推荐 `ros-humble-desktop`）。`setup_env.sh` 不负责首次安装 ROS2 本身。
-- 普通用户可 `sudo`（安装 apt 包、写 `/opt` 与 ldconfig）。
-- 网络可访问 GitHub 与 `packages.ros.org` / 镜像源。
-- 本仓库放在 `~/quadruped_ros2_control`（默认路径；不是这个路径也能用，
-  脚本会按自身位置定位仓库）。
+- 普通用户可 `sudo`（仅用于 apt 安装），网络可访问 GitHub / ROS apt 源。
+- 本仓库放在 `~/quadruped_ros2_control`（其它路径也可，脚本按自身位置定位仓库）。
 
 ```bash
 cd ~/quadruped_ros2_control
-git checkout v0.0.1
+git checkout v0.0.2
 ```
 
-### 3.2 安装外部依赖（一次性）
+### 4.2 安装（全新 v0.0.2）
 
 ```bash
 bash scripts/setup_env.sh
-```
-
-脚本可重复运行，大致做这些事：
-
-1. 通过 apt 安装/补齐 ROS2 Humble 包（`controller_manager`、广播器、`xacro`、RViz2 等）
-   和 C++ 构建依赖（glfw/X11 头文件、yaml-cpp、Boost program_options、fmt 等）。
-2. 克隆并固定版本：`unitree_sdk2@be1afa8`、`unitree_mujoco@ace9423` 到
-   `~/quadruped_deps/`。可用 `QUADRUPED_DEPS_ROOT` 改根目录。
-3. 安装 `unitree_sdk2` 到 `/opt/unitree_robotics`，下载官方 **MuJoCo 3.3.3** C++
-   SDK 到 `/opt/mujoco`，并补齐官方二进制包缺失的 CMake package 文件。
-4. 给 `unitree_mujoco` 应用 MuJoCo 3.3.3 的编译兼容补丁
-   (`mjDSBL_ISLAND` → `mjENBL_ISLAND`) 并编译 `simulate/build/unitree_mujoco`。
-5. 写入 `simulate/config.yaml` 的 Go2 默认配置（`lo`、`domain_id=1`、无手柄）。
-6. 写入 `/etc/ld.so.conf.d/00-quadruped_ros2_control.conf`，确保加载的是 `/opt` 下
-   本次安装的库（本机原先 `/usr/local` 有旧版 unitree_sdk2 / MuJoCo 3.3.5，脚本不会
-   删除它们）。
-
-安装位置：
-
-| 路径 | 内容 |
-|---|---|
-| `/opt/unitree_robotics` | unitree_sdk2 headers、`libunitree_sdk2.a`、`libddsc.so*`、CMake config |
-| `/opt/mujoco` | MuJoCo 3.3.3 headers、`libmujoco.so.3.3.3`、CMake config |
-| `~/quadruped_deps/unitree_sdk2` | SDK 源码（固定 commit） |
-| `~/quadruped_deps/unitree_mujoco` | 仿真器源码与 `simulate/build/unitree_mujoco` |
-
-### 3.3 构建
-
-```bash
 bash scripts/build.sh
 ```
 
-等价的手工命令：
+`setup_env.sh` 可重复运行，主要步骤：
 
-```bash
-source /opt/ros/humble/setup.bash
-cd ~/quadruped_ros2_control
-colcon build --symlink-install \
-  --packages-up-to unitree_guide_controller hardware_unitree_sdk2 keyboard_input go2_description
-```
+1. apt 安装/补齐 ROS2 Humble 包、C++ 构建依赖与 `python3-venv`/`python3-pytest`。
+2. 克隆并固定 `unitree_sdk2@be1afa8`、`unitree_mujoco@ace9423` 到
+   `~/quadruped_deps/`（可用 `QUADRUPED_DEPS_ROOT` 覆盖）。
+3. 应用 [`scripts/patches/unitree_mujoco_mujoco_4.2.0.patch`](scripts/patches/unitree_mujoco_mujoco_4.2.0.patch)
+   （自动把旧的 3.3.3 patch 还原后再打 4.2.0 patch）。
+4. 调用 `scripts/conan_install.sh`：建 venv、`conan create` 两个包、按 lock 生成
+   `build/conan/`（**不写 `/opt`、不跑 ldconfig**）。
+5. 用 Conan toolchain 构建 `unitree_mujoco`（`~/quadruped_deps/unitree_mujoco/simulate/build/unitree_mujoco`），
+   并用 `ldd` 检查 `libmujoco.so.4.2.0` 来自 Conan。
+6. 写入 `simulate/config.yaml` 的 Go2 默认配置（`lo`、`domain_id=1`、无手柄）。
 
-会构建 6 个包：`control_input_msgs`、`controller_common`、`unitree_guide_controller`、
-`hardware_unitree_sdk2`、`keyboard_input`、`go2_description`。`build/`、`install/`、
-`log/` 都在 `.gitignore` 中。
+`build.sh` 通过 `build/conan/conan_toolchain.cmake` 构建 6 个包：
+`control_input_msgs`、`go2_description`、`hardware_unitree_sdk2`、`keyboard_input`、
+`controller_common`、`unitree_guide_controller`。
 
-### 3.4 启动仿真（三个终端）
+> **从 v0.0.1 升级**：旧 build cache 不能用新 toolchain，且旧 `/opt` 安装不会被使用。
+> 请先 `rm -rf build install log`，再 `bash scripts/setup_env.sh && bash scripts/build.sh`。
+> `scripts/build.sh` 检测到非 Conan toolchain 的旧 cache 会报错并提示这一流程。
+> 旧 `/opt`、`/usr/local` 文件保留无妨；`env.sh` 会移除 `/opt` 的 `LD_LIBRARY_PATH`
+> 并使 Conan 优先。想彻底清理可手工删除旧文件（见 todo.md）。
 
-每个终端先进入仓库目录（脚本会自动 `source` 环境和 `install/setup.bash`）：
+### 4.3 启动仿真（三个终端）
+
+每个终端先进入仓库目录（脚本会自动 `source scripts/env.sh`）：
 
 **终端 A — MuJoCo 仿真器**
 
@@ -169,28 +280,24 @@ cd ~/quadruped_ros2_control
 bash scripts/run_mujoco.sh
 ```
 
-出现 **“MuJoCo : go2 scene”** 窗口即可（Go2 初始为俯卧状态）。
-看到 `MuJoCo version 3.3.3`、`Mujoco data is prepared` 说明加载成功。
+出现 **“MuJoCo : go2 scene”** 窗口即可（Go2 初始为俯卧）。日志中应看到
+`MuJoCo version 4.2.0` 与 `Mujoco data is prepared`。
 
 **终端 B — ROS2 控制栈 + RViz**
 
 ```bash
 cd ~/quadruped_ros2_control
 bash scripts/run_control.sh
-# 无头 / 不需要 RViz 时：
+# 无头 / 不需要 RViz：
 # bash scripts/run_control.sh use_rviz:=false
 # 或：USE_RVIZ=false bash scripts/run_control.sh
 ```
 
-等 spawner 依次加载完：
-
-```
-joint_state_broadcaster     ... active
-imu_sensor_broadcaster      ... active
-unitree_guide_controller    ... active
-```
-
-可另开终端确认：`source scripts/env.sh && ros2 control list_controllers`。
+等 spawner 依次加载完后，可另开终端确认：
+`source scripts/env.sh && ros2 control list_controllers`，应全部 `active`。
+默认使用 SingleThreadedExecutor：`bash scripts/run_control.sh` 即 single；
+需要旧的 multi 行为时用 `bash scripts/run_control.sh control_executor:=multi`
+（或 `CONTROL_EXECUTOR=multi`）。详见 §1.3。
 
 **终端 C — 键盘控制**
 
@@ -199,38 +306,165 @@ cd ~/quadruped_ros2_control
 bash scripts/run_keyboard.sh
 ```
 
-按下面的顺序操作，Go2 就会站起来并小跑：
+按下面顺序操作，Go2 会站起来并小跑：
 
-1. `2` → 等约 **2 秒** → `2`：PASSIVE → FIXEDDOWN → FIXEDSTAND。
+1. `2` → 等约 **2–3 秒** → `2`：PASSIVE → FIXEDDOWN → FIXEDSTAND。
 2. `4`：进入 TROTTING。
-3. 连按 `W` 若干次加速（每次使 `ly` 增加 0.05，最大目标速度约 0.4 m/s）；`S` 减速；`A/D` 横向；
-   `J/L` 转向。
+3. 连按 `W` 若干次加速（每次让 `ly` 增 0.05，最大目标速度约 0.4 m/s）；`S` 减速；
+   `A/D` 横向；`J/L` 转向。
 4. 空格：速度清零（停止平移/转向）。
 5. `2`：TROTTING → FIXEDSTAND；`1`：回到 PASSIVE。
 
-> 松键后速度指令会保留（这是上游键盘节点的设计），所以停止请按空格或 `2`。
-> 第一次 `2` 后若时机太早，第二次 `2` 可能被忽略；等约 2–3 秒再按即可。
+> 松键后速度指令保留（上游键盘节点设计），停止请按空格或 `2`。
+> 第一次 `2` 后若时机太早，第二次 `2` 可能被忽略；等约 2–3 秒再按。
+> 转向输入有死区：|rx| 需大于约 0.4 才会进入步态转向（键盘每次 `J/L` 也走同样映射）。
+> 已知 TROTTING 大步/长时输入可能不稳，请先用小输入验证（见 §5.3 / todo.md）。
 
-停止：在终端 A/B/C 分别 `Ctrl+C`；MuJoCo 窗口也可以直接关闭。若后台仍有残留，
-见“常见问题”的清理命令。
+停止：在终端 A/B/C 分别 `Ctrl+C`；MuJoCo 窗口可直接关闭。若后台残留：
+`pgrep -af 'unitree_mujoco|ros2_control_node|ros2 launch'`，只结束确认属于本次测试的进程。
 
-### 3.5 不用脚本的等价命令
+### 4.4 不用脚本的等价命令
 
 ```bash
 cd ~/quadruped_ros2_control
-source scripts/env.sh                       # ROS2 Humble + install + FastDDS + /opt 库路径
+source scripts/env.sh    # ROS2 + install + FastDDS + Conan runenv（自动移除旧 /opt 路径）
 ros2 launch unitree_guide_controller mujoco.launch.py \
   pkg_description:=go2_description use_rviz:=false
 ```
 
-`run_mujoco.sh` 实际执行：
+`run_mujoco.sh` 实际进入 `~/quadruped_deps/unitree_mujoco/simulate` 并执行
+`./build/unitree_mujoco -r go2 -n lo -i 1`。构建/运行必须使用 v0.0.2 的 Conan
+环境；不要手工再 `export LD_LIBRARY_PATH=/opt/...`。
+
+## 5. 自动测试与验收
+
+### 5.1 完整 pytest 套件（新增）
 
 ```bash
-cd ~/quadruped_deps/unitree_mujoco/simulate
-./build/unitree_mujoco -r go2 -n lo -i 1
+cd ~/quadruped_ros2_control
+bash scripts/run_tests.sh                       # 全部 29 项（约 4–5 分钟）
+bash scripts/run_tests.sh -m "not integration"  # 17 项静态/契约测试（约 1 秒）
+bash scripts/run_tests.sh -k trotting -vv       # 按关键字选测
 ```
 
-## 4. 目录与脚本
+- 测试代码：[`tests/`](tests/README.md)。需要完成 `setup_env.sh` + `build.sh`，WSLg
+  `DISPLAY` 可用，并且**不能有另一个 `unitree_mujoco` 在跑**（Unitree domain 1 固定）。
+- `scripts/run_tests.sh` 自动 source `env.sh`，默认 `ROS_DOMAIN_ID=43`
+  （`QUADRUPED_TEST_ROS_DOMAIN_ID` 可覆盖）；不会碰手工会话的 ROS domain 0/42。
+- 会话 fixture 自行启动/停止 MuJoCo 4.2.0 + 控制栈，只在 `test_01` 中确认
+  `MuJoCo version 4.2.0`、Conan 链接与接口活性；日志/measurements 写入
+  `build/test_v002/`。
+- 为避开 v0.0.1 步态对前置物理状态的敏感性，**6 个 trot 方向测试各自重启**
+  MuJoCo + 控制器（每个方向从全新状态开始）。重启日志按 `mujoco_runN.log` /
+  `control_runN.log` 保存在 `build/test_v002/`，`measurements.jsonl` 记录每次
+  前进/后退/侧移/转向的位移、yaw、倾角、qdot、gyro。
+- 全套 29 项（17 静态 + 12 集成）：
+  - **静态/契约 17**：Go2 xacro/URDF 关节与 link（默认顺序 FL, FR, RL, RR）、
+    `<ros2_control>` 硬件的 12 关节命令/状态接口与 IMU/足力/里程计传感器接口、
+    控制器管理器与 `unitree_guide_controller` 参数契约（`joints`/`down_pos`/
+    `feet_names` 顺序与 `foot_force` 传感器顺序）、`imu_sensor_broadcaster`、
+    两个 plugin XML、`mujoco.launch.py` 的 `pkg_description`/`use_rviz`/
+    `control_executor` 默认值及 `USE_RVIZ=false` 系列、`CONTROL_EXECUTOR=multi`
+    覆盖、已加载 MuJoCo 4.2.0（`ctypes`）、外部 Go2 配置、4.2.0 patch 已干净应用。
+  - **集成 12**：启动/版本/ROS 图/话题频率（`test_01` 还断言默认 SingleThreadedExecutor
+    日志及 controller 实际 state/command interface 顺序为 FL, FR, RL, RR）；
+    PASSIVE→FIXEDDOWN→FIXEDSTAND；
+    FREE STAND 高度/俯仰/横滚/yaw 输入；SWING TEST 右前腿；BALANCE TEST 身体控制；
+    TROTTING 前进、后退、左右侧移、左右转向；真实 `keyboard_input` 节点经 PTY
+    输入 `2,2,4,W×10,Space,2` 并验证 FSM 与位移。
+- 阈值/安全包络：`test_08` 用 `lx=±0.35 × 1.8 s`，`test_09` 用 `rx=±0.45 × 1.2 s`；
+  这些是在本次 4.2.0 环境中反复跑通的安全输入。**不表示更大输入稳定**
+  （见 `todo.md` §1）。
+
+### 5.2 保留的 20 项 smoke 验收
+
+```bash
+bash scripts/verify_mujoco_sim.sh
+```
+
+自启停 MuJoCo + 无头控制栈，完成 PASSIVE→FIXEDDOWN→FIXEDSTAND→TROTTING→FIXEDSTAND，
+检查接口、话题频率、姿态、步态运动、位移、日志顺序与进程存活，共 **20 项**。
+日志与 `summary.json` 写入 `build/verify_v002/`（`ROS_DOMAIN_ID=42` 或
+`QUADRUPED_VERIFY_ROS_DOMAIN_ID`）。
+
+本次实测（2026-12-26 07:58 CST，20/20 PASS，约 33.4 s）：
+
+| 指标 | 实测 |
+|---|---|
+| `/joint_states` → 24.8 Hz，IMU → 23.8 Hz | 通过（阈值 > 20 Hz） |
+| 初始俯卧基座高度 → FIXEDSTAND 高度 | `z 0.117 → 0.386 m`；pitch `−0.030 rad` |
+| 12 关节 FIXEDSTAND 姿态 | 全部在 `stand_pos` 容差内；平均 \|q̇\| = 0.086 rad/s |
+| TROTTING 步态运动 | 平均 \|关节速度\| = 1.170 rad/s（阈值 > 0.5） |
+| 小跑前进位移 | **+0.362 m**（dx `+0.362`, dy `+0.016`）；trot 后 `z = 0.397 m` |
+| 回 FIXEDSTAND | 12 关节再次满足站立姿态；`z = 0.390 m` |
+| 控制器/日志 | 三个控制器 active；无 FATAL；FSM 五段顺序正确；进程存活 |
+
+### 5.3 本次 pytest 结果与已知限制
+
+- 最终全量运行：**29 passed, 1 warning**（246.78 s，约 4 分 06 秒）；warning 来自 ROS2 xacro
+  自身（Python 3.11 私有变量提示），不影响测试。原始输出、逐次运动测量与各会话
+  日志见 [`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)。
+- **TROTTING 稳定性**：完整套件多次运行中，较大/较长输入（如 `lx=±0.45 × 2.0 s`、
+  `rx=±0.45 × 2.0 s`）曾导致偶发倒地；同一输入不同运行结果不一致。当前测试改用
+  上面较小的安全包络，并在每个方向间重启，仅证明该包络下功能正确。根因/调参、
+  跌倒检测与安全停控列入 [todo.md](todo.md) §1。
+- 同时修复（测试发现）：TROTTING 进入/重新起步时清除 `d_yaw_cmd_past_` 并让步态
+  从 phase 0 开始（原先相位取决于控制器启动后的系统时间）；`WaveGenerator` 的
+  `switch_status_` 未初始化；sportmode 只读探针快速重复运行偶发 CycloneDDS 析构
+  断言（改为打印后 `_Exit`）。
+- **executor / CPU**：默认改为 SingleThreadedExecutor 后 29 项测试通过；A/B 对比
+  显示 CPU 基本持平，收益是线程数 45→22；详见 §1.3、§5.5 与
+  [`executor_cpu_comparison.md`](docs/validation/v0.0.2/executor_cpu_comparison.md)。
+- **关节顺序**：默认统一为 FL, FR, RL, RR；已同步 xacro、`ros2_control`、guide 参数、
+  foot_force、控制器内部（含 Estimator 协方差块、WaveGenerator bias）与硬件名称映射；
+  完整 29 项通过。`/joint_states.name` 顺序限制见 §1.4。
+
+### 5.4 Conan 最小验证
+
+```bash
+bash scripts/conan_verify.sh
+```
+
+构建并运行 `conan/verify`，检查 `find_package(mujoco 4.2.0)`/`unitree_sdk2` 的
+CMakeCache 指向 `build/conan`、`ldd`/`dladdr` 指向 `~/.conan2`，并实际运行 MuJoCo
+模型 step 与 `ChannelFactory::Init/Release`。本次 **PASS**（日志见验证目录）。
+
+### 5.5 Executor CPU 对比（追加）
+
+```bash
+bash scripts/run_executor_cpu_benchmark.sh --runs 3
+# 也可对正在运行的栈实时看 1 行/秒：
+python3 scripts/cpu_monitor.py --duration 30
+```
+
+- 同一 `quadruped_control_node` 二进制、`--executor single|multi` 两臂、3 trials/arm、
+  每 trial 8 s FIXEDSTAND + 8 s TROTTING（`ly=0.25`），每 1 s 打印一行
+  `controller / sim / rsp / launch / control / stack / host` CPU 与 `ctrl_threads`。
+- 结论：**single 线程数 45→22，但 CPU 基本持平**（stand stack 76.96% vs 75.43%，
+  trot 80.68% vs 80.83%，占单核；n=24；差异在 ±1–2 pp 噪声内）。1000 Hz
+  controller_manager 更新线程和 sim/rsp 才是 CPU 大头，executor 只处理轻量回调。
+- 完整表格、逐 trial 数据与解释：[`docs/validation/v0.0.2/executor_cpu_comparison.md`](docs/validation/v0.0.2/executor_cpu_comparison.md)；
+  原始日志：`docs/validation/v0.0.2/executor_cpu/`；复跑见脚本顶部注释。
+- 若要显著降低 CPU，下一步应评估 `controller_manager.update_rate`（1000 Hz）、
+  `robot_state_publisher` 发布频率与仿真端渲染设置；本次没有擅自改动这些控制参数。
+
+## 6. MuJoCo 4.2.0 详细说明
+
+- 官方 release：`mujoco-4.2.0-linux-x86_64.tar.gz`，sha256
+  `dcee29be206ff8a6505e976c92276943eefc5b7dc74a5ff3cd2522ef03df3152`；
+  官方 tar 已有 `lib/cmake/mujoco` 与 `libmujoco.so.4.2.0`（Conan recipe 从官方 tar
+  重打包 headers/lib/CMake config；不打包 filament/simulate/studio，因为
+  `unitree_mujoco` 只用 C++ SDK）。
+- `unitree_mujoco@ace9423` 的 4.2.0 适配点（补丁 2 文件 +19/−18）：
+  `MJDATA_POINTERS_PREAMBLE` 删除；删除 `mjOption::apirate` 的 API Rate UI 项；
+  `mjv_moveCamera` 两处去掉 `mjvScene*` 实参；`mjWARN_VGEOMFULL` 同步逻辑改用
+  `scn.status` + 一次 `mju_warning`；`!mjDISABLED(mjDSBL_ISLAND)`（4.2.0 语义）。
+- 4.2.0 `unitree_mujoco` 实测：WSLg 窗口 1706×960 可见；lowstate 探针 12 s 收到
+  10664 条（约 889 Hz）；foot_force/IMU 正常；E2E 配合 v0.0.1 控制栈，
+  FIXEDSTAND z=0.386 m、2.5 s 前进 +0.284 m、无 sim warning/error。
+- 模型兼容对比与详细数字见 [`docs/validation/v0.0.2/README.md`](docs/validation/v0.0.2/README.md)。
+
+## 7. 目录与脚本
 
 ```text
 controllers/unitree_guide_controller/   Unitree Guide FSM 控制器（本次主线）
@@ -240,166 +474,148 @@ commands/keyboard_input/                键盘遥控节点（/control_input）
 commands/control_input_msgs/            Inputs 消息定义
 libraries/controller_common/            FSM 基类与公共接口
 scripts/
-  env.sh                                source 后激活 Humble + 工作区 + FastDDS + /opt 库
-  setup_env.sh                          apt / SDK2 / MuJoCo / unitree_mujoco 安装（可重入）
-  build.sh                              构建 MuJoCo 核心 6 包
+  env.sh                                ROS2 + workspace + FastDDS + 自动 Conan runtime
+  setup_env.sh                          apt / pinned 源码 / 4.2.0 patch / Conan / unitree_mujoco
+  conan_install.sh                      创建 venv、conan create/install、生成 build/conan
+  conan_verify.sh                       Conan 最小消费者 + ldd/运行验证
+  conan_env.sh                          独立/备用 Conan runtime helper（通常不需要）
+  conan_colcon.sh                       可选：独立 colcon + Conan 构建封装
+  build.sh                              用 Conan toolchain 构建 MuJoCo 核心 6 包
   run_mujoco.sh                         启动 unitree_mujoco（Go2, lo:1）
-  run_control.sh                        启动 controller_manager + 控制器 + 广播器 + RViz
+  run_control.sh                        启动 controller_manager runner + 控制器 + 广播器 + RViz
   run_keyboard.sh                       启动真实 keyboard_input 节点
-  verify_mujoco_sim.sh / .py            自动端到端验收（启停 + 20 项检查 + 里程计探针）
-  tools/sportmode_probe/                只读 rt/sportmodestate DDS 探针（验收用）
-  patches/unitree_mujoco_mujoco_3.3.3.patch
-  patches/mujoco-3.3.3-cmake/           MuJoCo 二进制包缺失的 CMake config
-docs/validation/v0.0.1/                 本次验收摘要、日志和复现步骤
-docs/images/                            实测截图
+  cpu_monitor.py                        1 行/秒 CPU 监控（自动发现控制/仿真进程组）
+  run_executor_cpu_benchmark.sh         single/multi executor A/B 基准（1 s CPU 日志）
+  executor_cpu_benchmark.py             benchmark 实现（3 trials/arm，JSON/MD 汇总）
+  run_tests.sh                          完整 pytest（默认 ROS domain 43）
+  verify_mujoco_sim.sh / .py            保留的 20 项 smoke 验收（ROS domain 42）
+  tools/sportmode_probe/                只读 rt/sportmodestate DDS 探针
+  patches/unitree_mujoco_mujoco_4.2.0.patch   MuJoCo 4.2.0 兼容补丁
+tests/                                  pytest：17 静态/契约 + 12 MuJoCo 集成
+conan/                                  Conan 2 recipes / consumer / lock / profile / evidence / README
+docs/validation/v0.0.1/                 历史验收（MuJoCo 3.3.3）
+docs/validation/v0.0.2/                 本次验收摘要、pytest/verify/Conan 日志、测量
+docs/images/                            实测截图（v0.0.1）
 ```
 
-`source scripts/env.sh` 适合在交互终端里单独使用：它支持 bash 和 zsh，自动设置
-`RMW_IMPLEMENTATION=rmw_fastrtps_cpp`（仅当尚未设置时）、`LD_LIBRARY_PATH`
-（`/opt/mujoco/lib`、`/opt/unitree_robotics/lib` 优先）以及 `DISPLAY` 回退。
+`source scripts/env.sh` 支持 bash 与 zsh：设置 ROS2 + 工作区 + FastDDS、`DISPLAY`
+回退，并 source `build/conan/conanrun.sh`；若之前 shell 已带旧
+`/opt/unitree_robotics/lib`、`/opt/mujoco/lib`，会从 `LD_LIBRARY_PATH` 移除。
+`scripts/conan_env.sh` 是等价的备用 helper；正常流程只需 `source scripts/env.sh`。
 
-## 5. 自动验收
-
-```bash
-cd ~/quadruped_ros2_control
-bash scripts/verify_mujoco_sim.sh
-```
-
-脚本会自行：
-
-1. 检查没有其他 `unitree_mujoco` 在运行（Unitree domain 1 不能同时开两个实例）。
-2. 启动 MuJoCo 和 `use_rviz:=false` 的 ROS2 控制栈，等待三个控制器 active。
-3. 通过 `/control_input` 发送 FSM 指令，完成
-   PASSIVE → FIXEDDOWN → FIXEDSTAND → TROTTING → FIXEDSTAND。
-4. 采样 `/joint_states`、`/imu_sensor_broadcaster/imu` 和
-   `rt/sportmodestate`（只读探针），检查姿态、关节运动、实际位移和日志顺序。
-5. 结束后回收自己启动的全部进程；日志与 `summary.json` 写入
-   `build/verify_v001/`。
-
-最近一次结果（2026-12-25 23:44 CST，20/20 PASS，耗时约 35 s）：
-
-| 指标 | 实测 |
-|---|---|
-| `/joint_states` → 24.9 Hz，IMU → 23.9 Hz | 通过（阈值 > 20 Hz） |
-| 初始俯卧基座高度 → FIXEDSTAND 高度 | `z 0.117 → 0.386 m`；pitch `−0.030 rad` |
-| 12 个关节的 FIXEDSTAND 姿态 | 全部在 `stand_pos` 容差内；平均 \|q̇\| = 0.085 rad/s |
-| TROTTING 步态运动 | 平均 \|关节速度\| = 1.233 rad/s（阈值 > 0.5） |
-| 小跑前进位移 | **+0.359 m**（dx `+0.358`，dy `+0.021`）；trot 后 `z = 0.398 m` |
-| 返回 FIXEDSTAND | 12 关节再次满足站立姿态；`z = 0.390 m` |
-| 控制器 / 日志 | 三个控制器 active；无 FATAL；FSM 五段顺序正确；主进程存活 |
-
-另外手工验证了默认 RViz 启动（`rviz2` + Go2 模型可见，见
-[`docs/images/v0.0.1-04-rviz-fixed-stand.png`](docs/images/v0.0.1-04-rviz-fixed-stand.png)）
-以及**真实 `keyboard_input` 节点**：经伪终端发送 `2, 2, 4, W×10, Space, 2` 后，
-FSM 按预期切换，里程计从 `[-0.080, 0.000, 0.117]` 到 `[+0.620, +0.024, +0.390]`
-（前进约 0.700 m）。
-
-完整指标、日志和截图说明见 [`docs/validation/v0.0.1/README.md`](docs/validation/v0.0.1/README.md)。
-验收脚本使用 `ROS_DOMAIN_ID=42`（`QUADRUPED_VERIFY_ROS_DOMAIN_ID` 可覆盖），
-请先停掉自己手工启动的 `unitree_mujoco`。
-
-## 6. v0.0.1 相对上游的改动
-
-基于上游 `main@5434c58`，保留其 main 分支的 Go2 模型与 `hardware_unitree_sdk2`
-路线，主要改动：
-
-- **ROS2 Humble 兼容回移**
-  - `LoanedCommandInterface::set_value()` 在 Humble 返回 `void`：去掉 7 个文件中 41 处
-    `std::ignore = ...set_value(...)`。
-  - `LoanedStateInterface` 无 `get_optional()`：4 个文件 18 处改为 `get_value()`。
-  - `hardware_unitree_sdk2`：`CallbackReturn` 限定到 `hardware_interface::`，
-    `get_logger()` 改为 `rclcpp::get_logger("hardware_unitree_sdk2")`；补
-    `package.xml` 依赖；修正 CMake 导出变量、`ARCHIVE DESTINATION ib` → `lib`，
-    并内置 `/opt/unitree_robotics` 的 SDK 查找回退。
-  - `controller_common`：修正未定义的 `ament_export_dependencies` 变量。
-- **启动与验收**
-  - `mujoco.launch.py` 新增 `use_rviz` 启动参数（默认 `true`；`use_rviz:=false` 或
-    `USE_RVIZ=false` 可无头启动）；原有 `~/robot_description` 订阅方式保持不变。
-  - 新增 `scripts/`：环境安装、构建、运行、只读里程计探针和自动验收。
-  - `scripts/patches/`：MuJoCo 3.3.3 编译兼容补丁；官方 MuJoCo 二进制包缺少的
-    CMake config。
-  - `.gitignore` 增加 colcon 产物与 Python 缓存。
-  - 重写本 README，新增 `docs/validation/v0.0.1/` 实测记录和 `docs/images/` 截图。
-- **未改动/未验收**：OCS2、RL、Gazebo、qpoases、joystick 输入包、其他机型的描述包。
-
-## 7. 常见问题（Troubleshooting）
+## 8. 常见问题（Troubleshooting）
 
 **`ros2: command not found` / `ROS_DISTRO` 为空**
 先 `source scripts/env.sh`（或 `source /opt/ros/humble/setup.bash` + `source install/setup.bash`）。
 
 **`setup_env.sh` 报找不到 `/opt/ros/humble`**
-先安装 ROS2 Humble（Ubuntu 22.04 对应 Humble），再重跑脚本。不要安装 Jazzy 到本发行版。
+先安装 ROS2 Humble（Ubuntu 22.04 对应 Humble），再重跑。
 
-**`unitree_mujoco` 编译报 `mjDSBL_ISLAND`/`mjENBL_ISLAND`**
-这是固定版本 `ace9423` 与 MuJoCo 3.3.3 的已知兼容点。用 `bash scripts/setup_env.sh`
-会自动应用仓库里的 `scripts/patches/unitree_mujoco_mujoco_3.3.3.patch`；手工构建时需
-先 `git -C ~/quadruped_deps/unitree_mujoco apply .../scripts/patches/...patch`。
+**`build.sh` 说旧 build cache 不是 Conan toolchain**
+从 v0.0.1 升级的旧产物：`rm -rf build install log`，再
+`bash scripts/setup_env.sh && bash scripts/build.sh`（会重新生成 `build/conan`）。
 
-**`find_package(mujoco)` 失败**
-官方 MuJoCo 3.3.3 二进制 tar 没有 CMake config；运行 `setup_env.sh` 会把仓库里的
-`scripts/patches/mujoco-3.3.3-cmake/` 安装到 `/opt/mujoco/lib/cmake/mujoco/`。
-不要在 CMake 中误用 `/usr/local` 的旧 MuJoCo 3.3.5；构建后检查
-`unitree_mujoco` 的 `ldd` 应指向 `/opt/mujoco/lib/libmujoco.so.3.3.3`。
+**`find_package(mujoco)` / `unitree_sdk2` 找不到**
+确认执行过 `bash scripts/conan_install.sh`，且 `build/conan/conan_toolchain.cmake` 存在；
+`build.sh` 必须带 `-DCMAKE_TOOLCHAIN_FILE=.../build/conan/conan_toolchain.cmake`
+（脚本已带）。不要手动把 CMake 指到 `/opt` 或 `/usr/local`；必要时运行
+`bash scripts/conan_verify.sh` 检查 `*_DIR` 与 `ldd`。
 
-**窗口/进程启动成功，但 WSLg 下用 `xwd`/`scrot` 截图是黑的**
-WSLg 的 XWayland 下 XGetImage 抓不到 GL 帧缓冲，并不代表窗口未显示。Windows 侧
-WSLg 窗口可见即可；本次截图来自 Windows 侧 CUA 捕获。`xwininfo -root -tree`
-可看到标题为 `MuJoCo : go2 scene` 的窗口。
+**升级/修改 recipe 后 Conan 报错**
+`CONAN_RELOCK=1 bash scripts/conan_install.sh`；之后重新 `bash scripts/build.sh`
+（若清理了 `~/.conan2`，先重跑 `setup_env.sh` 或 `conan_install.sh`，再重新构建
+`unitree_mujoco`）。修改缓存/`CONAN_HOME` 后生成文件中的绝对路径会失效。
 
-**`selected interface "lo" is not multicast-capable: disabling multicast`**
-回环网卡上的预期提示，不影响仿真。`No real-time kernel detected` / FIFO scheduling
-警告同样不是错误；本分支未配置 PREEMPT_RT 实时内核，仅做功能验收。
+**运行时仍加载到 `/opt` 或 `/usr/local` 的旧库**
+`source scripts/env.sh` 后再查：
+`ldd install/hardware_unitree_sdk2/lib/libhardware_unitree_sdk2.so | grep -E 'ddsc|mujoco'`
+应指向 `~/.conan2/...`。若 shell 里额外 `export LD_LIBRARY_PATH=/opt/...` 或再
+source 了旧 `env.sh`，把它去掉；`LD_LIBRARY_PATH` 优先于 RUNPATH。本机旧
+`/opt`、`/usr/local`、`/etc/ld.so.conf.d/00-quadruped_ros2_control.conf` 未删除，
+可手工清理；新流程不再创建它们。
 
-**controller spawner 报 “already loaded” / 配置失败，或找不到 `/controller_manager`**
-通常是上一轮 `ros2 launch` 没有完全退出，同一个 controller_manager 节点残留。先在各终端 `Ctrl+C`，等几秒；必要时查看并结束残留（只处理确认属于本次测试的进程）：
+**`unitree_mujoco` 编译报 4.2.0 相关错误**
+确认使用的是 `scripts/setup_env.sh` 自动应用的
+`scripts/patches/unitree_mujoco_mujoco_4.2.0.patch`，且不要在 4.2.0 上套 v0.0.1 的
+3.3.3 patch。手工检查：
+`git -C ~/quadruped_deps/unitree_mujoco apply --reverse --check \
+ ~/quadruped_ros2_control/scripts/patches/unitree_mujoco_mujoco_4.2.0.patch`。
 
-```bash
-pgrep -af 'ros2 launch unitree_guide_controller|ros2_control_node|unitree_mujoco|rviz2'
-kill -INT <PID>                       # 对确认属于本次测试的 ros2 launch / ros2_control_node
-pkill -TERM -x unitree_mujoco         # MuJoCo 窗口/进程的兜底清理
-```
+**pytest 启动失败：已有 `unitree_mujoco` 在运行 / 控制器未 active**
+测试和 smoke 验收都需要独占 Unitree domain 1。先关闭手工仿真/控制栈；`pgrep -af
+'unitree_mujoco|ros2_control_node|ros2 launch'` 确认没有残留。不要同时跑
+`verify_mujoco_sim.sh` 与 `run_tests.sh`（两者 Unitree DDS 都用 domain 1）。
+
+**TROTTING 转向没反应**
+`|rx| < ~0.4` 时 `d_yaw_cmd` 低于 0.20 的步态起步阈值，FSM 仍在 TROTTING 但不会
+迈步转向。用 `J/L` 多按几次，或发送更大的 `rx`；这是当前实现的已知死区。
+
+**长时/大输入 TROTTING 偶发倒地**
+已知限制，见 [todo.md](todo.md) §1；测试只使用 §5.3 的安全包络。保持小输入并留出
+停止/站立时间；不要在没有跌倒保护的情况下做长时间高动态测试。
+
+**控制栈处于 FIXEDSTAND 时重启仿真器后倒地**
+已观察到启动瞬态；按流程先启动仿真器再启动控制栈（默认 PASSIVE），或重启后先发
+`command=1` 回 PASSIVE 再站起。见 todo.md。
+
+**窗口/WSLg 截图黑屏 / `selected interface "lo" is not multicast-capable` /
+`No real-time kernel detected`**
+均为 WSLg/回环/DDS 的预期提示，不影响仿真；WSLg 下 X11 `xwd`/`scrot` 抓不到 GL
+帧缓冲，Windows 侧可正常看到窗口。无实时内核、仅做功能验收。
+
+**controller spawner 报 “already loaded” / 找不到 `/controller_manager`**
+通常是上一轮 `ros2 launch` 没退出；先在各终端 `Ctrl+C`，必要时只结束确认属于本次
+测试的进程：
+`pgrep -af 'ros2 launch unitree_guide_controller|ros2_control_node|unitree_mujoco|rviz2'`；
+`kill -INT <PID>`（ros2 launch / ros2_control_node）/ `pkill -TERM -x unitree_mujoco`。
 
 **有两个 MuJoCo 实例 / 收不到状态**
-Unitree DDS 的 `domain_id` 固定用 1（`lo`）。同一 domain 同时开两个
-`unitree_mujoco` 会互相抢话题；`verify_mujoco_sim.sh` 会主动拒绝这种情况。
-只保留一个仿真器，或同时修改 `simulate/config.yaml` 和
-`go2_description/xacro/ros2_control.xacro` 中的 domain/interface。
+Unitree DDS 固定 `domain_id=1`、`lo`。同一 domain 同时开两个 `unitree_mujoco` 会互相
+抢话题；验收/测试脚本会主动拒绝。只保留一个仿真器，或同时修改
+`simulate/config.yaml` 与 `go2_description/xacro/ros2_control.xacro` 的 domain/interface。
 
-**键盘似乎没反应 / 机器人一直按旧速度走**
-`run_keyboard.sh` 需要在前台交互终端运行，且接受单字符输入（不是行输入）。
-每次 `W/S/A/D` 只把归一化输入改变 0.05，需要连续按几次；松键后速度保留，按 **空格** 归零；
-模式切换（`2`、`4`）后等待约 2 秒再操作。
+**`/joint_states` 的 name 顺序和 FL, FR, RL, RR 不一致**
+controller 收到的 state/command 接口与配置/xacro 默认顺序是 FL, FR, RL, RR（pytest
+日志 `Joint state interface order...` 可查）；但上游 `joint_state_broadcaster`
+2.54.1 用 `unordered_map` 生成 `/joint_states` 的 `joint_names_`，**该话题的 name
+数组顺序不保证**（请按 name 取值）。需要严格固定 `/joint_states` 顺序时需替换/包装
+broadcaster；本次未做。详见 §1.4。
 
-**验证脚本说已有 `unitree_mujoco` 在运行**
-脚本需要独占仿真器/Unitree domain 1。先关闭手工仿真（或 `pkill -TERM -x unitree_mujoco`）
-再运行 `bash scripts/verify_mujoco_sim.sh`。
+**想切回多线程 executor / 对比 CPU**
+默认 `bash scripts/run_control.sh` 使用 SingleThreadedExecutor；用
+`bash scripts/run_control.sh control_executor:=multi` 或 `CONTROL_EXECUTOR=multi`
+切回 multi。A/B 基准用 `bash scripts/run_executor_cpu_benchmark.sh --runs 3`；
+监控运行中栈用 `python3 scripts/cpu_monitor.py --duration 30`。实测 single 并非
+大幅降低 CPU（线程数减半，CPU 基本持平），详见 §1.3 / §5.5 与验证目录。
 
-## 8. 后续规划
+**键盘没反应 / 机器人一直按旧速度走**
+`run_keyboard.sh` 需前台交互终端（单字符输入）；每次 `W/S/A/D` 只改变 0.05；
+松键后速度保留，按空格归零；模式切换后等约 2 秒。
 
-v0.0.1 是可复现的基线，后续在这个分支上继续适配：
+## 9. 后续规划
 
-- **更多机型**：仓库中已有的 Go1、A1、Aliengo、B2、Lite3、X30、Cyberdog、MagicDog、
-  ANYmal C 描述包逐台接入 MuJoCo / 其他仿真器并留下同样格式的验证记录。
-- **更多仿真器**：Gazebo（现有可选包）、Isaac Sim 等；先补齐各自的依赖与启动脚本。
-- **更多控制器**：OCS2、RL（需要额外依赖/模型），保留各自可选、独立构建的边界。
-- **真实机器人**：Go2 SDK2 硬件参数（domain / network interface）与安全检查；
-  目前只建议在仿真中验证。
+- 提升 TROTTING 鲁棒性并加跌倒检测/安全停控；扩展更多极限输入与长时测试。
+- 接 CI（干净 Ubuntu/WSL 安装、pytest 自动门禁）、CI 缓存 Conan、故障注入与长时间稳定性。
+- 适配更多机型、OCS2/RL、Gazebo/Isaac 和真实 Go2；清理旧 `/opt` `/usr/local` 遗留。
+- 继续跟进 MuJoCo / unitree_mujoco 新版本与 4.2.0 补丁维护；其他未完成项见 [todo.md](todo.md)。
 
-## 9. 参考与许可
+## 10. 参考与许可
 
 - 上游仓库：[legubiao/quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control)；
   fork：[LsqyRobot/quadruped_ros2_control](https://github.com/LsqyRobot/quadruped_ros2_control)
 - 仿真器：[legubiao/unitree_mujoco](https://github.com/legubiao/unitree_mujoco)
 - SDK：[unitreerobotics/unitree_sdk2](https://github.com/unitreerobotics/unitree_sdk2)
-- [google-deepmind/mujoco](https://github.com/google-deepmind/mujoco) 3.3.3
+- [google-deepmind/mujoco](https://github.com/google-deepmind/mujoco) **4.2.0**
+- [Conan 2](https://docs.conan.io/2/)；本仓库 Conan recipes/锁文件/证据见 [`conan/`](conan/README.md)
 - 控制器来源：[unitreerobotics/unitree_guide](https://github.com/unitreerobotics/unitree_guide)，
-  以及 [legged_control](https://github.com/qiayuanl/legged_control)、
-  [rl_sar](https://github.com/fan-ziqi/rl_sar) 等参考项目。
-
-本仓库代码遵循根目录 [LICENSE](LICENSE)（Apache-2.0）；第三方代码、模型与外部依赖的
-许可与归属见 `LICENSES/`、各上游仓库及其许可证。原始论文与项目引用见上游 README。
+  以及 [legged_control](https://github.com/qiayuanl/legged_control)、[rl_sar](https://github.com/fan-ziqi/rl_sar) 等。
+- 许可：根目录 [LICENSE](LICENSE)（Apache-2.0）；第三方代码、模型与外部依赖归属见
+  `LICENSES/`、各上游仓库及 `conan/recipes/*/licenses/`；原始论文/项目引用见上游 README。
 
 ---
 
-**验证日期**：2026-12-25 · **分支**：`v0.0.1` · **基线**：上游 `main@5434c58`
-· **自动验收**：20/20 PASS · **验收详情**：[`docs/validation/v0.0.1/`](docs/validation/v0.0.1/README.md)
+**验证日期**：2026-12-26 · **分支**：`v0.0.2`（基于 `v0.0.1` 合并后的 main@36adc25）
+· **自动验收**：pytest **29/29 PASS** · smoke **20/20 PASS** · Conan verify **PASS**
+· **Executor A/B**：single 线程 45→22，CPU 与 multi 基本持平（见 §1.3）
+· **默认关节顺序**：**FL, FR, RL, RR**（xacro / ros2_control / guide / 内部一致；见 §1.4）
+· **验收详情**：[`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)

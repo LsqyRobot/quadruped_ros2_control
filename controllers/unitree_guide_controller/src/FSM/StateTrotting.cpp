@@ -33,11 +33,14 @@ StateTrotting::StateTrotting(CtrlInterfaces &ctrl_interfaces,
 
 void StateTrotting::enter() {
     pcd_ = estimator_->getPosition();
-    pcd_(2) = -estimator_->getFeetPos2Body()(2, 0);
+    // Use the FR foot height (leg index 1 in FL, FR, RL, RR).
+    pcd_(2) = -estimator_->getFeetPos2Body()(2, 1);
     v_cmd_body_.setZero();
     yaw_cmd_ = estimator_->getYaw();
     Rd = rotz(yaw_cmd_);
     w_cmd_global_.setZero();
+    d_yaw_cmd_ = 0.0;
+    d_yaw_cmd_past_ = 0.0;
 
     ctrl_interfaces_.control_inputs_.command = 0;
     gait_generator_.restart();
@@ -60,6 +63,12 @@ void StateTrotting::run(const rclcpp::Time &/*time*/, const rclcpp::Duration &/*
     calcQQd();
 
     if (checkStepOrNot()) {
+        if (wave_generator_->status_ != WaveStatus::WAVE_ALL) {
+            // Always begin a stepping burst at gait phase 0. Leaving the phase
+            // tied to arbitrary controller uptime could start with a foot
+            // abruptly lifted mid-swing and make lateral/yaw starts unstable.
+            wave_generator_->resetPhase();
+        }
         wave_generator_->status_ = WaveStatus::WAVE_ALL;
     } else {
         wave_generator_->status_ = WaveStatus::STANCE_ALL;

@@ -77,7 +77,7 @@ namespace unitree_guide_controller {
         std::vector<std::string> imu_interface_types_;
         std::vector<std::string> feet_names_;
 
-        // FR FL RR RL
+        // FL FR RL RR (v0.0.2 default joint order)
         std::vector<double> stand_pos_ = {
             0.0, 0.67, -1.3,
             0.0, 0.67, -1.3,

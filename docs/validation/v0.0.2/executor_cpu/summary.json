@@ -1,0 +1,2218 @@
+{
+  "started_at": "2026-12-25T23:25:41.599875+00:00",
+  "finished_at": "2026-12-25T23:29:19.843395+00:00",
+  "host_cores": 24,
+  "runs": 3,
+  "executors": [
+    "single",
+    "multi"
+  ],
+  "workload": {
+    "stand_seconds": 8,
+    "trot_seconds": 8,
+    "trot_input": "ly=0.25 (forward)",
+    "sample_interval_target_s": 1.0,
+    "phases": [
+      "stand",
+      "trot"
+    ]
+  },
+  "units": {
+    "process": "% of one logical CPU (top-style; 100% = one core)",
+    "host": "% of all logical CPUs",
+    "controller": "quadruped_control_node process (controller_manager)",
+    "sim": "unitree_mujoco process group",
+    "control": "controller_manager + robot_state_publisher + ros2 launch group",
+    "stack": "control + sim groups"
+  },
+  "trials": [
+    {
+      "id": "single_run1",
+      "executor": "single",
+      "run": 1,
+      "artifact_dir": "/home/lsqy_robot/quadruped_ros2_control/build/executor_cpu/single_run1",
+      "samples": [
+        {
+          "dt": 1.0075952150000376,
+          "controller_cpu": 35.728633348063944,
+          "sim_cpu": 32.75124723572528,
+          "robot_state_cpu": 8.932158337015986,
+          "launch_cpu": 0.0,
+          "control_cpu": 44.66079168507993,
+          "stack_cpu": 77.4120389208052,
+          "host_cpu": 2.933780385582563,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "stand",
+          "second": 1
+        },
+        {
+          "dt": 1.0071065770025598,
+          "controller_cpu": 33.76008138204581,
+          "sim_cpu": 31.774194241925464,
+          "robot_state_cpu": 6.950604990421196,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 40.71068637246701,
+          "stack_cpu": 72.48488061439247,
+          "host_cpu": 2.5608732157850533,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "stand",
+          "second": 2
+        },
+        {
+          "dt": 1.0081384479999542,
+          "controller_cpu": 36.70130831078241,
+          "sim_cpu": 33.72552655585411,
+          "robot_state_cpu": 9.919272516427679,
+          "launch_cpu": 3.552713678800501e-15,
+          "control_cpu": 46.62058082721009,
+          "stack_cpu": 80.34610738306421,
+          "host_cpu": 2.321654706627274,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "stand",
+          "second": 3
+        },
+        {
+          "dt": 1.008069641997281,
+          "controller_cpu": 37.69580832204299,
+          "sim_cpu": 34.719823454513275,
+          "robot_state_cpu": 9.919949558432366,
+          "launch_cpu": 0.0,
+          "control_cpu": 47.61575788047536,
+          "stack_cpu": 82.33558133498863,
+          "host_cpu": 2.4060785141409857,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "stand",
+          "second": 4
+        },
+        {
+          "dt": 1.0063828519996605,
+          "controller_cpu": 32.79070180342375,
+          "sim_cpu": 30.803386542610184,
+          "robot_state_cpu": 7.949261043254241,
+          "launch_cpu": 0.0,
+          "control_cpu": 40.73996284667799,
+          "stack_cpu": 71.54334938928818,
+          "host_cpu": 2.2727272727272707,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "stand",
+          "second": 5
+        },
+        {
+          "dt": 1.005395865002356,
+          "controller_cpu": 37.796057575700246,
+          "sim_cpu": 35.80679138750549,
+          "robot_state_cpu": 9.94633094097375,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 47.742388516674,
+          "stack_cpu": 83.54917990417948,
+          "host_cpu": 2.286198137171891,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "stand",
+          "second": 6
+        },
+        {
+          "dt": 1.0048764279999887,
+          "controller_cpu": 33.835006029219336,
+          "sim_cpu": 31.84471155691231,
+          "robot_state_cpu": 7.961177889228077,
+          "launch_cpu": 0.0,
+          "control_cpu": 41.79618391844741,
+          "stack_cpu": 73.64089547535971,
+          "host_cpu": 2.1105951878429674,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "stand",
+          "second": 7
+        },
+        {
+          "dt": 1.0075969979952788,
+          "controller_cpu": 35.72857012439082,
+          "sim_cpu": 33.74364956192467,
+          "robot_state_cpu": 8.932142531097705,
+          "launch_cpu": 0.0,
+          "control_cpu": 44.660712655488524,
+          "stack_cpu": 78.4043622174132,
+          "host_cpu": 2.281368821292773,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "stand",
+          "second": 8
+        },
+        {
+          "dt": 1.0093397390010068,
+          "controller_cpu": 37.64837401290716,
+          "sim_cpu": 30.71314722105584,
+          "robot_state_cpu": 7.9259734764015075,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 45.57434748930867,
+          "stack_cpu": 76.28749471036451,
+          "host_cpu": 2.354920100925151,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "trot",
+          "second": 1
+        },
+        {
+          "dt": 1.00743281099858,
+          "controller_cpu": 38.71225909482015,
+          "sim_cpu": 31.763904898313967,
+          "robot_state_cpu": 7.940976224578492,
+          "launch_cpu": 0.0,
+          "control_cpu": 46.65323531939864,
+          "stack_cpu": 78.41714021771261,
+          "host_cpu": 2.115059221658211,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "trot",
+          "second": 2
+        },
+        {
+          "dt": 1.0072035800039885,
+          "controller_cpu": 40.70676555760221,
+          "sim_cpu": 32.76398203416763,
+          "robot_state_cpu": 8.9356314638639,
+          "launch_cpu": 0.0,
+          "control_cpu": 49.64239702146611,
+          "stack_cpu": 82.40637905563375,
+          "host_cpu": 2.1177467174925857,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "trot",
+          "second": 3
+        },
+        {
+          "dt": 1.007351848995313,
+          "controller_cpu": 37.722668636484336,
+          "sim_cpu": 30.77375599292143,
+          "robot_state_cpu": 7.941614449786176,
+          "launch_cpu": 3.552713678800501e-15,
+          "control_cpu": 45.664283086270515,
+          "stack_cpu": 76.43803907919195,
+          "host_cpu": 2.1114864864864913,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "trot",
+          "second": 4
+        },
+        {
+          "dt": 1.0076981820020592,
+          "controller_cpu": 42.67150697301956,
+          "sim_cpu": 33.74026132750384,
+          "robot_state_cpu": 8.931245645515721,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 51.602752618535284,
+          "stack_cpu": 85.34301394603912,
+          "host_cpu": 2.6970080067425184,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "trot",
+          "second": 5
+        },
+        {
+          "dt": 1.0056953860039357,
+          "controller_cpu": 40.767811576535905,
+          "sim_cpu": 34.80179037021358,
+          "robot_state_cpu": 9.943368677203882,
+          "launch_cpu": 0.0,
+          "control_cpu": 50.71118025373978,
+          "stack_cpu": 85.51297062395336,
+          "host_cpu": 2.368866328257191,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "trot",
+          "second": 6
+        },
+        {
+          "dt": 1.0085492669968517,
+          "controller_cpu": 38.669404932621646,
+          "sim_cpu": 31.72874250881776,
+          "robot_state_cpu": 6.940662423803885,
+          "launch_cpu": 8.881784197001252e-16,
+          "control_cpu": 45.61006735642553,
+          "stack_cpu": 77.33880986524329,
+          "host_cpu": 2.441077441077444,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "trot",
+          "second": 7
+        },
+        {
+          "dt": 1.0080873140032054,
+          "controller_cpu": 43.647012901364704,
+          "sim_cpu": 34.71921480790374,
+          "robot_state_cpu": 9.91977565940107,
+          "launch_cpu": 0.0,
+          "control_cpu": 53.56678856076577,
+          "stack_cpu": 88.28600336866951,
+          "host_cpu": 2.864363942712722,
+          "controller_threads": 22,
+          "controller_pids": [
+            116074
+          ],
+          "executor": "single",
+          "run": 1,
+          "phase": "trot",
+          "second": 8
+        }
+      ],
+      "phases": {
+        "stand": {
+          "seconds": 8,
+          "valid": true,
+          "state": "fixed stand",
+          "roll": 1.0132961694019397e-06,
+          "pitch": -0.026661846385201138
+        },
+        "trot": {
+          "seconds": 8,
+          "valid": true,
+          "state": "trotting",
+          "roll": -0.01542370743160936,
+          "pitch": 0.0012360963152963829
+        }
+      },
+      "valid": true,
+      "end_state": "fixed stand"
+    },
+    {
+      "id": "multi_run1",
+      "executor": "multi",
+      "run": 1,
+      "artifact_dir": "/home/lsqy_robot/quadruped_ros2_control/build/executor_cpu/multi_run1",
+      "samples": [
+        {
+          "dt": 1.0056509519999963,
+          "controller_cpu": 31.820185658214463,
+          "sim_cpu": 29.831424054576054,
+          "robot_state_cpu": 6.960665612734414,
+          "launch_cpu": 2.6645352591003757e-15,
+          "control_cpu": 38.78085127094888,
+          "stack_cpu": 68.61227532552493,
+          "host_cpu": 2.150991142977643,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "stand",
+          "second": 1
+        },
+        {
+          "dt": 1.00693200299429,
+          "controller_cpu": 37.73839731680023,
+          "sim_cpu": 34.759050160210734,
+          "robot_state_cpu": 8.938041469768477,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 46.67643878656871,
+          "stack_cpu": 81.43548894677944,
+          "host_cpu": 2.858343841950395,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "stand",
+          "second": 2
+        },
+        {
+          "dt": 1.0054231070025708,
+          "controller_cpu": 35.80582120031577,
+          "sim_cpu": 32.822002766956125,
+          "robot_state_cpu": 8.951455300078942,
+          "launch_cpu": 0.0,
+          "control_cpu": 44.75727650039471,
+          "stack_cpu": 77.57927926735084,
+          "host_cpu": 2.8559428811423815,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "stand",
+          "second": 3
+        },
+        {
+          "dt": 1.0062245809967862,
+          "controller_cpu": 34.783487365542484,
+          "sim_cpu": 30.80823166662335,
+          "robot_state_cpu": 7.950511397838284,
+          "launch_cpu": 0.0,
+          "control_cpu": 42.73399876338077,
+          "stack_cpu": 73.54223043000411,
+          "host_cpu": 2.443133951137322,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "stand",
+          "second": 4
+        },
+        {
+          "dt": 1.0069292440020945,
+          "controller_cpu": 38.73161916024248,
+          "sim_cpu": 33.7660269602114,
+          "robot_state_cpu": 8.938065960055958,
+          "launch_cpu": 0.0,
+          "control_cpu": 47.66968512029844,
+          "stack_cpu": 81.43571208050983,
+          "host_cpu": 1.9940602460755241,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "stand",
+          "second": 5
+        },
+        {
+          "dt": 1.0050640670015127,
+          "controller_cpu": 31.838766353938148,
+          "sim_cpu": 28.85388200825644,
+          "robot_state_cpu": 6.9647301399239705,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 38.80349649386212,
+          "stack_cpu": 67.65737850211856,
+          "host_cpu": 1.8612521150592198,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "stand",
+          "second": 6
+        },
+        {
+          "dt": 1.0065948519986705,
+          "controller_cpu": 36.75758913979511,
+          "sim_cpu": 33.77724407440632,
+          "robot_state_cpu": 7.947586841036782,
+          "launch_cpu": 0.0,
+          "control_cpu": 44.70517598083189,
+          "stack_cpu": 78.48242005523821,
+          "host_cpu": 2.159187129551232,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "stand",
+          "second": 7
+        },
+        {
+          "dt": 1.0058674259998952,
+          "controller_cpu": 35.79000479532752,
+          "sim_cpu": 30.819170795976476,
+          "robot_state_cpu": 8.94750119883188,
+          "launch_cpu": 0.0,
+          "control_cpu": 44.7375059941594,
+          "stack_cpu": 75.55667679013587,
+          "host_cpu": 2.198731501057083,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "stand",
+          "second": 8
+        },
+        {
+          "dt": 1.007638410999789,
+          "controller_cpu": 39.69677968142521,
+          "sim_cpu": 31.757423745140162,
+          "robot_state_cpu": 7.9393559362850405,
+          "launch_cpu": 0.0,
+          "control_cpu": 47.63613561771025,
+          "stack_cpu": 79.39355936285041,
+          "host_cpu": 2.4462252214255575,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "trot",
+          "second": 1
+        },
+        {
+          "dt": 1.0060639660005108,
+          "controller_cpu": 42.740821113931204,
+          "sim_cpu": 32.80109527348209,
+          "robot_state_cpu": 8.945753256404206,
+          "launch_cpu": 0.0,
+          "control_cpu": 51.68657437033541,
+          "stack_cpu": 84.4876696438175,
+          "host_cpu": 2.700421940928266,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "trot",
+          "second": 2
+        },
+        {
+          "dt": 1.0067592509949463,
+          "controller_cpu": 38.73815905983244,
+          "sim_cpu": 32.77844228139668,
+          "robot_state_cpu": 7.9462890379143465,
+          "launch_cpu": 8.881784197001252e-16,
+          "control_cpu": 46.68444809774679,
+          "stack_cpu": 79.46289037914346,
+          "host_cpu": 2.115059221658211,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "trot",
+          "second": 3
+        },
+        {
+          "dt": 1.00629153400223,
+          "controller_cpu": 41.73740768041374,
+          "sim_cpu": 33.787425265096836,
+          "robot_state_cpu": 8.943730217231515,
+          "launch_cpu": 3.552713678800501e-15,
+          "control_cpu": 50.68113789764526,
+          "stack_cpu": 84.4685631627421,
+          "host_cpu": 2.0842194810718806,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "trot",
+          "second": 4
+        },
+        {
+          "dt": 1.005463512003189,
+          "controller_cpu": 37.793514678909084,
+          "sim_cpu": 30.831551448583728,
+          "robot_state_cpu": 6.961963230325358,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 44.75547790923444,
+          "stack_cpu": 75.58702935781817,
+          "host_cpu": 2.114164904862581,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "trot",
+          "second": 5
+        },
+        {
+          "dt": 1.0065655180005706,
+          "controller_cpu": 40.732569581205105,
+          "sim_cpu": 33.77822843319448,
+          "robot_state_cpu": 8.941295761727948,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 49.673865342933055,
+          "stack_cpu": 83.45209377612753,
+          "host_cpu": 2.904040404040409,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "trot",
+          "second": 6
+        },
+        {
+          "dt": 1.0063838869973551,
+          "controller_cpu": 39.746264339887155,
+          "sim_cpu": 32.7906680804069,
+          "robot_state_cpu": 8.94290947647461,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 48.689173816361766,
+          "stack_cpu": 81.47984189676868,
+          "host_cpu": 2.780117944397642,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "trot",
+          "second": 7
+        },
+        {
+          "dt": 1.0066977000024053,
+          "controller_cpu": 39.73387442914038,
+          "sim_cpu": 32.78044640404081,
+          "robot_state_cpu": 7.9467748858280745,
+          "launch_cpu": 2.6645352591003757e-15,
+          "control_cpu": 47.680649314968456,
+          "stack_cpu": 80.46109571900926,
+          "host_cpu": 1.9923696481560005,
+          "controller_threads": 45,
+          "controller_pids": [
+            116266
+          ],
+          "executor": "multi",
+          "run": 1,
+          "phase": "trot",
+          "second": 8
+        }
+      ],
+      "phases": {
+        "stand": {
+          "seconds": 8,
+          "valid": true,
+          "state": "fixed stand",
+          "roll": -7.874834301553557e-06,
+          "pitch": -0.026684539067240953
+        },
+        "trot": {
+          "seconds": 8,
+          "valid": true,
+          "state": "trotting",
+          "roll": -0.012642015125449924,
+          "pitch": 0.0009319589978640093
+        }
+      },
+      "valid": true,
+      "end_state": "fixed stand"
+    },
+    {
+      "id": "multi_run2",
+      "executor": "multi",
+      "run": 2,
+      "artifact_dir": "/home/lsqy_robot/quadruped_ros2_control/build/executor_cpu/multi_run2",
+      "samples": [
+        {
+          "dt": 1.0058327130027465,
+          "controller_cpu": 35.79123996924695,
+          "sim_cpu": 33.80283774873324,
+          "robot_state_cpu": 7.953608882054879,
+          "launch_cpu": 8.881784197001252e-16,
+          "control_cpu": 43.74484885130183,
+          "stack_cpu": 77.54768660003506,
+          "host_cpu": 2.3245984784446283,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "stand",
+          "second": 1
+        },
+        {
+          "dt": 1.0057292339988635,
+          "controller_cpu": 33.806315706677,
+          "sim_cpu": 32.81201230353943,
+          "robot_state_cpu": 8.948730628238028,
+          "launch_cpu": 0.0,
+          "control_cpu": 42.75504633491502,
+          "stack_cpu": 75.56705863845445,
+          "host_cpu": 2.44210526315789,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "stand",
+          "second": 2
+        },
+        {
+          "dt": 1.0047118229995249,
+          "controller_cpu": 30.854618498915244,
+          "sim_cpu": 30.854618498915244,
+          "robot_state_cpu": 7.9624821932684515,
+          "launch_cpu": 0.0,
+          "control_cpu": 38.81710069218369,
+          "stack_cpu": 69.67171919109893,
+          "host_cpu": 2.5662599915860285,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "stand",
+          "second": 3
+        },
+        {
+          "dt": 1.0053073699964443,
+          "controller_cpu": 34.81522273145554,
+          "sim_cpu": 34.81522273145554,
+          "robot_state_cpu": 8.952485845231426,
+          "launch_cpu": 3.552713678800501e-15,
+          "control_cpu": 43.76770857668697,
+          "stack_cpu": 78.58293130814252,
+          "host_cpu": 2.4884015183466945,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "stand",
+          "second": 4
+        },
+        {
+          "dt": 1.00506497900642,
+          "controller_cpu": 33.82865855460558,
+          "sim_cpu": 31.83873746315819,
+          "robot_state_cpu": 7.959684365789547,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 41.78834292039513,
+          "stack_cpu": 73.62708038355332,
+          "host_cpu": 2.2804054054054057,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "stand",
+          "second": 5
+        },
+        {
+          "dt": 1.005597265997494,
+          "controller_cpu": 36.79405389323344,
+          "sim_cpu": 34.80518611522082,
+          "robot_state_cpu": 7.955471112050473,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 44.749525005283914,
+          "stack_cpu": 79.55471112050473,
+          "host_cpu": 2.6149304091100833,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "stand",
+          "second": 6
+        },
+        {
+          "dt": 1.0038787559969933,
+          "controller_cpu": 30.880223149271274,
+          "sim_cpu": 30.880223149271274,
+          "robot_state_cpu": 7.969089844973231,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 38.84931299424451,
+          "stack_cpu": 69.72953614351579,
+          "host_cpu": 2.44210526315789,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "stand",
+          "second": 7
+        },
+        {
+          "dt": 1.0020619820061256,
+          "controller_cpu": 33.93003687449761,
+          "sim_cpu": 32.932094613482974,
+          "robot_state_cpu": 7.9835380881170845,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 41.913574962614696,
+          "stack_cpu": 74.84566957609766,
+          "host_cpu": 2.7391487568478756,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "stand",
+          "second": 8
+        },
+        {
+          "dt": 1.0035578050010372,
+          "controller_cpu": 40.85464713211774,
+          "sim_cpu": 35.87237309161558,
+          "robot_state_cpu": 9.964548081004327,
+          "launch_cpu": 3.552713678800501e-15,
+          "control_cpu": 50.81919521312207,
+          "stack_cpu": 86.69156830473764,
+          "host_cpu": 2.7883396704689534,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "trot",
+          "second": 1
+        },
+        {
+          "dt": 1.0046573979998357,
+          "controller_cpu": 37.823839326375236,
+          "sim_cpu": 30.856289976779795,
+          "robot_state_cpu": 7.962913542394786,
+          "launch_cpu": 8.881784197001252e-16,
+          "control_cpu": 45.78675286877002,
+          "stack_cpu": 76.64304284554981,
+          "host_cpu": 2.1195421788893554,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "trot",
+          "second": 2
+        },
+        {
+          "dt": 1.0040970769987325,
+          "controller_cpu": 41.82862490302122,
+          "sim_cpu": 35.85310705973247,
+          "robot_state_cpu": 7.967357124384995,
+          "launch_cpu": 8.881784197001252e-16,
+          "control_cpu": 49.79598202740622,
+          "stack_cpu": 85.64908908713869,
+          "host_cpu": 2.789518174133554,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "trot",
+          "second": 3
+        },
+        {
+          "dt": 1.004167346000031,
+          "controller_cpu": 36.84644810188725,
+          "sim_cpu": 31.867198358388972,
+          "robot_state_cpu": 7.966799589597243,
+          "launch_cpu": 8.881784197001252e-16,
+          "control_cpu": 44.81324769148449,
+          "stack_cpu": 76.68044604987347,
+          "host_cpu": 2.2410147991543394,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "trot",
+          "second": 4
+        },
+        {
+          "dt": 1.0073555830022087,
+          "controller_cpu": 37.722528808297355,
+          "sim_cpu": 32.75903817562666,
+          "robot_state_cpu": 7.941585012273128,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 45.664113820570485,
+          "stack_cpu": 78.42315199619713,
+          "host_cpu": 2.7719445611087745,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "trot",
+          "second": 5
+        },
+        {
+          "dt": 1.0130169819967705,
+          "controller_cpu": 43.43461243193678,
+          "sim_cpu": 36.524560454128654,
+          "robot_state_cpu": 8.884352542896158,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 52.31896497483294,
+          "stack_cpu": 88.84352542896158,
+          "host_cpu": 3.21503131524008,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "trot",
+          "second": 6
+        },
+        {
+          "dt": 1.0122589989987318,
+          "controller_cpu": 35.564020705777,
+          "sim_cpu": 30.624573385530198,
+          "robot_state_cpu": 7.903115712394889,
+          "launch_cpu": 3.552713678800501e-15,
+          "control_cpu": 43.46713641817189,
+          "stack_cpu": 74.09170980370209,
+          "host_cpu": 2.2222222222222254,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "trot",
+          "second": 7
+        },
+        {
+          "dt": 1.0133099900049274,
+          "controller_cpu": 37.50086387662597,
+          "sim_cpu": 32.56653968233308,
+          "robot_state_cpu": 7.894918710868624,
+          "launch_cpu": 0.0,
+          "control_cpu": 45.395782587494594,
+          "stack_cpu": 77.96232226982767,
+          "host_cpu": 2.2660511959714635,
+          "controller_threads": 45,
+          "controller_pids": [
+            116493
+          ],
+          "executor": "multi",
+          "run": 2,
+          "phase": "trot",
+          "second": 8
+        }
+      ],
+      "phases": {
+        "stand": {
+          "seconds": 8,
+          "valid": true,
+          "state": "fixed stand",
+          "roll": -1.2120866425808944e-06,
+          "pitch": -0.02669094603429835
+        },
+        "trot": {
+          "seconds": 8,
+          "valid": true,
+          "state": "trotting",
+          "roll": -0.017113185591855637,
+          "pitch": 0.002270873195557722
+        }
+      },
+      "valid": true,
+      "end_state": "fixed stand"
+    },
+    {
+      "id": "single_run2",
+      "executor": "single",
+      "run": 2,
+      "artifact_dir": "/home/lsqy_robot/quadruped_ros2_control/build/executor_cpu/single_run2",
+      "samples": [
+        {
+          "dt": 1.0052165820015944,
+          "controller_cpu": 36.8079881117016,
+          "sim_cpu": 32.8287461536798,
+          "robot_state_cpu": 8.953294405549036,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 45.761282517250635,
+          "stack_cpu": 78.59002867093044,
+          "host_cpu": 3.5058430717863076,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "stand",
+          "second": 1
+        },
+        {
+          "dt": 1.007164990005549,
+          "controller_cpu": 32.76523740148889,
+          "sim_cpu": 31.772351419625593,
+          "robot_state_cpu": 6.950201873043099,
+          "launch_cpu": 0.0,
+          "control_cpu": 39.71543927453199,
+          "stack_cpu": 71.48779069415758,
+          "host_cpu": 3.575883575883576,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "stand",
+          "second": 2
+        },
+        {
+          "dt": 1.007361365998804,
+          "controller_cpu": 33.751542542321765,
+          "sim_cpu": 31.766157686891074,
+          "robot_state_cpu": 7.941539421722768,
+          "launch_cpu": 0.0,
+          "control_cpu": 41.69308196404453,
+          "stack_cpu": 73.4592396509356,
+          "host_cpu": 3.3319450229071235,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "stand",
+          "second": 3
+        },
+        {
+          "dt": 1.008806983998511,
+          "controller_cpu": 35.685716466107586,
+          "sim_cpu": 31.7206368587623,
+          "robot_state_cpu": 8.921429116526896,
+          "launch_cpu": 0.0,
+          "control_cpu": 44.60714558263448,
+          "stack_cpu": 76.32778244139678,
+          "host_cpu": 3.534303534303529,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "stand",
+          "second": 4
+        },
+        {
+          "dt": 1.0097058510000352,
+          "controller_cpu": 35.65394809225359,
+          "sim_cpu": 30.702010857218376,
+          "robot_state_cpu": 7.923099576056355,
+          "launch_cpu": 0.0,
+          "control_cpu": 43.577047668309945,
+          "stack_cpu": 74.27905852552831,
+          "host_cpu": 3.486924034869243,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "stand",
+          "second": 5
+        },
+        {
+          "dt": 1.0097802559976117,
+          "controller_cpu": 35.651320954412824,
+          "sim_cpu": 33.670692012501,
+          "robot_state_cpu": 7.922515767647295,
+          "launch_cpu": 2.6645352591003757e-15,
+          "control_cpu": 43.57383672206012,
+          "stack_cpu": 77.24452873456113,
+          "host_cpu": 4.171829822387441,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "stand",
+          "second": 6
+        },
+        {
+          "dt": 1.0043039960000897,
+          "controller_cpu": 31.862862367817506,
+          "sim_cpu": 29.87143346982891,
+          "robot_state_cpu": 6.970001142960081,
+          "launch_cpu": 0.0,
+          "control_cpu": 38.832863510777585,
+          "stack_cpu": 68.7042969806065,
+          "host_cpu": 3.131524008350728,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "stand",
+          "second": 7
+        },
+        {
+          "dt": 1.006694340998365,
+          "controller_cpu": 36.75395648226862,
+          "sim_cpu": 34.767256131875726,
+          "robot_state_cpu": 9.933501751964494,
+          "launch_cpu": 0.0,
+          "control_cpu": 46.68745823423311,
+          "stack_cpu": 81.45471436610885,
+          "host_cpu": 3.945182724252494,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "stand",
+          "second": 8
+        },
+        {
+          "dt": 1.0057300530024804,
+          "controller_cpu": 36.78919595724634,
+          "sim_cpu": 30.8233803966118,
+          "robot_state_cpu": 6.9601181540736325,
+          "launch_cpu": 8.881784197001252e-16,
+          "control_cpu": 43.749314111319975,
+          "stack_cpu": 74.57269450793177,
+          "host_cpu": 3.8205980066445155,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "trot",
+          "second": 1
+        },
+        {
+          "dt": 1.010440578997077,
+          "controller_cpu": 41.566026615526,
+          "sim_cpu": 33.648688212568665,
+          "robot_state_cpu": 8.907005703327,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 50.473032318853,
+          "stack_cpu": 84.12172053142166,
+          "host_cpu": 4.414191419141911,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "trot",
+          "second": 2
+        },
+        {
+          "dt": 1.00968904599722,
+          "controller_cpu": 40.606561161120965,
+          "sim_cpu": 31.69292578428954,
+          "robot_state_cpu": 7.923231446072385,
+          "launch_cpu": 8.881784197001252e-16,
+          "control_cpu": 48.52979260719335,
+          "stack_cpu": 80.22271839148289,
+          "host_cpu": 4.376548307184147,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "trot",
+          "second": 3
+        },
+        {
+          "dt": 1.010064282003441,
+          "controller_cpu": 38.611403942177155,
+          "sim_cpu": 32.67118795107298,
+          "robot_state_cpu": 7.920287988138905,
+          "launch_cpu": 0.0,
+          "control_cpu": 46.53169193031606,
+          "stack_cpu": 79.20287988138904,
+          "host_cpu": 4.288659793814431,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "trot",
+          "second": 4
+        },
+        {
+          "dt": 1.0088822079997044,
+          "controller_cpu": 39.647839641564694,
+          "sim_cpu": 31.718271713251756,
+          "robot_state_cpu": 7.929567928312939,
+          "launch_cpu": 2.6645352591003757e-15,
+          "control_cpu": 47.577407569877636,
+          "stack_cpu": 79.29567928312939,
+          "host_cpu": 3.9751552795031064,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "trot",
+          "second": 5
+        },
+        {
+          "dt": 1.0058990559991798,
+          "controller_cpu": 39.76542155143708,
+          "sim_cpu": 32.80647277993559,
+          "robot_state_cpu": 7.953084310287416,
+          "launch_cpu": 0.0,
+          "control_cpu": 47.718505861724495,
+          "stack_cpu": 80.52497864166008,
+          "host_cpu": 4.311774461028195,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "trot",
+          "second": 6
+        },
+        {
+          "dt": 1.0060732319980161,
+          "controller_cpu": 38.76457375031016,
+          "sim_cpu": 31.806829743844233,
+          "robot_state_cpu": 7.951707435961058,
+          "launch_cpu": 0.0,
+          "control_cpu": 46.71628118627122,
+          "stack_cpu": 78.52311093011545,
+          "host_cpu": 4.423315419594875,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "trot",
+          "second": 7
+        },
+        {
+          "dt": 1.0051744550000876,
+          "controller_cpu": 43.773496014675544,
+          "sim_cpu": 35.81467855746181,
+          "robot_state_cpu": 8.953669639365453,
+          "launch_cpu": 0.0,
+          "control_cpu": 52.727165654040995,
+          "stack_cpu": 88.5418442115028,
+          "host_cpu": 4.291666666666671,
+          "controller_threads": 22,
+          "controller_pids": [
+            116720
+          ],
+          "executor": "single",
+          "run": 2,
+          "phase": "trot",
+          "second": 8
+        }
+      ],
+      "phases": {
+        "stand": {
+          "seconds": 8,
+          "valid": true,
+          "state": "fixed stand",
+          "roll": 3.1783251982860903e-06,
+          "pitch": -0.02666485334825643
+        },
+        "trot": {
+          "seconds": 8,
+          "valid": true,
+          "state": "trotting",
+          "roll": -0.014147947659583871,
+          "pitch": 0.0012761320431010352
+        }
+      },
+      "valid": true,
+      "end_state": "fixed stand"
+    },
+    {
+      "id": "single_run3",
+      "executor": "single",
+      "run": 3,
+      "artifact_dir": "/home/lsqy_robot/quadruped_ros2_control/build/executor_cpu/single_run3",
+      "samples": [
+        {
+          "dt": 1.0068320799982757,
+          "controller_cpu": 32.77607125912845,
+          "sim_cpu": 31.7828569785488,
+          "robot_state_cpu": 8.938928525216848,
+          "launch_cpu": 0.0,
+          "control_cpu": 41.714999784345295,
+          "stack_cpu": 73.49785676289409,
+          "host_cpu": 9.158512720156553,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "stand",
+          "second": 1
+        },
+        {
+          "dt": 1.0066560690029291,
+          "controller_cpu": 34.76857794605732,
+          "sim_cpu": 31.788414122109554,
+          "robot_state_cpu": 7.9471035305273885,
+          "launch_cpu": 0.0,
+          "control_cpu": 42.715681476584706,
+          "stack_cpu": 74.50409559869426,
+          "host_cpu": 9.75039001560063,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "stand",
+          "second": 2
+        },
+        {
+          "dt": 1.0074521899950923,
+          "controller_cpu": 38.711514439399835,
+          "sim_cpu": 36.72630857071266,
+          "robot_state_cpu": 9.926029343435856,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 48.63754378283569,
+          "stack_cpu": 85.36385235354835,
+          "host_cpu": 10.2952602952603,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "stand",
+          "second": 3
+        },
+        {
+          "dt": 1.0071221030011657,
+          "controller_cpu": 35.74541745506536,
+          "sim_cpu": 34.752489192424655,
+          "robot_state_cpu": 8.93635436376634,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 44.6817718188317,
+          "stack_cpu": 79.43426101125635,
+          "host_cpu": 10.625965996908814,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "stand",
+          "second": 4
+        },
+        {
+          "dt": 1.0065029620018322,
+          "controller_cpu": 36.760944971697604,
+          "sim_cpu": 33.78032781183023,
+          "robot_state_cpu": 9.935390532891246,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 46.69633550458885,
+          "stack_cpu": 80.47666331641909,
+          "host_cpu": 10.465116279069765,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "stand",
+          "second": 5
+        },
+        {
+          "dt": 1.006852065998828,
+          "controller_cpu": 36.748198915691624,
+          "sim_cpu": 33.76861521982473,
+          "robot_state_cpu": 8.938751087600664,
+          "launch_cpu": 0.0,
+          "control_cpu": 45.68695000329229,
+          "stack_cpu": 79.45556522311702,
+          "host_cpu": 10.595514307811293,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "stand",
+          "second": 6
+        },
+        {
+          "dt": 1.006775440000638,
+          "controller_cpu": 33.771185359843955,
+          "sim_cpu": 31.784645044559017,
+          "robot_state_cpu": 7.946161261139754,
+          "launch_cpu": 2.6645352591003757e-15,
+          "control_cpu": 41.71734662098371,
+          "stack_cpu": 73.50199166554273,
+          "host_cpu": 9.94174757281553,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "stand",
+          "second": 7
+        },
+        {
+          "dt": 1.0059305300019332,
+          "controller_cpu": 36.78186405171428,
+          "sim_cpu": 33.799550750223936,
+          "robot_state_cpu": 8.94693990447104,
+          "launch_cpu": 0.0,
+          "control_cpu": 45.72880395618532,
+          "stack_cpu": 79.52835470640926,
+          "host_cpu": 9.937646141855028,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "stand",
+          "second": 8
+        },
+        {
+          "dt": 1.0059686759996112,
+          "controller_cpu": 37.77453603338111,
+          "sim_cpu": 31.810135607057777,
+          "robot_state_cpu": 6.958467164043889,
+          "launch_cpu": 0.0,
+          "control_cpu": 44.733003197425,
+          "stack_cpu": 76.54313880448278,
+          "host_cpu": 9.18727915194346,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "trot",
+          "second": 1
+        },
+        {
+          "dt": 1.0066062359983334,
+          "controller_cpu": 38.74404767751168,
+          "sim_cpu": 31.7899878379583,
+          "robot_state_cpu": 8.940934079425771,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 47.684981756937454,
+          "stack_cpu": 79.47496959489575,
+          "host_cpu": 8.570300157977883,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "trot",
+          "second": 2
+        },
+        {
+          "dt": 1.0058976270011044,
+          "controller_cpu": 40.759614994056435,
+          "sim_cpu": 33.80065633653461,
+          "robot_state_cpu": 8.947232559670924,
+          "launch_cpu": 0.0,
+          "control_cpu": 49.70684755372736,
+          "stack_cpu": 83.50750389026197,
+          "host_cpu": 9.635722679200942,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "trot",
+          "second": 3
+        },
+        {
+          "dt": 1.004751585998747,
+          "controller_cpu": 37.820293622355514,
+          "sim_cpu": 31.848668313562538,
+          "robot_state_cpu": 7.962167078390634,
+          "launch_cpu": 8.881784197001252e-16,
+          "control_cpu": 45.78246070074615,
+          "stack_cpu": 77.63112901430868,
+          "host_cpu": 9.23379174852652,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "trot",
+          "second": 4
+        },
+        {
+          "dt": 1.0050921849979204,
+          "controller_cpu": 41.787211787033144,
+          "sim_cpu": 34.822676489194286,
+          "robot_state_cpu": 8.954402525792817,
+          "launch_cpu": 0.0,
+          "control_cpu": 50.74161431282596,
+          "stack_cpu": 85.56429080202025,
+          "host_cpu": 10.354223433242504,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "trot",
+          "second": 5
+        },
+        {
+          "dt": 1.005546509004489,
+          "controller_cpu": 36.795911147492056,
+          "sim_cpu": 30.829006637087943,
+          "robot_state_cpu": 6.961388595471471,
+          "launch_cpu": 0.0,
+          "control_cpu": 43.757299742963525,
+          "stack_cpu": 74.58630638005147,
+          "host_cpu": 9.5703125,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "trot",
+          "second": 6
+        },
+        {
+          "dt": 1.0073413829959463,
+          "controller_cpu": 40.70119692498028,
+          "sim_cpu": 31.76678784388705,
+          "robot_state_cpu": 8.934409081093234,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 49.635606006073516,
+          "stack_cpu": 81.40239384996056,
+          "host_cpu": 9.655981235340105,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "trot",
+          "second": 7
+        },
+        {
+          "dt": 1.006169520005642,
+          "controller_cpu": 39.75473238324264,
+          "sim_cpu": 32.79765421617518,
+          "robot_state_cpu": 9.93868309581066,
+          "launch_cpu": 0.0,
+          "control_cpu": 49.6934154790533,
+          "stack_cpu": 82.49106969522848,
+          "host_cpu": 9.992193598750976,
+          "controller_threads": 22,
+          "controller_pids": [
+            116924
+          ],
+          "executor": "single",
+          "run": 3,
+          "phase": "trot",
+          "second": 8
+        }
+      ],
+      "phases": {
+        "stand": {
+          "seconds": 8,
+          "valid": true,
+          "state": "fixed stand",
+          "roll": -5.810712711256959e-06,
+          "pitch": -0.026679443101080568
+        },
+        "trot": {
+          "seconds": 8,
+          "valid": true,
+          "state": "trotting",
+          "roll": -0.00885537016295368,
+          "pitch": 0.0009554704346734152
+        }
+      },
+      "valid": true,
+      "end_state": "fixed stand"
+    },
+    {
+      "id": "multi_run3",
+      "executor": "multi",
+      "run": 3,
+      "artifact_dir": "/home/lsqy_robot/quadruped_ros2_control/build/executor_cpu/multi_run3",
+      "samples": [
+        {
+          "dt": 1.0053239910048433,
+          "controller_cpu": 35.80935133559999,
+          "sim_cpu": 31.830534520533327,
+          "robot_state_cpu": 8.952337833899998,
+          "launch_cpu": 0.0,
+          "control_cpu": 44.76168916949999,
+          "stack_cpu": 76.59222369003331,
+          "host_cpu": 10.634184068058783,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "stand",
+          "second": 1
+        },
+        {
+          "dt": 1.0091934989977744,
+          "controller_cpu": 37.653829555717145,
+          "sim_cpu": 32.699378298385945,
+          "robot_state_cpu": 8.918012263196164,
+          "launch_cpu": 3.552713678800501e-15,
+          "control_cpu": 46.57184181891331,
+          "stack_cpu": 79.27122011729926,
+          "host_cpu": 9.976708074534157,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "stand",
+          "second": 2
+        },
+        {
+          "dt": 1.0085982140008127,
+          "controller_cpu": 33.71015289143929,
+          "sim_cpu": 31.727202721354626,
+          "robot_state_cpu": 6.940325595296325,
+          "launch_cpu": 0.0,
+          "control_cpu": 40.650478486735615,
+          "stack_cpu": 72.37768120809024,
+          "host_cpu": 11.030256606664112,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "stand",
+          "second": 3
+        },
+        {
+          "dt": 1.0102210039985948,
+          "controller_cpu": 34.64588427825708,
+          "sim_cpu": 32.66611946235668,
+          "robot_state_cpu": 7.919059263601619,
+          "launch_cpu": 0.0,
+          "control_cpu": 42.564943541858696,
+          "stack_cpu": 75.23106300421537,
+          "host_cpu": 11.558935361216726,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "stand",
+          "second": 4
+        },
+        {
+          "dt": 1.005613954999717,
+          "controller_cpu": 36.79344326522439,
+          "sim_cpu": 32.81577372303797,
+          "robot_state_cpu": 8.949756469919446,
+          "launch_cpu": 0.0,
+          "control_cpu": 45.74319973514383,
+          "stack_cpu": 78.55897345818181,
+          "host_cpu": 12.15343714394227,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "stand",
+          "second": 5
+        },
+        {
+          "dt": 1.0047809280004003,
+          "controller_cpu": 32.8429800769336,
+          "sim_cpu": 30.852496435907316,
+          "robot_state_cpu": 7.961934564105115,
+          "launch_cpu": 0.0,
+          "control_cpu": 40.804914641038714,
+          "stack_cpu": 71.65741107694603,
+          "host_cpu": 11.564885496183209,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "stand",
+          "second": 6
+        },
+        {
+          "dt": 1.005874209004105,
+          "controller_cpu": 34.79560335347773,
+          "sim_cpu": 31.813123066036788,
+          "robot_state_cpu": 7.953280766509197,
+          "launch_cpu": 0.0,
+          "control_cpu": 42.748884119986926,
+          "stack_cpu": 74.56200718602372,
+          "host_cpu": 11.459129106187927,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "stand",
+          "second": 7
+        },
+        {
+          "dt": 1.005231710994849,
+          "controller_cpu": 35.81263862475233,
+          "sim_cpu": 33.82304759004387,
+          "robot_state_cpu": 8.953159656188083,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 44.765798280940416,
+          "stack_cpu": 78.58884587098429,
+          "host_cpu": 11.730989682842951,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "stand",
+          "second": 8
+        },
+        {
+          "dt": 1.0086330830017687,
+          "controller_cpu": 39.65763236811246,
+          "sim_cpu": 31.726105894489965,
+          "robot_state_cpu": 7.931526473622491,
+          "launch_cpu": 0.0,
+          "control_cpu": 47.58915884173495,
+          "stack_cpu": 79.31526473622492,
+          "host_cpu": 12.476370510396972,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "trot",
+          "second": 1
+        },
+        {
+          "dt": 1.0081408400001237,
+          "controller_cpu": 41.6608457207178,
+          "sim_cpu": 33.725446535819174,
+          "robot_state_cpu": 8.927324083010957,
+          "launch_cpu": 1.7763568394002505e-15,
+          "control_cpu": 50.58816980372876,
+          "stack_cpu": 84.31361633954793,
+          "host_cpu": 10.22153128643607,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "trot",
+          "second": 2
+        },
+        {
+          "dt": 1.0066290350005147,
+          "controller_cpu": 38.74317016891934,
+          "sim_cpu": 30.79585321119229,
+          "robot_state_cpu": 6.953902338011164,
+          "launch_cpu": 0.0,
+          "control_cpu": 45.6970725069305,
+          "stack_cpu": 76.49292571812279,
+          "host_cpu": 9.883268482490271,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "trot",
+          "second": 3
+        },
+        {
+          "dt": 1.0092003039972042,
+          "controller_cpu": 41.61710993709367,
+          "sim_cpu": 34.680924947578056,
+          "robot_state_cpu": 8.917952129377214,
+          "launch_cpu": 0.0,
+          "control_cpu": 50.535062066470886,
+          "stack_cpu": 85.21598701404895,
+          "host_cpu": 10.461061604029442,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "trot",
+          "second": 4
+        },
+        {
+          "dt": 1.0064401409981656,
+          "controller_cpu": 38.75044169176385,
+          "sim_cpu": 31.79523420862675,
+          "robot_state_cpu": 7.948808552156687,
+          "launch_cpu": 0.0,
+          "control_cpu": 46.69925024392053,
+          "stack_cpu": 78.49448445254728,
+          "host_cpu": 11.901140684410649,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "trot",
+          "second": 5
+        },
+        {
+          "dt": 1.0078666740009794,
+          "controller_cpu": 39.68778910132029,
+          "sim_cpu": 32.74242600858924,
+          "robot_state_cpu": 7.937557820264058,
+          "launch_cpu": 2.6645352591003757e-15,
+          "control_cpu": 47.62534692158435,
+          "stack_cpu": 80.3677729301736,
+          "host_cpu": 11.847619047619052,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "trot",
+          "second": 6
+        },
+        {
+          "dt": 1.007260115002282,
+          "controller_cpu": 40.70448078836827,
+          "sim_cpu": 34.7477275022656,
+          "robot_state_cpu": 8.93512992915401,
+          "launch_cpu": 0.0,
+          "control_cpu": 49.63961071752228,
+          "stack_cpu": 84.38733821978788,
+          "host_cpu": 10.913999228692639,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "trot",
+          "second": 7
+        },
+        {
+          "dt": 1.006374158001563,
+          "controller_cpu": 38.75298236735867,
+          "sim_cpu": 31.797318865525064,
+          "robot_state_cpu": 6.955663501833607,
+          "launch_cpu": 0.0,
+          "control_cpu": 45.708645869192274,
+          "stack_cpu": 77.50596473471734,
+          "host_cpu": 11.780404117422794,
+          "controller_threads": 45,
+          "controller_pids": [
+            117128
+          ],
+          "executor": "multi",
+          "run": 3,
+          "phase": "trot",
+          "second": 8
+        }
+      ],
+      "phases": {
+        "stand": {
+          "seconds": 8,
+          "valid": true,
+          "state": "fixed stand",
+          "roll": -2.133761944373786e-06,
+          "pitch": -0.02665714018104821
+        },
+        "trot": {
+          "seconds": 8,
+          "valid": true,
+          "state": "trotting",
+          "roll": -0.019393476957592852,
+          "pitch": 0.0012256934639554976
+        }
+      },
+      "valid": true,
+      "end_state": "fixed stand"
+    }
+  ],
+  "summary": {
+    "single": {
+      "stand": {
+        "controller_cpu": {
+          "n": 24,
+          "mean": 35.37635473802667,
+          "stdev": 1.8374358796558912,
+          "median": 35.7071432952492,
+          "p95": 37.796057575700246,
+          "min": 31.862862367817506,
+          "max": 38.711514439399835
+        },
+        "sim_cpu": {
+          "n": 24,
+          "mean": 32.93549261739947,
+          "stdev": 1.6952490743886555,
+          "median": 32.78999669470254,
+          "p95": 35.80679138750549,
+          "min": 29.87143346982891,
+          "max": 36.72630857071266
+        },
+        "robot_state_cpu": {
+          "n": 24,
+          "mean": 8.647589142140424,
+          "stdev": 0.9914432615295821,
+          "median": 8.932150434056846,
+          "p95": 9.935390532891246,
+          "min": 6.950201873043099,
+          "max": 9.94633094097375
+        },
+        "control_cpu": {
+          "n": 24,
+          "mean": 44.02394388016709,
+          "stdev": 2.7162970997602494,
+          "median": 44.633929119061506,
+          "p95": 47.742388516674,
+          "min": 38.832863510777585,
+          "max": 48.63754378283569
+        },
+        "stack_cpu": {
+          "n": 24,
+          "mean": 76.95943649756656,
+          "stdev": 4.269466302210159,
+          "median": 77.32828382768317,
+          "p95": 83.54917990417948,
+          "min": 68.7042969806065,
+          "max": 85.36385235354835
+        },
+        "host_cpu": {
+          "n": 24,
+          "mean": 5.35945272355788,
+          "stdev": 3.4757643111002245,
+          "median": 3.520073303044918,
+          "p95": 10.595514307811293,
+          "min": 2.1105951878429674,
+          "max": 10.625965996908814
+        }
+      },
+      "trot": {
+        "controller_cpu": {
+          "n": 24,
+          "mean": 39.758661120394436,
+          "stdev": 1.9907042433737285,
+          "median": 39.70128601240367,
+          "p95": 43.647012901364704,
+          "min": 36.78919595724634,
+          "max": 43.773496014675544
+        },
+        "sim_cpu": {
+          "n": 24,
+          "mean": 32.56053364922466,
+          "stdev": 1.4438115044429938,
+          "median": 31.829401960310157,
+          "p95": 34.822676489194286,
+          "min": 30.71314722105584,
+          "max": 35.81467855746181
+        },
+        "robot_state_cpu": {
+          "n": 24,
+          "mean": 8.357316866908034,
+          "stdev": 0.923144084728655,
+          "median": 7.957625694339026,
+          "p95": 9.93868309581066,
+          "min": 6.940662423803885,
+          "max": 9.943368677203882
+        },
+        "control_cpu": {
+          "n": 24,
+          "mean": 48.11597798730247,
+          "stdev": 2.743330527197091,
+          "median": 47.70174380933098,
+          "p95": 52.727165654040995,
+          "min": 43.749314111319975,
+          "max": 53.56678856076577
+        },
+        "stack_cpu": {
+          "n": 24,
+          "mean": 80.67651163652714,
+          "stdev": 4.0651712222785585,
+          "median": 79.84884399318932,
+          "p95": 88.28600336866951,
+          "min": 74.57269450793177,
+          "max": 88.5418442115028
+        },
+        "host_cpu": {
+          "n": 24,
+          "mean": 5.382176754329691,
+          "stdev": 3.1112592196009605,
+          "median": 4.301720563847433,
+          "p95": 9.992193598750976,
+          "min": 2.1114864864864913,
+          "max": 10.354223433242504
+        }
+      }
+    },
+    "multi": {
+      "stand": {
+        "controller_cpu": {
+          "n": 24,
+          "mean": 34.83458848956168,
+          "stdev": 2.1398580994235923,
+          "median": 34.80541304246664,
+          "p95": 37.73839731680023,
+          "min": 30.854618498915244,
+          "max": 38.73161916024248
+        },
+        "sim_cpu": {
+          "n": 24,
+          "mean": 32.350235038693754,
+          "stdev": 1.5958968216117178,
+          "median": 32.682748880371314,
+          "p95": 34.80518611522082,
+          "min": 28.85388200825644,
+          "max": 34.81522273145554
+        },
+        "robot_state_cpu": {
+          "n": 24,
+          "mean": 8.242979803862823,
+          "stdev": 0.6856359028673832,
+          "median": 7.965786019120841,
+          "p95": 8.952485845231426,
+          "min": 6.940325595296325,
+          "max": 8.953159656188083
+        },
+        "control_cpu": {
+          "n": 24,
+          "mean": 43.07756829342451,
+          "stdev": 2.6243758478323027,
+          "median": 43.24994759310843,
+          "p95": 46.67643878656871,
+          "min": 38.78085127094888,
+          "max": 47.66968512029844
+        },
+        "stack_cpu": {
+          "n": 24,
+          "mean": 75.42780333211826,
+          "stdev": 3.942328784673996,
+          "median": 75.56186771429516,
+          "p95": 81.43548894677944,
+          "min": 67.65737850211856,
+          "max": 81.43571208050983
+        },
+        "host_cpu": {
+          "n": 24,
+          "mean": 5.355338476443226,
+          "stdev": 4.290913202203739,
+          "median": 2.590595200348056,
+          "p95": 11.730989682842951,
+          "min": 1.8612521150592198,
+          "max": 12.15343714394227
+        }
+      },
+      "trot": {
+        "controller_cpu": {
+          "n": 24,
+          "mean": 39.66955949976822,
+          "stdev": 1.951333139999613,
+          "median": 39.69228439137275,
+          "p95": 42.740821113931204,
+          "min": 35.564020705777,
+          "max": 43.43461243193678
+        },
+        "sim_cpu": {
+          "n": 24,
+          "mean": 32.926666595398466,
+          "stdev": 1.6675379820968186,
+          "median": 32.76874022851167,
+          "p95": 35.87237309161558,
+          "min": 30.624573385530198,
+          "max": 36.524560454128654
+        },
+        "robot_state_cpu": {
+          "n": 24,
+          "mean": 8.231730289393143,
+          "stdev": 0.7460168892190706,
+          "median": 7.955861047275737,
+          "p95": 8.945753256404206,
+          "min": 6.953902338011164,
+          "max": 9.964548081004327
+        },
+        "control_cpu": {
+          "n": 24,
+          "mean": 47.90128978916136,
+          "stdev": 2.4877832799384514,
+          "median": 47.6307412696473,
+          "p95": 51.68657437033541,
+          "min": 43.46713641817189,
+          "max": 52.31896497483294
+        },
+        "stack_cpu": {
+          "n": 24,
+          "mean": 80.82795638455983,
+          "stdev": 3.9743216149410023,
+          "median": 79.91533165465853,
+          "p95": 86.69156830473764,
+          "min": 74.09170980370209,
+          "max": 88.84352542896158
+        },
+        "host_cpu": {
+          "n": 24,
+          "mean": 5.376486576884466,
+          "stdev": 4.238795788887836,
+          "median": 2.7842288074332977,
+          "p95": 11.901140684410649,
+          "min": 1.9923696481560005,
+          "max": 12.476370510396972
+        }
+      }
+    }
+  },
+  "comparison": {
+    "stand": {
+      "controller_cpu": {
+        "single_minus_multi_pct_points": 0.5417662484649881,
+        "relative_to_multi_percent": 1.5552537634464392
+      },
+      "sim_cpu": {
+        "single_minus_multi_pct_points": 0.5852575787057148,
+        "relative_to_multi_percent": 1.8091292938233516
+      },
+      "robot_state_cpu": {
+        "single_minus_multi_pct_points": 0.40460933827760037,
+        "relative_to_multi_percent": 4.908532447064743
+      },
+      "control_cpu": {
+        "single_minus_multi_pct_points": 0.946375586742576,
+        "relative_to_multi_percent": 2.196910420514692
+      },
+      "stack_cpu": {
+        "single_minus_multi_pct_points": 1.531633165448298,
+        "relative_to_multi_percent": 2.0305949501198137
+      },
+      "host_cpu": {
+        "single_minus_multi_pct_points": 0.004114247114654468,
+        "relative_to_multi_percent": 0.0768251555480946
+      }
+    },
+    "trot": {
+      "controller_cpu": {
+        "single_minus_multi_pct_points": 0.08910162062621652,
+        "relative_to_multi_percent": 0.2246095538992237
+      },
+      "sim_cpu": {
+        "single_minus_multi_pct_points": -0.3661329461738063,
+        "relative_to_multi_percent": -1.1119648116003755
+      },
+      "robot_state_cpu": {
+        "single_minus_multi_pct_points": 0.12558657751489122,
+        "relative_to_multi_percent": 1.5256400914484975
+      },
+      "control_cpu": {
+        "single_minus_multi_pct_points": 0.21468819814111129,
+        "relative_to_multi_percent": 0.4481887629457711
+      },
+      "stack_cpu": {
+        "single_minus_multi_pct_points": -0.15144474803268793,
+        "relative_to_multi_percent": -0.18736679090604558
+      },
+      "host_cpu": {
+        "single_minus_multi_pct_points": 0.005690177445224265,
+        "relative_to_multi_percent": 0.10583449551773222
+      }
+    }
+  },
+  "threads": {
+    "single": {
+      "n": 48,
+      "mean": 22.0,
+      "stdev": 0.0,
+      "median": 22.0,
+      "p95": 22.0,
+      "min": 22.0,
+      "max": 22.0
+    },
+    "multi": {
+      "n": 48,
+      "mean": 45.0,
+      "stdev": 0.0,
+      "median": 45.0,
+      "p95": 45.0,
+      "min": 45.0,
+      "max": 45.0
+    }
+  }
+}

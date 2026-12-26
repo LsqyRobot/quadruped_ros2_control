@@ -1,0 +1,57 @@
+===== link.txt (conan target link line) =====
+-L/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib
+-L/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib
+-Wl,-rpath,/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib:/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib
+-ldl
+/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so
+-ldl
+-lm
+-lrt
+/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libunitree_sdk2.a
+/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so
+/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so
+-lpthread
+
+===== DT_RUNPATH of verify binary =====
+ 0x000000000000001d (RUNPATH)            Library runpath: [/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib:/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib]
+
+===== A) no LD_LIBRARY_PATH: ldd uses RUNPATH -> Conan cache =====
+	libmujoco.so.4.2.0 => /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0 (0x0000776e6a400000)
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x0000776e6a000000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x0000776e6a2ef000)
+
+===== B) LD_LIBRARY_PATH=/opt/... (legacy scripts/env.sh order), no conanrun =====
+(RUNPATH is searched AFTER LD_LIBRARY_PATH, so /opt wins for ddsc)
+	libmujoco.so.4.2.0 => /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0 (0x000076680d200000)
+	libddscxx.so.0 => /opt/unitree_robotics/lib/libddscxx.so.0 (0x000076680ce00000)
+	libddsc.so.0 => /opt/unitree_robotics/lib/libddsc.so.0 (0x000076680d97d000)
+
+===== C) source conanrun AFTER /opt LD_LIBRARY_PATH -> Conan dirs prepended, Conan wins =====
+LD_LIBRARY_PATH=/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib:/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib:/opt/unitree_robotics/lib:/opt/mujoco/lib
+	libmujoco.so.4.2.0 => /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0 (0x00007ee410600000)
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x00007ee410200000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x00007ee410dbf000)
+
+===== D) source /opt path AFTER conanrun -> /opt wins for ddsc (wrong order) =====
+LD_LIBRARY_PATH=/opt/mujoco/lib:/opt/unitree_robotics/lib:/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib:/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib
+	libmujoco.so.4.2.0 => /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0 (0x00007045df000000)
+	libddscxx.so.0 => /opt/unitree_robotics/lib/libddscxx.so.0 (0x00007045dec00000)
+	libddsc.so.0 => /opt/unitree_robotics/lib/libddsc.so.0 (0x00007045deeef000)
+
+===== E) run with /opt LD_LIBRARY_PATH only (uses /opt ddsc, Conan mujoco via RUNPATH) =====
+1798237693.920166 [0] conan_veri: selected interface "lo" is not multicast-capable: disabling multicast
+mujoco runtime version: 4.2.0
+mujoco library resolved -> /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0
+ddsc header version: 0.10.2
+ddsc library resolved -> /opt/unitree_robotics/lib/libddsc.so.0
+mujoco model compiled and stepped: nq=1 nbody=2 qpos[0]=0.000000
+unitree_sdk2 ChannelFactory Init/Release on lo OK
+
+===== F) run with conanrun (recommended) =====
+1798237693.978151 [0] conan_veri: selected interface "lo" is not multicast-capable: disabling multicast
+mujoco runtime version: 4.2.0
+mujoco library resolved -> /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0
+ddsc header version: 0.10.2
+ddsc library resolved -> /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0
+mujoco model compiled and stepped: nq=1 nbody=2 qpos[0]=0.000000
+unitree_sdk2 ChannelFactory Init/Release on lo OK

@@ -1,0 +1,117 @@
+diff --git a/simulate/src/mujoco/simulate.cc b/simulate/src/mujoco/simulate.cc
+index 99adccb..b16864f 100644
+--- a/simulate/src/mujoco/simulate.cc
++++ b/simulate/src/mujoco/simulate.cc
+@@ -655,7 +655,11 @@ void UpdateInfoText(mj::Simulate* sim, const mjModel* m, const mjData* d,
+     }
+ 
+     // add islands if enabled
+-    if (mjENABLED(mjDSBL_ISLAND)) {
++    // [MuJoCo 4.2.0 compat] mjDSBL_ISLAND exists again in 4.x and upstream
++    // simulate.cc checks it with !mjDISABLED(...). The old mjENABLED() test
++    // checked the enable-flag mask against a disable bit, so islands never
++    // appeared in the info text.
++    if (!mjDISABLED(mjDSBL_ISLAND)) {
+       mju::sprintf_arr(tmp, "\n%d", d->nisland);
+       mju::strcat_arr(content, tmp);
+       mju::strcat_arr(title, "\nIslands");
+@@ -675,9 +679,6 @@ void UpdateWatch(mj::Simulate* sim, const mjModel* m, const mjData* d) {
+   mju::strcpy_arr(sim->ui0.sect[SECT_WATCH].item[2].multi.name[0],
+                   "invalid field");
+ 
+-  // prepare symbols needed by xmacro
+-  MJDATA_POINTERS_PREAMBLE(m);
+-
+   // find specified field in mjData arrays, update value
+ #define X(TYPE, NAME, NR, NC)                                                                  \
+     if (!mju::strcmp_arr(#NAME, sim->field) &&                                                   \
+@@ -717,7 +718,7 @@ void MakePhysicsSection(mj::Simulate* sim) {
+       {mjITEM_EDITNUM, "Noslip Tol", 2, &(opt->noslip_tolerance), "1 0 1"},
+       {mjITEM_EDITINT, "CCD Iter", 2, &(opt->ccd_iterations), "1 0 1000"},
+       {mjITEM_EDITNUM, "CCD Tol", 2, &(opt->ccd_tolerance), "1 0 1"},
+-      {mjITEM_EDITNUM, "API Rate", 2, &(opt->apirate), "1 0 1000"},
++      // [MuJoCo 4.2.0 compat] mjOption::apirate was removed from the API.
+       {mjITEM_EDITINT, "SDF Iter", 2, &(opt->sdf_iterations), "1 1 20"},
+       {mjITEM_EDITINT, "SDF Init", 2, &(opt->sdf_initpoints), "1 1 100"},
+       {mjITEM_SEPARATOR, "Physical Parameters", mjPRESERVE},
+@@ -1806,8 +1807,9 @@ void UiEvent(mjuiState* state) {
+   // 3D scroll
+   if (state->type == mjEVENT_SCROLL && state->mouserect == 3 && model) {
+     // emulate vertical mouse motion = 2% of window height
++    // [MuJoCo 4.2.0 compat] mjv_moveCamera() dropped its mjvScene* argument.
+     mjv_moveCamera(model, mjMOUSE_ZOOM, 0, -zoom_increment * state->sy,
+-                   &sim->scn, &sim->cam);
++                   &sim->cam);
+     return;
+   }
+ 
+@@ -1871,8 +1873,9 @@ void UiEvent(mjuiState* state) {
+                       -state->dy / r.height,
+                       &sim->scn, &sim->pert);
+     } else {
++      // [MuJoCo 4.2.0 compat] mjv_moveCamera() dropped its mjvScene* argument.
+       mjv_moveCamera(model, action, state->dx / r.height, -state->dy / r.height,
+-                     &sim->scn, &sim->cam);
++                     &sim->cam);
+     }
+     return;
+   }
+@@ -1992,12 +1995,6 @@ void Simulate::Sync() {
+       pending_.ui_update_visualization = true;
+       m_->stat = m_passive_->stat;
+     }
+-
+-    // synchronize number of mjWARN_VGEOMFULL warnings
+-    if (d_passive_->warning[mjWARN_VGEOMFULL].number > warn_vgeomfull_prev_) {
+-      d_->warning[mjWARN_VGEOMFULL].number +=
+-          d_passive_->warning[mjWARN_VGEOMFULL].number - warn_vgeomfull_prev_;
+-    }
+   }
+ 
+   if (pending_.save_xml) {
+@@ -2179,7 +2176,6 @@ void Simulate::Sync() {
+     mjopt_prev_ = m_passive_->opt;
+     mjvis_prev_ = m_passive_->vis;
+     mjstat_prev_ = m_passive_->stat;
+-    warn_vgeomfull_prev_ = d_passive_->warning[mjWARN_VGEOMFULL].number;
+   }
+ 
+   // update settings
+@@ -2380,7 +2376,6 @@ void Simulate::LoadOnRenderThread() {
+     mjopt_prev_ = m_->opt;
+     opt_prev_ = opt;
+     cam_prev_ = cam;
+-    warn_vgeomfull_prev_ = d_->warning[mjWARN_VGEOMFULL].number;
+ 
+     // full copy on init
+     m_passive_ = mj_copyModel(nullptr, m_);
+@@ -2836,7 +2831,15 @@ void Simulate::RenderLoop() {
+         int nusergeom = user_scn_geoms_.size();
+         int ngeom = std::min(nusergeom, this->scn.maxgeom - this->scn.ngeom);
+         if (ngeom < nusergeom) {
+-          mj_warning(d_passive_, mjWARN_VGEOMFULL, this->scn.maxgeom);
++          // [MuJoCo 4.2.0 compat] mjWARN_VGEOMFULL was removed. Match upstream
++          // 4.2.0 simulate.cc: report once via mju_warning and scn.status.
++          if (!this->scn.status) {
++            mju_warning(
++                "Pre-allocated visual geom buffer is full. "
++                "Increase maxgeom above %d.",
++                this->scn.maxgeom);
++            this->scn.status = 1;
++          }
+         }
+         std::memcpy(this->scn.geoms + this->scn.ngeom, user_scn_geoms_.data(),
+                     ngeom * sizeof(mjvGeom));
+diff --git a/simulate/src/mujoco/simulate.h b/simulate/src/mujoco/simulate.h
+index e7460ed..d698796 100644
+--- a/simulate/src/mujoco/simulate.h
++++ b/simulate/src/mujoco/simulate.h
+@@ -156,8 +156,6 @@ public:
+   mjvOption opt_prev_;
+   mjvCamera cam_prev_;
+ 
+-  int warn_vgeomfull_prev_;
+-
+   // pending GUI-driven actions, to be applied at the next call to Sync
+   struct {
+     std::optional<std::string> save_xml;

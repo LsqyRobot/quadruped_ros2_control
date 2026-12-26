@@ -6,6 +6,7 @@
 /log/
 
 # Python / editor / local artifacts
+.pytest_cache/
 __pycache__/
 *.py[cod]
 *.swp

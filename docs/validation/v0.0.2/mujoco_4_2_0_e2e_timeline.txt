@@ -1,0 +1,28 @@
+2026-12-26T06:29:59+08:00 control stack processes:
+  27409       06:36 /usr/bin/python3 /opt/ros/humble/bin/ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description use_rviz:=false
+  27439       06:36 /opt/ros/humble/lib/controller_manager/ros2_control_node --ros-args --params-file /home/lsqy_robot/quadruped_ros2_control/install/go2_description/share/go2_description/config/robot_control.yaml -r ~/robot_description:=/robot_description
+2026-12-26T06:29:59+08:00 control log=/tmp/v001_control.log lines_before=97
+2026-12-26T06:29:59+08:00 started 4.2.0 unitree_mujoco pid=36898
+2026-12-26T06:30:00+08:00 window wid=6291463
+2026-12-26T06:30:01+08:00 RMW=rmw_fastrtps_cpp ROS_DOMAIN_ID=0
+2026-12-26T06:30:34+08:00 fsm probe rc=0
+2026-12-26T06:30:34+08:00 new control-stack log lines: 8
+[ros2_control_node-2] [INFO] [1798237801.688177464] [unitree_guide_controller]: Switched from fixed down to passive
+[ros2_control_node-2] [INFO] [1798237805.543145021] [unitree_guide_controller]: Switched from passive to fixed down
+[ros2_control_node-2] [INFO] [1798237808.678154379] [unitree_guide_controller]: Switched from fixed down to fixed stand
+[ros2_control_node-2] [INFO] [1798237813.573157463] [unitree_guide_controller]: Switched from fixed stand to trotting
+[ros2_control_node-2] [INFO] [1798237819.448459923] [unitree_guide_controller]: Switched from trotting to fixed stand
+[ros2_control_node-2] [INFO] [1798237824.033151618] [unitree_guide_controller]: Switched from fixed stand to passive
+[ros2_control_node-2] [INFO] [1798237826.163120264] [unitree_guide_controller]: Switched from passive to fixed down
+[ros2_control_node-2] [INFO] [1798237829.293148647] [unitree_guide_controller]: Switched from fixed down to fixed stand
+2026-12-26T06:30:34+08:00 sim alive after FSM test: Sl+ 00:35 378116 37.5
+2026-12-26T06:30:34+08:00 terminating sim pid=36898
+2026-12-26T06:30:35+08:00 sim exit rc=143
+2026-12-26T06:30:35+08:00 sim log warning/error lines:
+2026-12-26T06:30:35+08:00 === sim.log tail ===
+Sensor_index: 52, name: FR_touch, dim: 1
+Sensor_index: 53, name: FL_touch, dim: 1
+Sensor_index: 54, name: RR_touch, dim: 1
+Sensor_index: 55, name: RL_touch, dim: 1
+
+2026-12-26T06:30:35+08:00 e2e attempt2 finished

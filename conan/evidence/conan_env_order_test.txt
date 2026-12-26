@@ -1,0 +1,18 @@
+after env.sh: LD_LIBRARY_PATH=/opt/mujoco/lib:/opt/unitree_robotics/lib:/home/lsqy_robot/quadruped_ros2_control/install/unitree_guide_controller/lib:/home/lsqy_robot/quadruped_ros2_control/install/leg_pd_controller/lib:/home/lsqy_robot/quadruped_ros2_control/install/hardware_unitree_sdk2/lib:/home/lsqy_robot/quadruped_ros2_control/install/controller_common/lib:/home/lsqy_robot/quadruped_ros2_control/install/control_input_msgs/lib:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/x86_64-linux-gnu:/opt/ros/humble/lib
+conan_env.sh: removed legacy /opt/unitree_robotics/lib and /opt/mujoco/lib from LD_LIBRARY_PATH
+conan_env.sh: active; LD_LIBRARY_PATH starts with: /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib
+conan_env.sh: conan=/home/lsqy_robot/.local/venvs/conan/bin/conan RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+after conan_env.sh: LD_LIBRARY_PATH=/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib:/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib:/home/lsqy_robot/quadruped_ros2_control/install/unitree_guide_controller/lib:/home/lsqy_robot/quadruped_ros2_control/install/leg_pd_controller/lib:/home/lsqy_robot/quadruped_ros2_control/install/hardware_unitree_sdk2/lib:/home/lsqy_robot/quadruped_ros2_control/install/controller_common/lib:/home/lsqy_robot/quadruped_ros2_control/install/control_input_msgs/lib:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/x86_64-linux-gnu:/opt/ros/humble/lib
+--- ldd verify binary ---
+	libmujoco.so.4.2.0 => /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0 (0x0000717903000000)
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x0000717902c00000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x0000717902eef000)
+--- ldd installed hardware lib from /tmp probe ---
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x00007584f3600000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x00007584f3dc6000)
+conan_env.sh: active; LD_LIBRARY_PATH starts with: /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib
+conan_env.sh: conan=/home/lsqy_robot/.local/venvs/conan/bin/conan RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+LD_LIBRARY_PATH=/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib:/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib
+	libmujoco.so.4.2.0 => /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0 (0x00007810e7400000)
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x00007810e7000000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x00007810e7b92000)

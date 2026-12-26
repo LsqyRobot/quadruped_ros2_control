@@ -1,0 +1,51 @@
+==> [1/4] configure conan/verify with Conan toolchain
+-- Using Conan toolchain: /tmp/conan_probe/clean_ws/build/conan/conan_toolchain.cmake
+-- Conan toolchain: Defining architecture flag: -m64
+-- The CXX compiler identification is GNU 11.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Conan: Target declared 'mujoco::mujoco'
+-- Conan: Target declared 'unitree_sdk2'
+-- quadruped_conan_verify: mujoco_DIR=/tmp/conan_probe/clean_ws/build/conan
+-- quadruped_conan_verify: unitree_sdk2_DIR=/tmp/conan_probe/clean_ws/build/conan
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /tmp/conan_probe/clean_ws/build/conan_verify
+==> [2/4] build conan_verify
+[ 50%] Building CXX object CMakeFiles/conan_verify.dir/main.cpp.o
+[100%] Linking CXX executable conan_verify
+[100%] Built target conan_verify
+==> [3/4] CMakeCache evidence
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_TOOLCHAIN_FILE:FILEPATH=/tmp/conan_probe/clean_ws/build/conan/conan_toolchain.cmake
+mujoco_DIR:PATH=/tmp/conan_probe/clean_ws/build/conan
+unitree_sdk2_DIR:PATH=/tmp/conan_probe/clean_ws/build/conan
+ 0x0000000000000001 (NEEDED)             Shared library: [libmujoco.so.4.2.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libddscxx.so.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libddsc.so.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x000000000000001d (RUNPATH)            Library runpath: [/tmp/conan_probe/conan_home_clean/p/b/mujoc33cd2f09f7393/p/lib:/tmp/conan_probe/conan_home_clean/p/b/unitrd30ca9867f5eb/p/lib]
+==> [4/4] runtime library resolution (ldd) and smoke run
+--- ldd WITHOUT conanrun (build-tree RUNPATH should point into Conan cache) ---
+	libmujoco.so.4.2.0 => /tmp/conan_probe/conan_home_clean/p/b/mujoc33cd2f09f7393/p/lib/libmujoco.so.4.2.0 (0x0000766be8200000)
+	libddscxx.so.0 => /tmp/conan_probe/conan_home_clean/p/b/unitrd30ca9867f5eb/p/lib/libddscxx.so.0 (0x0000766be7e00000)
+	libddsc.so.0 => /tmp/conan_probe/conan_home_clean/p/b/unitrd30ca9867f5eb/p/lib/libddsc.so.0 (0x0000766be80ef000)
+--- ldd WITH conanrun ---
+	libmujoco.so.4.2.0 => /tmp/conan_probe/conan_home_clean/p/b/mujoc33cd2f09f7393/p/lib/libmujoco.so.4.2.0 (0x00007bc52a800000)
+	libddscxx.so.0 => /tmp/conan_probe/conan_home_clean/p/b/unitrd30ca9867f5eb/p/lib/libddscxx.so.0 (0x00007bc52a400000)
+	libddsc.so.0 => /tmp/conan_probe/conan_home_clean/p/b/unitrd30ca9867f5eb/p/lib/libddsc.so.0 (0x00007bc52afc1000)
+1798237987.071896 [0] conan_veri: selected interface "lo" is not multicast-capable: disabling multicast
+mujoco runtime version: 4.2.0
+mujoco library resolved -> /tmp/conan_probe/conan_home_clean/p/b/mujoc33cd2f09f7393/p/lib/libmujoco.so.4.2.0
+ddsc header version: 0.10.2
+ddsc library resolved -> /tmp/conan_probe/conan_home_clean/p/b/unitrd30ca9867f5eb/p/lib/libddsc.so.0
+mujoco model compiled and stepped: nq=1 nbody=2 qpos[0]=0.000000
+unitree_sdk2 ChannelFactory Init/Release on lo OK
+
+==> PASS: MuJoCo 4.2.0 + unitree_sdk2 + bundled CycloneDDS loaded from the Conan cache
+==> Evidence: /tmp/conan_probe/clean_ws/build/conan_verify/evidence

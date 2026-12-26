@@ -1,0 +1,5 @@
+# Conan build/test artifacts created by `conan create` test_package runs
+**/test_package/build/
+**/test_package/CMakeUserPresets.json
+# Local outputs if someone runs conan install with the repo root as output folder
+/build/

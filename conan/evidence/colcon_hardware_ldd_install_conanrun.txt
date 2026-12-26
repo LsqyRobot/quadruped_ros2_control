@@ -1,0 +1,4 @@
+===== ldd install lib with ROS env + conanrun AFTER =====
+LD_LIBRARY_PATH=/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib:/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib:/tmp/conan_probe/colcon_ws/install/hardware_unitree_sdk2/lib:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/x86_64-linux-gnu:/opt/ros/humble/lib
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x0000708de4c00000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x0000708de4eef000)

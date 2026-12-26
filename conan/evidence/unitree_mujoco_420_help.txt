@@ -1,0 +1,16 @@
+MuJoCo version 4.2.0
+Unitree Mujoco:
+  -h [ --help ]          Show help message
+  -i [ --domain_id ] arg DDS domain ID; -i 0
+  -n [ --network ] arg   DDS network interface; -n eth0
+  -r [ --robot ] arg     Robot type; -r go2
+  -s [ --scene ] arg     Robot scene file; -s scene_terrain.xml
+
+MuJoCo version 4.2.0
+Unitree Mujoco:
+  -h [ --help ]          Show help message
+  -i [ --domain_id ] arg DDS domain ID; -i 0
+  -n [ --network ] arg   DDS network interface; -n eth0
+  -r [ --robot ] arg     Robot type; -r go2
+  -s [ --scene ] arg     Robot scene file; -s scene_terrain.xml
+

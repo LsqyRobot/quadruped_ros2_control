@@ -1,0 +1,13 @@
+LD_LIBRARY_PATH=/home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib:/home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib
+	linux-vdso.so.1 (0x00007ffe27b91000)
+	libmujoco.so.4.2.0 => /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0 (0x0000759c48e00000)
+	libddscxx.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddscxx.so.0 (0x0000759c48a00000)
+	libddsc.so.0 => /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0 (0x0000759c48cef000)
+	libstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6 (0x0000759c48600000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x0000759c49594000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000759c48200000)
+	libdl.so.2 => /lib/x86_64-linux-gnu/libdl.so.2 (0x0000759c4958d000)
+	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x0000759c48919000)
+	libpthread.so.0 => /lib/x86_64-linux-gnu/libpthread.so.0 (0x0000759c49588000)
+	/lib64/ld-linux-x86-64.so.2 (0x0000759c4970e000)
+	librt.so.1 => /lib/x86_64-linux-gnu/librt.so.1 (0x0000759c49583000)
