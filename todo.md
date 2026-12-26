@@ -16,7 +16,20 @@
   （默认 500、可配置、patch/setup_env/launch 已接）；实测 IMU≈500 Hz、joint_states≈500 Hz。
 - 构建 9 包；RL pipeline probe 500/50/50；rl_inference gtest 4/4 suites、RL observation gtest 5/5。
 
-新遗留 / 待下一轮：
+v0.0.4 新遗留 / 待下一轮：
+- [ ] **模型驱动的站立足/趴下状态**：`RLModelManager` 已可从 `CtrlComponent` 共享，但
+  `StateFixedStand`/`StateFixedDown` 仍是旧 PD 实现；后续应把 stand/down 策略加入 model
+  folder 并绑定到相应 FSM 状态（本轮未改其行为）。
+- [ ] **`lin_vel` 观测源**：旧 Estimator 删除后没有 base linear velocity；`PolicyModelConfig`
+  会拒绝 `lin_vel/base_lin_vel`。若后续训练工程需要，需独立 odometry/状态源接入，而不是
+  恢复旧 KDL 估计器。
+- [ ] **模型热切换验收**：已做 `himloco→legged_gym→himloco` 运行切换（加载/推理/队列重置），
+  未验证切换后策略稳定性/恢复行为；`preload` 暂无 ROS 接口，loaded cache 无 unload；
+  模型 action 顺序与 dof 观测顺序目前共用 `joint_order`，如需分离需扩展 manifest。
+- [ ] **其它模型 ONNX/MNN 转换**：只有 himloco 有 `.onnx`/`.mnn` 资产；legged_gym/robot_lab
+  目前仅 Torch 可加载。
+- [ ] **策略质量/长时稳定性**：各模型均未完成类似 guide 的步态/姿态/耐久验收。
+
 - [ ] **OCS2 单命令未实跑**：OCS2 launch 已接入共享 bringup，但 OCS2 / qpOASES 等依赖本机未装、
   未构建/未验收；OCS2 的静态 URDF/config 旧关节顺序也未统一。
 - [x] **ONNX/MNN 的 Go2 策略资产**：已把 `himloco.pt` 转为 `himloco.onnx` / `himloco.mnn`，
@@ -93,8 +106,8 @@
 - [ ] **FSM 时序/命令语义**：下蹲/站立过渡依赖 `frequency_ * 1.2`、`percent_ < 1.5`、
   200 Hz 等常量；模式切换依赖重复按键和约 2 秒等待。应参数化时长，改用显式状态/
   命令边沿接口；本次 pytest 也需按这些时序等待。
-- [ ] **遗留调试输出**：`Estimator.cpp` 的 `dt:` 与 `QuadrupedRobot.cpp` 的
-  `robot_legs_.size(): 4` 仍为 stdout 打印，应移除或降级。
+- [x] **遗留调试输出**：v0.0.4 已删除 `Estimator.cpp`、`QuadrupedRobot.cpp` 等旧估计器栈，
+  相应 stdout 调试输出随之移除。
 - [ ] **键盘遥控体验**：松键后速度保留（须按空格归零）；`keyboard_input` 使用 10 kHz
   定时器 + 字符轮询，`reset_count_` 较脆；需要按键释放归零/平滑限速并降低轮询开销。
 - [ ] **控制参数与建模质量**：`robot_control.yaml` 未显式给出经充分验证的站立/步态
@@ -110,7 +123,8 @@
   旧静态 URDF）、`xacro/gazebo.xacro`、`config/gazebo.yaml` 等未验收路线仍可能为
   旧顺序，OCS2/RL/Gazebo 未适配。`/joint_states.name` 顺序由官方
   `joint_state_broadcaster` 的 `unordered_map` 决定，不保证；需要严格有序时需
-  替换/包装 broadcaster。Estimator 的 RInit_ 协方差块已按块置换以保留调参。
+  替换/包装 broadcaster。（v0.0.4 已删除旧 Estimator；RL 联合顺序改由模型 manifest 的
+  `joint_order` 适配。）
 
 - [ ] **补丁维护**：`scripts/patches/unitree_mujoco_mujoco_4.2.0.patch` 是本仓库维护的
   兼容补丁（simulate.cc / simulate.h，/opt/mujoco-4.2.0 已安装验证）；上游

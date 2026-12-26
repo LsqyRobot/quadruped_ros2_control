@@ -36,3 +36,37 @@ torque_limits: [ 23.5, 23.5, 23.5,
                  23.5, 23.5, 23.5,
                  23.5, 23.5, 23.5,
                  23.5, 23.5, 23.5 ]
+
+# robot_lab (Isaac Sim) was trained with FR, FL, RR, RL joint order; the old
+# gazebo.yaml RL block set controller `joints` to this order for the same policy.
+# Keep both action output and dof observations in this model order; StateRL maps
+# them to the controller's robot order.
+joint_order:
+  - FR_hip_joint
+  - FR_thigh_joint
+  - FR_calf_joint
+  - FL_hip_joint
+  - FL_thigh_joint
+  - FL_calf_joint
+  - RR_hip_joint
+  - RR_thigh_joint
+  - RR_calf_joint
+  - RL_hip_joint
+  - RL_thigh_joint
+  - RL_calf_joint
+
+# Old robot_lab stand pose (gazebo.yaml) uses 0.0 hip pitch/roll; its model-order
+# default pose is (0.0, 0.8, -1.5) for each of FR, FL, RR, RL.
+default_dof_pos:
+  - 0.0
+  - 0.8
+  - -1.5
+  - 0.0
+  - 0.8
+  - -1.5
+  - 0.0
+  - 0.8
+  - -1.5
+  - 0.0
+  - 0.8
+  - -1.5

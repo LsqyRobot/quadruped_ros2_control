@@ -1,6 +1,9 @@
 //
 // v0.0.3: RL state with decoupled 500 Hz proprioceptive observation, fixed
 // 50 Hz sampler/inference and backend-agnostic inference.
+// v0.0.4: policy models are owned by RLModelManager; this state consumes the
+// active model snapshot, adapts model-order actions/observations to the robot's
+// joint order and supports runtime policy switching at inference boundaries.
 //
 
 #ifndef STATERL_H
@@ -17,8 +20,9 @@
 #include <thread>
 #include <vector>
 
-#include <rl_inference/inference_backend.hpp>
 #include <rl_quadruped_controller/control/CtrlComponent.h>
+#include <rl_quadruped_controller/model/PolicyModelConfig.h>
+#include <rl_quadruped_controller/model/RLModelManager.h>
 #include <rl_quadruped_controller/observation/ObservationHistory.h>
 #include <rl_quadruped_controller/observation/ObservationQueue.h>
 #include <rl_quadruped_controller/observation/ProprioceptiveObservation.h>
@@ -30,39 +34,10 @@ struct CtrlComponent;
 using rl_quadruped_controller::kProprioceptiveJointCount;
 using rl_quadruped_controller::ProprioceptiveFrame;
 
-/** Model metadata loaded from <model_folder>/config.yaml. */
-struct ModelParams
-{
-  std::string model_name;
-  std::string framework = "isaacgym";
-  int decimation = 1;  // legacy model metadata; timing uses observation/inference_rate_hz
-  int num_observations = 0;
-  std::vector<std::string> observations;
-  std::vector<int> observations_history;
-  double action_scale = 1.0;
-  double hip_scale_reduction = 1.0;
-  std::vector<int> hip_scale_reduction_indices;
-  int num_of_dofs = 12;
-  double lin_vel_scale = 1.0;
-  double ang_vel_scale = 1.0;
-  double dof_pos_scale = 1.0;
-  double dof_vel_scale = 1.0;
-  double clip_obs = 100.0;
-  std::vector<float> clip_actions_upper;
-  std::vector<float> clip_actions_lower;
-  std::vector<float> torque_limits;
-  std::vector<float> rl_kd;
-  std::vector<float> rl_kp;
-  std::vector<float> commands_scale;
-  std::vector<float> default_dof_pos;
-};
-
 class StateRL final : public FSMState
 {
 public:
-  explicit StateRL(CtrlInterfaces& ctrl_interfaces,
-                   CtrlComponent& ctrl_component,
-                   const std::vector<double>& target_pos);
+  StateRL(CtrlInterfaces& ctrl_interfaces, CtrlComponent& ctrl_component);
 
   ~StateRL() override;
 
@@ -87,11 +62,16 @@ private:
     std::array<double, kProprioceptiveJointCount> kd{};
   };
 
-  void loadYaml(const std::string& config_path);
+  /// Install a new active model snapshot: rebuild history, reset last action and
+  /// robot-order default command from the model manifest.
+  void configureForModel(const std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel>& model);
+  /// Apply a pending model request (if requested) and detect active-model changes.
+  /// Returns true when the active model changed and per-model state was reset.
+  bool refreshActiveModel(bool apply_pending);
+
   void captureProprioceptiveFrame(ProprioceptiveFrame& frame);
-  [[nodiscard]] std::vector<float> computeObservation(const ProprioceptiveFrame& frame,
-                                                      const std::array<float, kProprioceptiveJointCount>& last_action) const;
-  [[nodiscard]] std::vector<float> clampObservation(std::vector<float> observation) const;
+  [[nodiscard]] std::vector<float> computeObservation(const ProprioceptiveFrame& frame) const;
+  [[nodiscard]] std::vector<float> clampObservation(std::vector<float> observation, double limit) const;
   void inferOnce(const ProprioceptiveFrame& frame);
   void setCommand() const;
   void resetCommandState();
@@ -104,17 +84,9 @@ private:
   void maybeLogStats(Clock::time_point now);
 
   std::shared_ptr<rclcpp_lifecycle::LifecycleNode> node_;
-  std::string robot_pkg_ = "go2_description";
-  std::string model_folder_ = "himloco";
-  std::string inference_backend_name_ = "torch";
-  std::string inference_model_ = "";
+  std::shared_ptr<rl_quadruped_controller::RLModelManager> model_manager_;
+  std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel> active_model_;
 
-  bool enable_estimator_;
-  std::shared_ptr<Estimator>& estimator_;
-
-  // Parameters
-  ModelParams params_;
-  std::vector<float> init_pos_;
   double observation_rate_hz_ = rl_quadruped_controller::kDefaultObservationRateHz;
   double inference_rate_hz_ = rl_quadruped_controller::kDefaultInferenceRateHz;
   std::size_t observation_queue_size_ = rl_quadruped_controller::kDefaultObservationQueueSize;
@@ -125,13 +97,14 @@ private:
   std::unique_ptr<rl_quadruped_controller::ObservationQueue<rl_quadruped_controller::ProprioceptiveFrame>>
   inference_queue_;
   std::unique_ptr<rl_quadruped_controller::ObservationHistory> history_;
-  std::unique_ptr<rl_inference::InferenceBackend> backend_;
 
   // Shared command/action state (controller thread writes commands, inference
-  // thread updates them; protected by command_mutex_).
+  // thread updates them; protected by command_mutex_). last_action_ is in the
+  // active model's joint order (same order as the policy's `actions` tensor).
   mutable std::mutex command_mutex_;
   CommandState command_;
   std::array<float, rl_quadruped_controller::kProprioceptiveJointCount> last_action_{};
+  std::string backend_name_{"?"};
 
   // Worker lifecycle
   std::atomic<bool> running_{false};
@@ -142,8 +115,12 @@ private:
   Clock::time_point next_sync_tick_{};
   Clock::time_point next_observation_tick_{};
 
-  // Diagnostics/rate counters
-  std::uint64_t observation_sequence_{0};
+  // Diagnostics/rate counters. observation_sequence_ is also used as a frame
+  // generation cutoff: frames captured before a model switch are dropped by
+  // min_valid_sequence_ (the sampler may still have copied an old frame while
+  // the queues were being cleared).
+  std::atomic<std::uint64_t> observation_sequence_{0};
+  std::atomic<std::uint64_t> min_valid_sequence_{0};
   std::atomic<std::uint64_t> observation_updates_{0};
   std::atomic<std::uint64_t> sampled_frames_{0};
   std::atomic<std::uint64_t> inference_runs_{0};

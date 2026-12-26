@@ -8,11 +8,14 @@ stats (500 Hz updates, ~50 Hz sampled/inference, 100-frame queues).
 
 Run through scripts/run_rl_pipeline_probe.sh (sources env.sh and sets ROS
 domain 43).  Artifacts/logs land in build/rl_pipeline_probe/.
+Use --switch-model <folder> (repeatable) to publish model requests on
+/rl_quadruped_controller/model_request after entering RL.
 """
 import os
 
 os.environ.setdefault('ROS_DOMAIN_ID', '43')
 
+import argparse
 import signal
 import subprocess
 import time
@@ -21,6 +24,7 @@ from pathlib import Path
 import rclpy
 from rclpy.node import Node
 from control_input_msgs.msg import Inputs
+from std_msgs.msg import String
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = Path(os.environ.get('RL_PROBE_ARTIFACTS', str(REPO / 'build' / 'rl_pipeline_probe')))
@@ -44,6 +48,16 @@ def stop_group(proc, sig=signal.SIGINT, timeout=10):
         proc.wait(timeout=5)
 
 
+def active_model_from_log(text):
+    marker = "RL policy model active: id='"
+    index = text.rfind(marker)
+    if index < 0:
+        return None
+    start = index + len(marker)
+    end = text.find("'", start)
+    return text[start:end] if end >= 0 else None
+
+
 def wait_log(path, needles, timeout, proc=None):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -59,6 +73,13 @@ def wait_log(path, needles, timeout, proc=None):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        '--switch-model', action='append', default=[],
+        help='model folder to request through /rl_quadruped_controller/model_request '
+             'after entering RL; repeat the option for multiple switches')
+    args = parser.parse_args()
+
     sim_log = (OUT / 'mujoco.log').open('w')
     ctrl_log = (OUT / 'control.log').open('w')
     sim = ctrl = None
@@ -85,6 +106,7 @@ def main():
 
         node = Node('rl_pipeline_probe')
         pub = node.create_publisher(Inputs, '/control_input', 10)
+        model_pub = node.create_publisher(String, '/rl_quadruped_controller/model_request', 10)
         msg = Inputs()
 
         def send_for(seconds, cmd, ly=0.0):
@@ -123,14 +145,52 @@ def main():
         send_for(0.3, 3)
         wait_transition('Switched from fixed stand to rl', timeout=8, cmd=3)
 
-        # Stay in RL with a small forward command for 6 s so at least two stats
-        # lines (2 s interval) are emitted.
-        send_for(6.0, 0, ly=0.15)
+        # Stay in RL with a small forward command. With --switch-model, publish
+        # the requested model folder on the model_request topic and wait for the
+        # manager/StateRL switch log, then keep running with the new policy.
+        if not args.switch_model:
+            send_for(6.0, 0, ly=0.15)
+        else:
+            send_for(2.2, 0, ly=0.15)
+            for target_model in args.switch_model:
+                log_path = OUT / 'control.log'
+                current_text = log_path.read_text(errors='replace')
+                request = String()
+                request.data = target_model
+                if active_model_from_log(current_text) == target_model:
+                    # Manager treats switching to the already-active model as a
+                    # no-op; publish once and treat it as a successful request.
+                    model_pub.publish(request)
+                    rclpy.spin_once(node, timeout_sec=0.01)
+                    time.sleep(0.2)
+                    print(f'--- model {target_model} is already active (no-op switch) ---')
+                    continue
+                before = current_text.count('Switched RL policy model')
+                deadline = time.monotonic() + 10.0
+                switched = False
+                while time.monotonic() < deadline:
+                    model_pub.publish(request)
+                    rclpy.spin_once(node, timeout_sec=0.01)
+                    time.sleep(0.05)
+                    current = log_path.read_text(errors='replace')
+                    if current.count('Switched RL policy model') > before:
+                        switched = True
+                        break
+                    if ('RL policy model switch failed' in current or
+                            'policy model switch rejected' in current):
+                        raise RuntimeError(
+                            f'model switch to {target_model} failed; log tail:\n{current[-2000:]}')
+                if not switched:
+                    raise RuntimeError(
+                        f'timeout waiting for model switch to {target_model}; '
+                        f'log tail:\n{log_path.read_text(errors="replace")[-2000:]}')
+                send_for(1.8, 0, ly=0.15)
         text = (OUT / 'control.log').read_text(errors='replace')
         lines = [line for line in text.splitlines()
                  if ('RL observation pipeline' in line or 'Switched from' in line
                      or 'RL inference failed' in line or 'Loaded RL model' in line
-                     or "requested backend" in line)]
+                     or "requested backend" in line or 'policy model' in line
+                     or 'model switch' in line)]
         print('--- RL pipeline log lines ---')
         for line in lines:
             print(line)

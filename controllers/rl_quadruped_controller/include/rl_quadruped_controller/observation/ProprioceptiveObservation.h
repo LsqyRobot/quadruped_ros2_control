@@ -33,7 +33,9 @@ inline constexpr std::size_t kProprioceptiveJointCount = 12;
 /**
  * One raw proprioceptive sample captured at the observation update rate
  * (default 500 Hz). Angles in rad, angular rates in rad/s, linear acceleration
- * in m/s^2, linear velocity in m/s; quaternion is [w, x, y, z].
+ * in m/s^2; quaternion is [w, x, y, z]. The legacy Kalman Estimator (and its
+ * base linear velocity output) was removed in v0.0.4; models requiring a
+ * `lin_vel` observation are rejected by PolicyModelConfig.
  */
 struct ProprioceptiveFrame
 {
@@ -46,10 +48,9 @@ struct ProprioceptiveFrame
   std::array<float, kProprioceptiveJointCount> joint_velocity{};
   /** Command input in policy convention: x forward, y left, yaw rate. */
   std::array<float, 3> commands_xyz{{0.0f, 0.0f, 0.0f}};
-  /** Last action after clipping + hip scale reduction, before action_scale. */
+  /** Last action after clipping + hip scale reduction, before action_scale;
+   *  expressed in the active policy's joint_order (model order). */
   std::array<float, kProprioceptiveJointCount> last_action{};
-  std::array<float, 3> base_linear_velocity_xyz{{0.0f, 0.0f, 0.0f}};
-  bool has_base_linear_velocity{false};
 };
 
 class ProprioceptiveObservation final : public ObservationSource

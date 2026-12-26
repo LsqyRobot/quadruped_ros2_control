@@ -1,37 +1,25 @@
 //
 // v0.0.3: RL state with a 500 Hz proprioceptive observation queue, a locked
 // 50 Hz sampler and a backend-agnostic 50 Hz inference worker.
+// v0.0.4: the active policy/model snapshot comes from RLModelManager. Model
+// manifests may use a different joint order than robot_control.yaml's `joints`;
+// PolicyModelConfig adapts observations and targets in both directions.
 //
 
 #include "rl_quadruped_controller/FSM/StateRL.h"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <rclcpp/logging.hpp>
-#include <yaml-cpp/yaml.h>
 
 #include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cmath>
-#include <filesystem>
+#include <sstream>
 #include <stdexcept>
-#include <tuple>
 #include <utility>
 
 namespace
 {
-template <typename T>
-std::vector<T> readVectorFromYaml(const YAML::Node& node)
-{
-  std::vector<T> values;
-  values.reserve(node.size());
-  for (const auto& value : node)
-  {
-    values.push_back(value.as<T>());
-  }
-  return values;
-}
-
 /**
  * Rotate a vector by the inverse of a unit quaternion (w, x, y, z).
  *
@@ -66,20 +54,28 @@ float clampValue(const float value, const float low, const float high)
   return std::max(low, std::min(high, value));
 }
 
+std::string toLower(std::string value)
+{
+  std::transform(value.begin(), value.end(), value.begin(),
+                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  return value;
+}
 }  // namespace
 
-StateRL::StateRL(CtrlInterfaces& ctrl_interfaces,
-                 CtrlComponent& ctrl_component,
-                 const std::vector<double>& target_pos)
+StateRL::StateRL(CtrlInterfaces& ctrl_interfaces, CtrlComponent& ctrl_component)
   : FSMState(FSMStateName::RL, "rl", ctrl_interfaces),
     node_(ctrl_component.node_),
-    enable_estimator_(ctrl_component.enable_estimator_),
-    estimator_(ctrl_component.estimator_)
+    model_manager_(ctrl_component.model_manager_)
 {
   if (!node_)
   {
     throw std::runtime_error("StateRL: CtrlComponent::node_ is null");
   }
+  if (!model_manager_)
+  {
+    throw std::runtime_error("StateRL: CtrlComponent::model_manager_ is null");
+  }
+
   auto get_or_declare = [this](const std::string& name, auto default_value) {
       using T = decltype(default_value);
       if (node_->has_parameter(name))
@@ -88,7 +84,6 @@ StateRL::StateRL(CtrlInterfaces& ctrl_interfaces,
       }
       return node_->declare_parameter<T>(name, default_value);
     };
-
   auto get_numeric_parameter = [this](const std::string& name, double default_value) {
       if (!node_->has_parameter(name))
       {
@@ -106,15 +101,11 @@ StateRL::StateRL(CtrlInterfaces& ctrl_interfaces,
       throw std::runtime_error("StateRL: parameter '" + name + "' must be numeric");
     };
 
-  robot_pkg_ = get_or_declare(std::string("robot_pkg"), robot_pkg_);
-  model_folder_ = get_or_declare(std::string("model_folder"), model_folder_);
   use_rl_thread_ = get_or_declare(std::string("use_rl_thread"), use_rl_thread_);
   observation_rate_hz_ = get_numeric_parameter("observation_rate_hz", observation_rate_hz_);
   inference_rate_hz_ = get_numeric_parameter("inference_rate_hz", inference_rate_hz_);
   observation_queue_size_ = static_cast<std::size_t>(
     get_or_declare(std::string("observation_queue_size"), static_cast<int>(observation_queue_size_)));
-  inference_backend_name_ = get_or_declare(std::string("inference_backend"), inference_backend_name_);
-  inference_model_ = get_or_declare(std::string("inference_model"), inference_model_);
 
   if (observation_rate_hz_ <= 0.0)
   {
@@ -128,28 +119,6 @@ StateRL::StateRL(CtrlInterfaces& ctrl_interfaces,
   {
     throw std::runtime_error("StateRL: observation_queue_size must be positive");
   }
-  if (target_pos.size() != rl_quadruped_controller::kProprioceptiveJointCount)
-  {
-    throw std::runtime_error("StateRL: expected 12 target joint positions, got " +
-                             std::to_string(target_pos.size()));
-  }
-
-  init_pos_.assign(target_pos.begin(), target_pos.end());
-
-  RCLCPP_INFO(node_->get_logger(), "Using robot model from %s", robot_pkg_.c_str());
-  const std::string package_share_directory =
-    ament_index_cpp::get_package_share_directory(robot_pkg_);
-  const std::string model_path = package_share_directory + "/config/" + model_folder_;
-
-  // read params from yaml
-  loadYaml(model_path);
-
-  if (!params_.observations_history.empty())
-  {
-    history_ = std::make_unique<rl_quadruped_controller::ObservationHistory>(
-      static_cast<std::size_t>(params_.num_observations),
-      params_.observations_history.size());
-  }
 
   observation_ = std::make_unique<rl_quadruped_controller::ProprioceptiveObservation>(
     observation_rate_hz_, observation_queue_size_);
@@ -157,58 +126,12 @@ StateRL::StateRL(CtrlInterfaces& ctrl_interfaces,
     std::make_unique<rl_quadruped_controller::ObservationQueue<
       rl_quadruped_controller::ProprioceptiveFrame>>(observation_queue_size_);
 
-  const auto available = rl_inference::availableInferenceBackends();
-  std::string available_text;
-  for (const auto& backend : available)
+  const auto active = model_manager_->activeModel();
+  if (!active)
   {
-    if (!available_text.empty()) available_text += ", ";
-    available_text += backend;
+    throw std::runtime_error("StateRL: RLModelManager has no active model");
   }
-  RCLCPP_INFO(node_->get_logger(),
-              "RL inference: requested backend '%s'; available: [%s]",
-              inference_backend_name_.c_str(), available_text.c_str());
-
-  backend_ = rl_inference::createInferenceBackend(inference_backend_name_);
-  std::string model_file = inference_model_;
-  if (model_file.empty())
-  {
-    model_file = params_.model_name;
-    if (inference_backend_name_ != "torch")
-    {
-      // For converted policies the .pt and .onnx/.mnn files share a stem, so
-      // `inference_backend: onnx|mnn` alone is enough when the converted asset
-      // sits next to the TorchScript model. An explicit inference_model always
-      // wins; if neither exists, fail with a clear message.
-      const std::string backend_suffix = "." + inference_backend_name_;
-      const auto dot = model_file.find_last_of('.');
-      const auto slash = model_file.find_last_of("/\\");
-      const bool has_extension = dot != std::string::npos &&
-                                 (slash == std::string::npos || dot > slash);
-      if (!has_extension || model_file.substr(dot) != backend_suffix)
-      {
-        const std::string converted =
-          (has_extension ? model_file.substr(0, dot) : model_file) + backend_suffix;
-        std::error_code ec;
-        if (std::filesystem::exists(std::filesystem::path(model_path) / converted, ec))
-        {
-          model_file = converted;
-        }
-        else
-        {
-          throw std::runtime_error(
-            "inference_model is empty and converted policy '" + converted +
-            "' was not found for backend '" + inference_backend_name_ +
-            "'; convert the .pt policy or set inference_model explicitly");
-        }
-      }
-    }
-  }
-  const std::string model_file_path = model_path + "/" + model_file;
-  RCLCPP_INFO(node_->get_logger(), "Loading RL model '%s' with backend '%s'",
-              model_file_path.c_str(), inference_backend_name_.c_str());
-  backend_->load(model_file_path);
-  RCLCPP_INFO(node_->get_logger(), "Loaded RL model '%s' (%zu inputs, %zu outputs)",
-              model_file_path.c_str(), backend_->inputNames().size(), backend_->outputNames().size());
+  configureForModel(active);
 
   RCLCPP_INFO(node_->get_logger(),
               "RL observation pipeline configured: observation_rate=%.1f Hz, inference_rate=%.1f Hz, "
@@ -236,11 +159,102 @@ StateRL::~StateRL()
   stopWorkers();
 }
 
+void StateRL::configureForModel(
+  const std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel>& model)
+{
+  if (!model || !model->backend)
+  {
+    throw std::runtime_error("StateRL: cannot configure a null/incomplete policy model");
+  }
+  active_model_ = model;
+  const auto& config = active_model_->config;
+
+  history_.reset();
+  if (!config.observations_history.empty())
+  {
+    history_ = std::make_unique<rl_quadruped_controller::ObservationHistory>(
+      static_cast<std::size_t>(config.num_observations), config.observations_history.size());
+  }
+  {
+    std::lock_guard<std::mutex> lock(command_mutex_);
+    last_action_.fill(0.0f);
+    backend_name_ = active_model_->backend_name;
+  }
+  resetCommandState();
+
+  RCLCPP_INFO(node_->get_logger(),
+              "Loaded RL model '%s' (%zu inputs, %zu outputs) with backend '%s'",
+              active_model_->model_file.c_str(), active_model_->backend->inputNames().size(),
+              active_model_->backend->outputNames().size(), active_model_->backend_name.c_str());
+
+  std::ostringstream joint_order;
+  for (std::size_t i = 0; i < config.joint_order.size(); ++i)
+  {
+    if (i != 0)
+    {
+      joint_order << ", ";
+    }
+    joint_order << config.joint_order[i];
+  }
+  RCLCPP_INFO(node_->get_logger(),
+              "RL policy model active: id='%s', backend='%s', file='%s', input='%s', output='%s', "
+              "obs=%d, history_steps=%zu, input_width=%zu, joint_order=[%s]",
+              config.id.c_str(), active_model_->backend_name.c_str(),
+              active_model_->model_file.c_str(), config.input_name.c_str(),
+              config.output_name.c_str(), config.num_observations, config.historySteps(),
+              config.modelInputSize(), joint_order.str().c_str());
+}
+
+bool StateRL::refreshActiveModel(const bool apply_pending)
+{
+  if (apply_pending && model_manager_->hasPending())
+  {
+    std::string error;
+    const bool applied = model_manager_->applyPending(&error);
+    if (!error.empty())
+    {
+      RCLCPP_ERROR(node_->get_logger(), "RL policy model switch failed: %s", error.c_str());
+    }
+    // If the pending load failed, keep the old active model; the manager
+    // already cleared the failed pending request and log above records why.
+    (void)applied;
+  }
+
+  const auto model = model_manager_->activeModel();
+  if (!model)
+  {
+    throw std::runtime_error("StateRL: RLModelManager has no active model");
+  }
+  if (active_model_ && active_model_.get() == model.get())
+  {
+    return false;
+  }
+
+  const std::string previous = active_model_ ? active_model_->config.id : std::string("<none>");
+  configureForModel(model);
+  // Drop any frames/observations captured with the old policy so the first
+  // inference for the new model starts from a clean state/action pair.
+  if (observation_)
+  {
+    observation_->reset();
+  }
+  if (inference_queue_)
+  {
+    inference_queue_->clear();
+  }
+  min_valid_sequence_.store(observation_sequence_.load());
+  RCLCPP_INFO(node_->get_logger(), "Switched RL policy model from '%s' to '%s'",
+              previous.c_str(), model->config.id.c_str());
+  return true;
+}
+
 void StateRL::enter()
 {
+  refreshActiveModel(true);
   enter_time_ = Clock::now();
   stats_time_ = enter_time_;
-  observation_sequence_ = 0;
+  observation_sequence_.store(0);
+  min_valid_sequence_.store(0);
   observation_updates_.store(0);
   sampled_frames_.store(0);
   inference_runs_.store(0);
@@ -254,7 +268,10 @@ void StateRL::enter()
   {
     history_->clear();
   }
-  last_action_.fill(0.0f);
+  {
+    std::lock_guard<std::mutex> lock(command_mutex_);
+    last_action_.fill(0.0f);
+  }
   resetCommandState();
 
   running_.store(true);
@@ -326,15 +343,14 @@ void StateRL::exit()
   {
     history_->clear();
   }
-  last_action_.fill(0.0f);
+  {
+    std::lock_guard<std::mutex> lock(command_mutex_);
+    last_action_.fill(0.0f);
+  }
 }
 
 FSMStateName StateRL::checkChange()
 {
-  if (enable_estimator_ && estimator_ && !estimator_->safety())
-  {
-    return FSMStateName::PASSIVE;
-  }
   switch (ctrl_interfaces_.control_inputs_.command)
   {
   case 1:
@@ -423,6 +439,18 @@ void StateRL::inferenceLoop()
     }
     try
     {
+      const bool switched = refreshActiveModel(true);
+      if (switched)
+      {
+        // The new policy starts from a cleared history/action state.
+        frame.last_action.fill(0.0f);
+      }
+      else if (frame.sequence < min_valid_sequence_.load())
+      {
+        // A frame sampled from the old model before the switch raced with the
+        // queue reset; ignore it and wait for a post-switch observation.
+        continue;
+      }
       inferOnce(frame);
       inference_runs_.fetch_add(1);
     }
@@ -448,6 +476,22 @@ void StateRL::runSynchronousInference()
   rl_quadruped_controller::ProprioceptiveFrame frame;
   if (!observation_ || !observation_->latest(frame))
   {
+    return;
+  }
+  try
+  {
+    if (refreshActiveModel(true))
+    {
+      frame.last_action.fill(0.0f);
+    }
+    else if (frame.sequence < min_valid_sequence_.load())
+    {
+      return;
+    }
+  }
+  catch (const std::exception& e)
+  {
+    RCLCPP_ERROR(node_->get_logger(), "RL policy model refresh failed: %s", e.what());
     return;
   }
   inference_queue_->push(frame);
@@ -478,6 +522,11 @@ void StateRL::maybeLogStats(const Clock::time_point now)
   const auto updates = observation_updates_.load();
   const auto samples = sampled_frames_.load();
   const auto inferences = inference_runs_.load();
+  std::string backend_name;
+  {
+    std::lock_guard<std::mutex> lock(command_mutex_);
+    backend_name = backend_name_;
+  }
   RCLCPP_INFO(node_->get_logger(),
               "RL observation pipeline stats: updates=%.1f Hz, sampled=%.1f Hz, inference=%.1f Hz, "
               "obs_queue=%zu/%zu, sampled_queue=%zu/%zu, obs_updates=%llu, obs_dropped=%llu, "
@@ -492,7 +541,7 @@ void StateRL::maybeLogStats(const Clock::time_point now)
               static_cast<unsigned long long>(updates),
               static_cast<unsigned long long>(observation_ ? observation_->droppedCount() : 0),
               static_cast<unsigned long long>(inferences),
-              inference_backend_name_.c_str());
+              backend_name.c_str());
 
   stats_time_ = now;
   last_stats_updates_ = updates;
@@ -504,7 +553,7 @@ void StateRL::captureProprioceptiveFrame(
   rl_quadruped_controller::ProprioceptiveFrame& frame)
 {
   frame.stamp = Clock::now();
-  frame.sequence = observation_sequence_++;
+  frame.sequence = observation_sequence_.fetch_add(1);
 
   const auto& imu = ctrl_interfaces_.imu_state_interface_;
   const auto& joint_pos = ctrl_interfaces_.joint_position_state_interface_;
@@ -540,39 +589,26 @@ void StateRL::captureProprioceptiveFrame(
     std::lock_guard<std::mutex> lock(command_mutex_);
     frame.last_action = last_action_;
   }
-
-  if (enable_estimator_ && estimator_)
-  {
-    const auto velocity = estimator_->getVelocity();
-    for (std::size_t i = 0; i < 3; ++i)
-    {
-      frame.base_linear_velocity_xyz[i] = static_cast<float>(velocity[i]);
-    }
-    frame.has_base_linear_velocity = true;
-  }
 }
 
 std::vector<float> StateRL::computeObservation(
-  const rl_quadruped_controller::ProprioceptiveFrame& frame,
-  const std::array<float, rl_quadruped_controller::kProprioceptiveJointCount>& last_action) const
+  const rl_quadruped_controller::ProprioceptiveFrame& frame) const
 {
-  std::vector<float> obs;
-  obs.reserve(static_cast<std::size_t>(params_.num_observations));
-
-  for (const auto& observation : params_.observations)
+  if (!active_model_)
   {
-    if (observation == "lin_vel")
+    throw std::runtime_error("StateRL: no active policy model while building an observation");
+  }
+  const auto& config = active_model_->config;
+  std::vector<float> obs;
+  obs.reserve(static_cast<std::size_t>(config.num_observations));
+
+  for (const auto& observation : config.observations)
+  {
+    if (observation == "ang_vel")
     {
       for (std::size_t i = 0; i < 3; ++i)
       {
-        obs.push_back(frame.base_linear_velocity_xyz[i] * static_cast<float>(params_.lin_vel_scale));
-      }
-    }
-    else if (observation == "ang_vel")
-    {
-      for (std::size_t i = 0; i < 3; ++i)
-      {
-        obs.push_back(frame.gyroscope_xyz[i] * static_cast<float>(params_.ang_vel_scale));
+        obs.push_back(frame.gyroscope_xyz[i] * static_cast<float>(config.ang_vel_scale));
       }
     }
     else if (observation == "gravity_vec")
@@ -584,28 +620,32 @@ std::vector<float> StateRL::computeObservation(
     {
       for (std::size_t i = 0; i < 3; ++i)
       {
-        obs.push_back(frame.commands_xyz[i] * params_.commands_scale[i]);
+        obs.push_back(frame.commands_xyz[i] * config.commands_scale[i]);
       }
     }
     else if (observation == "dof_pos")
     {
-      for (std::size_t i = 0; i < 12; ++i)
+      for (std::size_t m = 0; m < rl_quadruped_controller::kPolicyJointCount; ++m)
       {
+        const std::size_t robot_index =
+          static_cast<std::size_t>(config.model_to_robot[m]);
         obs.push_back(
-          (frame.joint_position[i] - params_.default_dof_pos[i]) *
-          static_cast<float>(params_.dof_pos_scale));
+          (frame.joint_position[robot_index] - config.default_dof_pos[m]) *
+          static_cast<float>(config.dof_pos_scale));
       }
     }
     else if (observation == "dof_vel")
     {
-      for (std::size_t i = 0; i < 12; ++i)
+      for (std::size_t m = 0; m < rl_quadruped_controller::kPolicyJointCount; ++m)
       {
-        obs.push_back(frame.joint_velocity[i] * static_cast<float>(params_.dof_vel_scale));
+        const std::size_t robot_index =
+          static_cast<std::size_t>(config.model_to_robot[m]);
+        obs.push_back(frame.joint_velocity[robot_index] * static_cast<float>(config.dof_vel_scale));
       }
     }
     else if (observation == "actions")
     {
-      obs.insert(obs.end(), last_action.begin(), last_action.end());
+      obs.insert(obs.end(), frame.last_action.begin(), frame.last_action.end());
     }
     else
     {
@@ -615,9 +655,10 @@ std::vector<float> StateRL::computeObservation(
   return obs;
 }
 
-std::vector<float> StateRL::clampObservation(std::vector<float> observation) const
+std::vector<float> StateRL::clampObservation(
+  std::vector<float> observation, const double limit_value) const
 {
-  const float limit = static_cast<float>(params_.clip_obs);
+  const float limit = static_cast<float>(limit_value);
   for (auto& value : observation)
   {
     value = clampValue(value, -limit, limit);
@@ -627,38 +668,50 @@ std::vector<float> StateRL::clampObservation(std::vector<float> observation) con
 
 void StateRL::inferOnce(const rl_quadruped_controller::ProprioceptiveFrame& frame)
 {
+  if (!active_model_ || !active_model_->backend)
+  {
+    throw std::runtime_error("StateRL: no active policy model/backend");
+  }
+  const auto& config = active_model_->config;
   // The sampled frame captured state and last_action together at the same
   // controller tick. Using the frame's action avoids a time skew between the
   // state/action pair when inference overlaps the next sampler tick.
-  const auto& previous_actions = frame.last_action;
-  std::vector<float> current = computeObservation(frame, previous_actions);
-  if (current.size() != static_cast<std::size_t>(params_.num_observations))
+  std::vector<float> current = computeObservation(frame);
+  if (current.size() != static_cast<std::size_t>(config.num_observations))
   {
     throw std::runtime_error(
-      "Observation size mismatch: config expects " + std::to_string(params_.num_observations) +
-      " values but observations list produced " + std::to_string(current.size()));
+      "Observation size mismatch for model '" + config.id + "': expects " +
+      std::to_string(config.num_observations) + " values but observations list produced " +
+      std::to_string(current.size()));
   }
-  current = clampObservation(std::move(current));
+  current = clampObservation(std::move(current), config.clip_obs);
 
   std::vector<float> model_input;
   if (history_)
   {
     history_->insert(current);
-    model_input = history_->get(params_.observations_history);
+    model_input = history_->get(config.observations_history);
   }
   else
   {
     model_input = current;
   }
+  if (model_input.size() != config.modelInputSize())
+  {
+    throw std::runtime_error(
+      "Policy input size mismatch for model '" + config.id + "': got " +
+      std::to_string(model_input.size()) + ", expected " +
+      std::to_string(config.modelInputSize()));
+  }
 
   rl_inference::Tensor input;
-  input.name = "observations";
+  input.name = config.input_name;
   input.shape = {1, static_cast<int64_t>(model_input.size())};
   input.data = std::move(model_input);
 
   rl_inference::InferenceRequest request;
   request.inputs.push_back(std::move(input));
-  const auto result = backend_->infer(request);
+  const auto result = active_model_->backend->infer(request);
   if (result.outputs.empty())
   {
     throw std::runtime_error("Inference backend returned no outputs");
@@ -671,12 +724,10 @@ void StateRL::inferOnce(const rl_quadruped_controller::ProprioceptiveFrame& fram
   }
   else
   {
+    const std::string wanted = toLower(config.output_name);
     for (const auto& output : result.outputs)
     {
-      std::string lower_name = output.name;
-      std::transform(lower_name.begin(), lower_name.end(), lower_name.begin(),
-                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-      if (lower_name.find("action") != std::string::npos)
+      if (toLower(output.name) == wanted)
       {
         action_tensor = &output;
         break;
@@ -684,78 +735,56 @@ void StateRL::inferOnce(const rl_quadruped_controller::ProprioceptiveFrame& fram
     }
     if (!action_tensor)
     {
+      for (const auto& output : result.outputs)
+      {
+        if (toLower(output.name).find("action") != std::string::npos)
+        {
+          action_tensor = &output;
+          break;
+        }
+      }
+    }
+    if (!action_tensor)
+    {
       throw std::runtime_error(
-        "Inference backend returned multiple outputs but none is named like 'actions'");
+        "Inference backend returned multiple outputs but none matches model output_name '" +
+        config.output_name + "' or contains 'action'");
     }
   }
 
-  if (action_tensor->data.size() != 12 ||
-      (!action_tensor->shape.empty() && action_tensor->numel() != 12))
+  if (action_tensor->data.size() != rl_quadruped_controller::kPolicyJointCount ||
+      (!action_tensor->shape.empty() &&
+       action_tensor->numel() != static_cast<int64_t>(rl_quadruped_controller::kPolicyJointCount)))
   {
     throw std::runtime_error(
       "Inference action tensor must contain exactly 12 float32 values (shape [1, 12]); got " +
       std::to_string(action_tensor->data.size()) + " values");
   }
 
-  const auto& raw_actions = action_tensor->data;
-  std::array<float, rl_quadruped_controller::kProprioceptiveJointCount> actions{};
-  for (std::size_t i = 0; i < actions.size(); ++i)
+  std::array<float, rl_quadruped_controller::kPolicyJointCount> raw_actions{};
+  for (std::size_t i = 0; i < raw_actions.size(); ++i)
   {
-    actions[i] = raw_actions[i];
+    raw_actions[i] = action_tensor->data[i];
   }
 
-  if (params_.clip_actions_lower.size() == 12 && params_.clip_actions_upper.size() == 12)
-  {
-    for (std::size_t i = 0; i < actions.size(); ++i)
-    {
-      actions[i] = clampValue(actions[i], params_.clip_actions_lower[i], params_.clip_actions_upper[i]);
-    }
-  }
-  else
-  {
-    if (params_.clip_actions_lower.size() == 12)
-    {
-      for (std::size_t i = 0; i < actions.size(); ++i)
-      {
-        actions[i] = std::max(actions[i], params_.clip_actions_lower[i]);
-      }
-    }
-    if (params_.clip_actions_upper.size() == 12)
-    {
-      for (std::size_t i = 0; i < actions.size(); ++i)
-      {
-        actions[i] = std::min(actions[i], params_.clip_actions_upper[i]);
-      }
-    }
-  }
+  // All action post-processing arrays are in model joint order; both the
+  // `actions` observation and target commands are adapted through the manifest.
+  const auto actions = config.clampAndApplyHipScale(raw_actions);
+  const auto target_positions = config.targetPositionRobotOrder(actions);
+  const auto kp = config.kpRobotOrder();
+  const auto kd = config.kdRobotOrder();
 
-  for (const int index : params_.hip_scale_reduction_indices)
+  CommandState command;
+  for (std::size_t r = 0; r < rl_quadruped_controller::kPolicyJointCount; ++r)
   {
-    if (index >= 0 && index < static_cast<int>(actions.size()))
-    {
-      actions[static_cast<std::size_t>(index)] *= static_cast<float>(params_.hip_scale_reduction);
-    }
+    command.position[r] = static_cast<double>(target_positions[r]);
+    command.kp[r] = static_cast<double>(kp[r]);
+    command.kd[r] = static_cast<double>(kd[r]);
   }
-
-  std::array<double, 12> target_position{};
-  std::array<double, 12> target_kp{};
-  std::array<double, 12> target_kd{};
-  for (std::size_t i = 0; i < 12; ++i)
-  {
-    const float scaled = actions[i] * static_cast<float>(params_.action_scale);
-    target_position[i] = static_cast<double>(scaled + params_.default_dof_pos[i]);
-    target_kp[i] = static_cast<double>(params_.rl_kp[i]);
-    target_kd[i] = static_cast<double>(params_.rl_kd[i]);
-  }
-
   {
     std::lock_guard<std::mutex> lock(command_mutex_);
     last_action_ = actions;
-    command_.position = target_position;
-    command_.velocity.fill(0.0);
-    command_.torque.fill(0.0);
-    command_.kp = target_kp;
-    command_.kd = target_kd;
+    command_ = command;
   }
 }
 
@@ -781,126 +810,21 @@ void StateRL::setCommand() const
 
 void StateRL::resetCommandState()
 {
-  CommandState initial;
-  for (std::size_t i = 0; i < 12; ++i)
+  if (!active_model_)
   {
-    initial.position[i] = static_cast<double>(params_.default_dof_pos[i]);
-    initial.kp[i] = static_cast<double>(params_.rl_kp[i]);
-    initial.kd[i] = static_cast<double>(params_.rl_kd[i]);
+    return;
+  }
+  const auto& config = active_model_->config;
+  const auto defaults = config.defaultPositionRobotOrder();
+  const auto kp = config.kpRobotOrder();
+  const auto kd = config.kdRobotOrder();
+  CommandState initial;
+  for (std::size_t r = 0; r < rl_quadruped_controller::kPolicyJointCount; ++r)
+  {
+    initial.position[r] = static_cast<double>(defaults[r]);
+    initial.kp[r] = static_cast<double>(kp[r]);
+    initial.kd[r] = static_cast<double>(kd[r]);
   }
   std::lock_guard<std::mutex> lock(command_mutex_);
   command_ = initial;
-}
-
-void StateRL::loadYaml(const std::string& config_path)
-{
-  YAML::Node config;
-  const std::string file = config_path + "/config.yaml";
-  try
-  {
-    config = YAML::LoadFile(file);
-  }
-  catch (const YAML::Exception& e)
-  {
-    throw std::runtime_error("StateRL: cannot load model config '" + file + "': " + e.what());
-  }
-
-  try
-  {
-    auto required = [&config](const char* key) -> YAML::Node {
-        if (!config[key] || config[key].IsNull())
-        {
-          throw std::runtime_error(std::string("missing config key '") + key + "'");
-        }
-        return config[key];
-      };
-
-    params_.model_name = required("model_name").as<std::string>();
-    params_.framework = required("framework").as<std::string>();
-    params_.num_observations = required("num_observations").as<int>();
-    params_.observations = readVectorFromYaml<std::string>(required("observations"));
-    params_.num_of_dofs = required("num_of_dofs").as<int>();
-    if (params_.num_of_dofs != 12)
-    {
-      throw std::runtime_error(
-        "only Go2 12-DoF models are supported, got num_of_dofs=" +
-        std::to_string(params_.num_of_dofs));
-    }
-    if (static_cast<int>(params_.observations.size()) <= 0 || params_.num_observations <= 0)
-    {
-      throw std::runtime_error("num_observations/observations must not be empty");
-    }
-
-    if (config["observations_history"] && !config["observations_history"].IsNull())
-    {
-      params_.observations_history =
-        readVectorFromYaml<int>(config["observations_history"]);
-    }
-    else
-    {
-      params_.observations_history.clear();
-    }
-    if (config["decimation"] && !config["decimation"].IsNull())
-    {
-      params_.decimation = config["decimation"].as<int>();
-    }
-
-    params_.clip_obs = required("clip_obs").as<double>();
-    params_.action_scale = required("action_scale").as<double>();
-    params_.hip_scale_reduction = required("hip_scale_reduction").as<double>();
-    if (config["hip_scale_reduction_indices"] && !config["hip_scale_reduction_indices"].IsNull())
-    {
-      params_.hip_scale_reduction_indices =
-        readVectorFromYaml<int>(config["hip_scale_reduction_indices"]);
-    }
-    else
-    {
-      params_.hip_scale_reduction_indices.clear();
-    }
-    params_.lin_vel_scale = required("lin_vel_scale").as<double>();
-    params_.ang_vel_scale = required("ang_vel_scale").as<double>();
-    params_.dof_pos_scale = required("dof_pos_scale").as<double>();
-    params_.dof_vel_scale = required("dof_vel_scale").as<double>();
-
-    // Preserve the original (v0.0.2) command-observation scaling for all
-    // existing policies: [lin_vel_scale, lin_vel_scale, ang_vel_scale].
-    // (The YAML commands_scale field is intentionally not used here; the
-    // robot_lab asset has [1,1,1] while its policy was trained/evaluated with
-    // the lin/ang scales in the old code.)
-    params_.commands_scale = {
-      static_cast<float>(params_.lin_vel_scale),
-      static_cast<float>(params_.lin_vel_scale),
-      static_cast<float>(params_.ang_vel_scale),
-    };
-
-    params_.rl_kp = readVectorFromYaml<float>(required("rl_kp"));
-    params_.rl_kd = readVectorFromYaml<float>(required("rl_kd"));
-    if (params_.rl_kp.size() != 12 || params_.rl_kd.size() != 12)
-    {
-      throw std::runtime_error("rl_kp and rl_kd must each have 12 values");
-    }
-    if (config["torque_limits"] && !config["torque_limits"].IsNull())
-    {
-      params_.torque_limits = readVectorFromYaml<float>(config["torque_limits"]);
-    }
-    if (config["clip_actions_lower"] && !config["clip_actions_lower"].IsNull())
-    {
-      params_.clip_actions_lower = readVectorFromYaml<float>(config["clip_actions_lower"]);
-    }
-    if (config["clip_actions_upper"] && !config["clip_actions_upper"].IsNull())
-    {
-      params_.clip_actions_upper = readVectorFromYaml<float>(config["clip_actions_upper"]);
-    }
-    if ((!params_.clip_actions_lower.empty() && params_.clip_actions_lower.size() != 12) ||
-        (!params_.clip_actions_upper.empty() && params_.clip_actions_upper.size() != 12))
-    {
-      throw std::runtime_error("clip_actions_lower/upper must each have 12 values when set");
-    }
-
-    params_.default_dof_pos = init_pos_;
-  }
-  catch (const std::exception& e)
-  {
-    throw std::runtime_error("StateRL: invalid model config '" + file + "': " + e.what());
-  }
 }
