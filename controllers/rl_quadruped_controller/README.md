@@ -274,7 +274,9 @@ observation 6 cases（含 term-major history）、`rl_inference` 19 cases（共 
 `config/onnx/stand_up/policy.onnx` → fixed down（PD）→ fixed stand（getup）→ 自动 RL
 （himloco）；站立阶段 500/50 Hz 推理；getup ONNX vs TorchScript max diff 4.8e-7；
 `stand_up` 的 pytorch 版本也已验证；ONNX 默认、pytorch/mnn 类型选择实跑通过；
-完整 pytest 29 passed（guide 回归）。
+完整 pytest 29 passed（guide 回归）。演示录屏：
+[`docs/validation/v0.0.5/go2_getup_standup_demo.mp4`](../../docs/validation/v0.0.5/go2_getup_standup_demo.mp4)
+（fixed down → stand_up 翻身起立 → 自动切 himloco → 前进）。
 
 未验收/限制：`down` 仍为旧 PD（无趴下策略）；getup 只验证了从固定趴下姿态起身→自动切
 himloco，未验证任意倾倒/侧躺/楼梯/慢速平稳性与真机；自动交接只用 gravity + 默认姿态

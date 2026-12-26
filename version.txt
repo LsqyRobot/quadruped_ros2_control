@@ -25,7 +25,8 @@ v0.0.5 本轮新增
   observation 6 / rl_inference 19）、静态 17；默认 probe 实测 configured slots
   `[rl=himloco, stand=stand_up]`、fixed down(PD)→fixed stand(getup)→自动 RL；getup 阶段
   500/50 Hz 推理；监控关节平均误差 ~0.6→~0.09 rad、gz≈−1.0；ONNX 默认与 pytorch/mnn
-  类型选择均已实跑。
+  类型选择均已实跑。演示录屏：`docs/validation/v0.0.5/go2_getup_standup_demo.mp4`
+  （12.87 s，MuJoCo WSLg GUI 实际抓帧；contact sheet 同目录）。
 
 - 导入官方 Unitree AS2-W 描述：`unitree_ros` `robots/as2w_description` commit `be7cab1`
   （as2w.urdf + 18 STL + BSD-3 license，共 16 驱动关节 12 腿 + 4 轮，26.0kg）；
