@@ -703,6 +703,7 @@ controllers/rl_quadruped_controller/    RL 控制器（v0.0.3：观测队列/50H
 controllers/ocs2_quadruped_controller/  OCS2 控制器（可选，依赖未装/未验收）
 hardwares/hardware_unitree_sdk2/        ros2_control SystemInterface <-> unitree_sdk2
 descriptions/unitree/go2_description/   Go2 xacro / mesh / 控制参数 / RL 模型 / RViz 配置
+descriptions/unitree/as2w_description/   AS2-W 官方 URDF + STL（v0.0.5 导入；集成待办见 todo.md）
 libraries/quadruped_bringup/            v0.0.3 共享单命令 MuJoCo + controller launch
 libraries/rl_inference/                 v0.0.3 Tensor/纯虚 InferenceBackend + Torch/ONNX/MNN
 commands/keyboard_input/                键盘遥控节点（/control_input）

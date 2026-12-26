@@ -1,9 +1,43 @@
-# TODO — v0.0.4 未完成 / 未解决问题
+# TODO — v0.0.5 未完成 / 未解决问题
 
-- 对应版本：`v0.0.4`（2026-12-26，基于 main@44b1ad6 / v0.0.3 已合并）
+- 对应版本：`v0.0.5`（2026-12-26，基于 main@6cfc702 / v0.0.4 已合并）
 - 已完成事项摘要：[version.txt](version.txt)
 - v0.0.3 实测记录：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)
 - 当前 RL 架构/槽位/验证边界：[controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)
+- AS2-W 官方描述（v0.0.5 已导入）：[descriptions/unitree/as2w_description/README.md](descriptions/unitree/as2w_description/README.md)
+
+## AS2-W（轮足）接入待办（v0.0.5）
+
+> 用户已训练 AS2-W 的相关强化技能：**翻身站立、爬楼梯、跳高台、纯盲走**，希望集成进当前
+> RL/FSM 控制器。官方 AS2-W URDF + STL 已导入 `descriptions/unitree/as2w_description/`
+> （源：`unitreerobotics/unitree_ros` commit `be7cab1`，BSD-3-Clause）。官方只有 URDF/STL，
+> 没有 AS2-W 的 MuJoCo MJCF、ros2_control 或 SDK 示例。
+
+- [x] **导入官方 AS2-W 描述**：`as2w.urdf` + 18 个 STL + `LICENSE.unitree_ros`；16 actuated
+  joints = 12 腿 revolute + 4 轮 continuous（`*_foot`），总质量 26.0kg；详见该目录 README。
+- [ ] **AS2-W MuJoCo 模型 + `unitree_mujoco` 接入**：官方 `unitree_mujoco` 只有 `as2`（无轮）
+  和 `go2w`，没有 `as2w`；需基于官方 URDF 建 MJCF/scene，或采用训练/社区模型（第三方
+  `rl_sar` 有 as2w 模型/配置可参考，但非官方）。验证轮地接触、碰撞、home pose、IMU 与
+  关节/轮传感器顺序。
+- [ ] **16-DOF + 轮足 action/obs**：当前 `kProprioceptiveJointCount=12` 且仅位置 action；
+  AS2-W 需要 16 维观测/动作：12 腿位置 + 4 轮速度（参考 rl_sar：轮 kp=0/kd=1、
+  action_scale=8.0，需以用户训练配置为准）。扩展 `ProprioceptiveObservation`/
+  `PolicyModelConfig`/`PolicyState`/`RlQuadrupedController` 的维度、joint_order、默认姿态、
+  kp/kd、torque limits，以及轮子的 velocity command 路径。
+- [ ] **AS2/AS2-W 硬件接口**：官方低层使用 `unitree_hg` 的 `LowCmd_`/`LowState_`（`rt/lowcmd`/
+  `rt/lowstate`），当前 `hardware_unitree_sdk2` 使用 `unitree_go`（Go2）；需要新接口/适配
+  与轮电机索引、模式、关节映射。AS2-W SDK 需按官方 `AS2_SDK_Development_Guide`/
+  `wheeled_sport` 接入（X/EDU 支持二次开发）。
+- [ ] **AS2-W xacro / ros2_control / robot_control.yaml**：为 AS2-W 建 robot description
+  包/launch、16 关节接口和控制器参数（`robot_pkg`、default pose、gains、commands）。
+- [ ] **用户训练技能接入**：翻身站立（stand_up/recovery）、爬楼梯、跳高台、纯盲走策略的
+  导出模型（TorchScript/ONNX/MNN）与 manifest（joint_order、观测/历史、action scale,
+  default pose、kp/kd、torque limits、wheel action 语义）；设计 FSM/skill 切换（与
+  stand_up→himloco 的下一轮任务衔接），并在 AS2-W 仿真/实机验证。
+- [ ] **依赖/待用户提供**：训练策略文件与训练配置、AS2-W 训练所用 MJCF/URDF 与 joint order、
+  AS2-W 实机 SDK/motor 映射；确认是否复用 `robot_lab` 的 AS2W 任务参数（如社区
+  `rl_sar` 所述：16 DOF、obs 57、默认姿态 `[0,0.75,-1.5]×4+[0]×4`、增益 40/40/60 与
+  2/2/3 等；这些来自第三方参考，需与用户训练配置核对）。
 
 ## 下一轮（v0.0.5）重点待办：翻身站立（stand_up / recovery）模型 + himloco 接管
 
