@@ -273,6 +273,14 @@ rl_quadruped_controller:
 - 每个槽位加载时 backend 优先级：`policy_models.<slot>.inference_backend` >
   模型 `config.yaml` 的 `inference_backend` > controller 全局 `inference_backend`；文件同理。
 
+## 状态机文档（先看这个）
+
+当前 4 状态 FSM（`PASSIVE / FIXEDDOWN / FIXEDSTAND / RL`）、完整 command 转移表、
+`stand_up` 自动交接门限、摔倒检测/阻尼恢复的逐 tick 判定，以及 **Excalidraw 风格流程图**：
+[`docs/state_machine/README.md`](../../docs/state_machine/README.md)
+（可编辑图源在 [`docs/state_machine/diagrams/`](../../docs/state_machine/diagrams/README.md)）。
+本文下面只保留实现与运行细节；两边如有冲突，以代码 + 该状态机文档为准并同步修正。
+
 ## 无手柄手动控制：rqt 页面（v0.0.5）
 
 没有手柄时用自定义 rqt 页面手动走 FSM / 调用 stand_up：

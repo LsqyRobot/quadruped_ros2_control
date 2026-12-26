@@ -1,5 +1,9 @@
 # Quadruped ROS2 Control
 
+> **状态机与流程图（Excalidraw 风格，v0.0.5 引入 / v0.0.6 沿用）**：
+> [`docs/state_machine/README.md`](docs/state_machine/README.md) — 4 状态总览、
+> 完整 command 转移表、`stand_up` 自动交接 / 摔倒恢复的精确条件、rqt 宏时序，以及可编辑的
+> `.excalidraw` 源文件（[diagrams/](docs/state_machine/diagrams/)）。
 
 > **日志约定（v0.0.4 起）**：生成的 `.log` / `.typescript` 原始日志不再入库（已加入 `.gitignore`）；`docs/validation/` 只保留 README、JSON、stats/measurements 等摘要。历史记录中以代码字体出现的 `.log` 文件名是当时的原始日志名，对应文件已移除；运行脚本可在本地 `build/` 重新生成。
 
