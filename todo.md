@@ -6,6 +6,58 @@
 - 当前 RL 架构/槽位/验证边界：[controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)
 - AS2-W 官方描述（v0.0.5 已导入）：[descriptions/unitree/as2w_description/README.md](descriptions/unitree/as2w_description/README.md)
 
+## 已知问题 / 风险记录：摔倒恢复 & rqt 手动页（2026-12-26）
+
+> 用户要求先记录当前问题和风险。以下**不是已完成项**，后续接手请逐条确认；不要把演示通过
+> 等同于安全验收。主要涉及 `b416675`（fall recovery）和 `ee8fb7c`（rqt 手动页）。
+
+### A. 摔倒检测 → 阻尼 → stand_up 自动恢复
+
+- [ ] **真实物理摔倒未验证**：只做了 `fall_recovery.gravity_z_threshold=-1.5`（强制永远倒）
+  的状态机环测试；未在 MuJoCo 里实际把 Go2 推倒/侧翻后验证 gravity 触发 + stand_up 恢复。
+- [ ] **检测量单薄**：只看 IMU `projected_gravity_z > -0.5` 连续 0.4 s（约 >60° 倾斜）；
+  没有 base height / 足端接触 / 关节姿态。跳跃、爬楼、高台边缘等大姿态动作可能误触，
+  阈值/去抖需要按技能实测调参。
+- [ ] **覆盖状态有限**：只在 `RL` 中检测；`FIXEDSTAND(stand_up)`、`FIXEDDOWN` 中摔倒不会
+  触发“阻尼→stand_up”；`command=1/2` 时故意不做检测（保留人工覆盖）。
+- [ ] **stand_up 适用范围未扩大**：只在固定趴下姿态验证过；任意倾倒/侧翻/仰躺后是否可起身
+  未验证，也没有“恢复失败”判定。
+- [ ] **失败会停滞 / 无重试上限**：进入 FIXEDSTAND 后 stand_up 若一直起不来，无超时、无重试
+  次数上限、无回退 PASSIVE/告警，可能长期停留在 stand_up 尝试。
+- [ ] **无恢复统计 / 安全动作**：没有摔倒/恢复计数、指标或 bag；没有急停/扭矩关断/命令
+  看门狗；当前“阻尼”是软件 kp=0/kd=1，不等于硬件急停。
+- [ ] **时序未调参**：`hold_seconds=0.4`、`damping_seconds=0.6` 为初始拍定值；未做不同地面/
+  速度/技能下误触率与漏触率统计。
+
+### B. rqt 手动控制页（`commands/rqt_rl_fsm_control`）
+
+- [ ] **只逐项实测了「一键翻身站立」**：阻尼、趴下、进入 RL、停止/取消宏、速度发送/停止、
+  超时分支尚未逐个实机点测（命令映射与静态契约已检查）。
+- [ ] **速度指令是 latched 的，没有 deadman/看门狗**：`/control_input` 最后一次值会被
+  controller 保持；若 rqt 被关闭/崩溃/失联，机器狗可能继续按最后速度行走，直到用户手动
+  停止或切换状态。需要在 controller 侧增加 command timeout（或 UI 持续重发 + 失联清零）。
+- [ ] **没有连续摇杆输入**：速度只发一次，没有按住/松开连续指令，也没有加减速平滑；
+  直接改 `ly/lx/rx` 会阶跃变化。
+- [ ] **topic / namespace 写死**：`/control_input`、`/rl_quadruped_controller/fsm_state`
+  是绝对名，不支持多机器人、namespace 或 controller 改名。
+- [ ] **状态显示可能过期**：controller 停止/崩溃时页面保留最后一次状态，无在线/心跳检测；
+  controller 重启后需等新 publisher 的 transient_local/5 Hz 更新。
+- [ ] **宏对状态抢占的鲁棒性**：若 fall recovery 或外部命令介入，宏只能按超时取消并发送 0，
+  不会自动重规划/重试；超时与中途状态跳转未做完整测试。
+- [ ] **安全 / 体验功能缺失**：无键盘快捷键、无急停按钮、无“当前发送 command/速度”回显、
+  无操作日志保存；固定约 600 px 宽窗口在高 DPI/小屏未完整验证（WSLg Qt 5.15 中文正常）。
+- [ ] **domain / 启动方式**：`run_rqt_control.sh` 不设置 `ROS_DOMAIN_ID`，需与 controller
+  同 domain（默认 0）；未随 bringup 自动启动，需要用户另开终端。
+- [ ] **自动测试缺口**：rqt GUI 无自动化测试，当前只有静态契约（文件/plugin.xml/topic）
+  和一次人工 xdotool 点击测试；真实机器人桌面上的 rqt 插件发现/依赖未验证。
+- [ ] **fall recovery 与手动页交互未验证**：一键站立宏基于 FSM 状态推进，若宏运行期间
+  fall recovery 触发，宏只能超时退出；该并发场景未验证。
+
+### C. 之前已记录、仍开放的项
+
+见下方「Go2 翻身站立（stand_up / recovery）部署记录」「多技能 FSM」「AS2-W」各节的
+未完成/未验收条目；本次未改变其状态。
+
 ## 策略布局 / 多技能 FSM 待办（v0.0.5）
 
 - [x] **训练结果/策略放描述包，启动方式不变**：模型目录 root = `<robot_pkg>/config`；
