@@ -1,8 +1,31 @@
-# TODO — v0.0.3 未完成 / 未解决问题
+# TODO — v0.0.4 未完成 / 未解决问题
 
-- 对应版本：`v0.0.3`（2026-12-26，基于 main@5b95fd5 / v0.0.2 已合并）
+- 对应版本：`v0.0.4`（2026-12-26，基于 main@44b1ad6 / v0.0.3 已合并）
 - 已完成事项摘要：[version.txt](version.txt)
-- 本次实测记录：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)
+- v0.0.3 实测记录：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)
+- 当前 RL 架构/槽位/验证边界：[controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)
+
+## 下一轮（v0.0.5）重点待办：翻身站立（stand_up / recovery）模型 + himloco 接管
+
+> 用户已明确：下一轮专门处理这个问题，并提供训练好的“翻身站立”模型。当前 v0.0.4 的
+> `policy_models.stand=himloco` 只是临时占位（快、非慢速受控，不能从倾倒状态翻身站起），
+> 下一轮要把它替换为专门的 stand_up/recovery 策略，并在站立结束后调用 himloco。
+
+- [ ] **接入 stand_up / recovery 模型**：提供 `config/<stand_up>/config.yaml`（`.pt`/`.onnx`/`.mnn`
+  均可，backend 可 per-slot 覆盖；按 `PolicyModelConfig` 写 `joint_order`、`default_dof_pos`、
+  观测布局/history、`rl_kp/kd`、clip 等）。`policy_models.stand`（或新增 `stand_up`/`recovery` 槽）
+  指向该模型；初始启动时与其他槽一起 eager-load。
+- [ ] **站立状态机调用该模型**：进入 `FixedStand`（PolicyState, `PolicyTransition::STAND`）后
+  调用翻身站立模型；模型应能从倾倒/侧翻等初始姿态恢复；确认 dwell/command 语义和所需观测
+  （当前 `lin_vel` 无来源，若 stand_up 策略需要需一并接入状态源）。
+- [ ] **“站立结束 → 调用 himloco”**：明确站立完成判据（姿态/基座高度/时间/策略完成信号等）；
+  当前 FixedStand→RL 仍需 command 3；下一轮要定义站起完成后如何进入 RL 状态并调用
+  `policy_models.rl=himloco`，以及未完成/失败/超时时的回退，避免无检测直接切 RL。
+- [ ] **验收**：从多种倾倒/趴下初始姿态启动 stand_up：站立成功率、耗时、站起后稳定性；
+  站立结束后 himloco 接管正常；模型/backend/槽位切换无错误；记录验证数据。
+- [ ] **保留 fallback**：stand_up 模型未配置/加载失败时仍能回退到当前 `stand=himloco` 或旧 PD，
+  不破坏现有 RL probe / 测试；明确默认策略。
+- 依赖：等待用户训练并提供 stand_up/recovery 策略资产（模型文件 + manifest/训练观测约定）。
 
 ## 0. v0.0.3 本轮已完成 / 新遗留
 
