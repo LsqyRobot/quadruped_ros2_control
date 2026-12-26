@@ -82,7 +82,7 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     // Slots are FSM-owned policy bindings (current: rl; future: stand/down).
     std::string robot_pkg_ = "go2_description";
     std::map<std::string, rl_quadruped_controller::PolicyModelSlot> policy_model_slots_;
-    std::string default_inference_backend_ = "torch";
+    std::string default_inference_backend_ = "onnx";
     std::string default_inference_model_;
 
     std::unordered_map<std::string, std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface>>*> command_interface_map_ = {

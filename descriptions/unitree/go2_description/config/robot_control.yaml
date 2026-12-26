@@ -162,7 +162,7 @@ rl_quadruped_controller:
     # policy slot; `folder` is a model folder under <robot_pkg>/config/ whose
     # config.yaml selects the backend/file (.pt TorchScript / .onnx / .mnn).
     # Optional per-slot overrides take precedence over the manifest:
-    #   inference_backend: "torch" | "onnx" | "mnn"
+    #   inference_backend: "onnx" | "torch" | "mnn"
     #   inference_model: "himloco.onnx"   # empty = manifest / auto by backend
     # FSM states bind a slot: StateRL owns "rl". If "stand" and/or "down" slots
     # are configured, FixedStand/FixedDown become model-driven PolicyState;
@@ -175,7 +175,7 @@ rl_quadruped_controller:
     policy_models:
       rl:
         folder: "himloco"
-        # inference_backend: "torch"   # e.g. "onnx"/"mnn" loads the converted file
+        # inference_backend: "onnx"    # optional per-slot override (torch/mnn possible)
         # inference_model: ""
       stand:
         folder: "himloco"
@@ -188,10 +188,11 @@ rl_quadruped_controller:
     observation_rate_hz: 500.0
     inference_rate_hz: 50.0
     observation_queue_size: 100
-    # Default backend/files for slots without a per-slot override (torch -> .pt
-    # TorchScript, onnx -> .onnx, mnn -> .mnn). For onnx/mnn with inference_model
-    # empty, the manager picks the same-stem converted policy next to model_name.
-    inference_backend: "torch"
+    # Default backend/files for slots without a per-slot override (onnx -> .onnx,
+    # torch -> .pt TorchScript, mnn -> .mnn). ONNX is the default; for onnx/mnn
+    # with inference_model empty, the manager picks the same-stem converted policy
+    # next to model_name. Current himloco/legged_gym/robot_lab all ship .onnx.
+    inference_backend: "onnx"
     inference_model: ""  # fallback when manifest + slot override are both empty
     joints:
       - FL_hip_joint

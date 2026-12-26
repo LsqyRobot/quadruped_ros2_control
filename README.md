@@ -141,10 +141,13 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   请求它会在启动时抛出列出可用后端的错误。当前环境三者都编译且可用。
 - 在 `robot_control.yaml` 选择：
   ```yaml
-  inference_backend: "torch"   # torch | onnx | mnn
+  inference_backend: "onnx"    # 默认 onnx；也支持 torch | mnn
   inference_model: ""          # 空 = 用 <model_folder>/config.yaml 的 model_name；可填 .onnx/.mnn 文件
   ```
-- 当前 RL 默认 `torch` + `himloco.pt`，已加载并在 50 Hz 推理（上述 probe）。
+- **v0.0.5 起默认 `onnx` + `himloco.onnx`**（启动时一次性加载，50 Hz 推理）；不再默认 Torch。
+- `himloco` / `legged_gym` / `robot_lab` 三个当前模型的 `.pt` 都已转换为同目录 `.onnx`；
+  `himloco` 另有 `.mnn`。ONNX opset 17，输入 `observations`、输出 `actions`。Torch vs ONNX
+  数值等价（同 seed 最大绝对误差：himloco 1.3e-6、legged_gym 2.4e-6、robot_lab 7.6e-6）。
 - **追加：`himloco.pt` 已转换为 `himloco.onnx` / `himloco.mnn` 并随仓库提供**（转换脚本
   `scripts/tools/convert_rl_policy.py`）。`inference_backend: "onnx"|"mnn"` 且
   `inference_model: ""` 时会自动选同 stem 的 `.onnx`/`.mnn`；三后端对同一输入的
@@ -255,6 +258,21 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   仍为旧 PD（无趴下策略）；策略质量/长时稳定性；`lin_vel` 无来源；`joint_order` 同时用于
   action 与 dof 观测；无运行时 unload/reload；其它模型 ONNX/MNN 转换未验证。
   详见 [`controllers/rl_quadruped_controller/README.md`](controllers/rl_quadruped_controller/README.md)。
+
+### 0.7 v0.0.5（进行中）：AS2-W 描述 / 动态策略槽位 / ONNX 默认
+
+- **AS2-W 官方描述**：导入官方 `unitree_ros` `robots/as2w_description`（URDF + 18 STL，
+  BSD-3-Clause）到 [`descriptions/unitree/as2w_description/`](descriptions/unitree/as2w_description/README.md)；
+  16 驱动关节 = 12 腿 + 4 轮。官方无 AS2-W 的 MuJoCo MJCF / SDK 示例，集成缺口见 todo.md。
+- **训练结果放描述包，启动不变**：策略目录 root = `<robot_pkg>/config`；
+  `robot_control.yaml` 用 `policy_models.<slot>.folder` 声明；`on_init` 动态发现所有
+  `policy_models.<slot>.*`（不再只读固定的 rl/stand/down），启动时统一 eager-load。
+- **ONNX 作为默认推理后端**：`robot_control.yaml` `inference_backend: "onnx"`（代码默认值
+  同步改为 onnx）；当前 `himloco`/`legged_gym`/`robot_lab` 的 `.pt` 已全部转为同目录 `.onnx`
+  （opset 17，输入 `observations` → 输出 `actions`）；启动时加载 `.onnx`。默认 RL probe
+  实测 `backend=onnx`、500 Hz updates、≈50 Hz inference、300 次推理通过。
+- 待办：AS2-W 16-DOF 轮足接口、MuJoCo 模型、AS2 `unitree_hg` 硬件接口、专属 stand_up/
+  recovery 策略与多技能 FSM（详见 todo.md）。
 
 ## 1. v0.0.2 做了什么
 
@@ -487,7 +505,8 @@ bash scripts/build.sh
 `rl_quadruped_controller`。
 
 > RL 推理可选依赖（libtorch / ONNX Runtime / MNN）不在 `setup_env.sh` 自动安装范围内；
-> 缺失时 `rl_inference` 仍可构建但对应后端不可用（默认 `torch` 需要 libtorch）。
+> 缺失时 `rl_inference` 仍可构建但对应后端不可用（默认 `onnx` 需要 ONNX Runtime；若改回
+> `torch` 则需要 libtorch）。
 > 本机路径与版本见 `libraries/rl_inference/README.md` / `docs/validation/v0.0.3/README.md`。
 
 > **从 v0.0.1 升级**：旧 build cache 不能用新 toolchain，且旧 `/opt` 安装不会被使用。
@@ -512,7 +531,7 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 - 已有仿真器时加 `start_sim:=false`；不需要 RViz 时加 `use_rviz:=false`；多线程
   executor 用 `control_executor:=multi`（guide 默认 single）。
 - RL：`ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description`
-  （默认 Torch/himloco）；OCS2：`ros2 launch ocs2_quadruped_controller mujoco.launch.py ...`
+  （默认 ONNX/himloco）；OCS2：`ros2 launch ocs2_quadruped_controller mujoco.launch.py ...`
   （OCS2 依赖本轮未安装/未实跑）。
 - 等控制器 active 后，另开**第二个终端**做键盘控制（仅 guide 需要）：
 

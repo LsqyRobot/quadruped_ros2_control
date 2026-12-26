@@ -51,7 +51,7 @@ public:
                  std::vector<std::string> robot_joint_names,
                  std::vector<double> fallback_default_joint_position,
                  std::map<std::string, PolicyModelSlot> slots,
-                 std::string default_backend = "torch",
+                 std::string default_backend = "onnx",
                  std::string default_inference_model = "");
 
   /// Names of subdirectories under models_root containing a config.yaml, sorted.

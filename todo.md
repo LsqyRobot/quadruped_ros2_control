@@ -31,7 +31,8 @@
   `rl_sar` 有 as2w 模型/配置可参考，但非官方）。验证轮地接触、碰撞、home pose、IMU 与
   关节/轮传感器顺序。
 - [ ] **16-DOF + 轮足 action/obs**：当前 `kProprioceptiveJointCount=12` 且仅位置 action；
-  AS2-W 需要 16 维观测/动作：12 腿位置 + 4 轮速度（参考 rl_sar：轮 kp=0/kd=1、
+  AS2-W 需要 16 维观测/动作：12 腿位置 + 4 轮速度（默认 ONNX，模型需提供 .onnx；
+  参考 rl_sar：轮 kp=0/kd=1、
   action_scale=8.0，需以用户训练配置为准）。扩展 `ProprioceptiveObservation`/
   `PolicyModelConfig`/`PolicyState`/`RlQuadrupedController` 的维度、joint_order、默认姿态、
   kp/kd、torque limits，以及轮子的 velocity command 路径。
@@ -109,10 +110,13 @@ v0.0.4 新遗留 / 待下一轮：
   与旧资源均保留；当前 29 项 pytest/smoke 与 RL probe **不运行 OCS2**。本机仍缺 OCS2 依赖、
   未构建/未实跑；如后续要启用 OCS2 单命令，再单独装依赖验收。
 
-- [x] **ONNX/MNN 的 Go2 策略资产**：已把 `himloco.pt` 转为 `himloco.onnx` / `himloco.mnn`，
-  三后端数值等价（max diff 9.7e-7 / 2.5e-6 vs Torch）且 ONNX/MNN RL probe 各 300 次推理通过；
-  默认仍 torch。**仍未验证策略质量、长时稳定性**，其它 model_folder 尚未转换；
-  见 `docs/validation/v0.0.3/rl_backends/README.md`。
+- [x] **ONNX 默认 + 当前模型转换**：v0.0.5 起默认 backend = `onnx`
+  （`robot_control.yaml` + 代码默认值）；`himloco` / `legged_gym` / `robot_lab` 的 `.pt` 均已
+  转为同目录 `.onnx`（opset 17，`observations`→`actions`），初始化时加载；Torch vs ONNX
+  最大绝对误差 1.3e-6 / 2.4e-6 / 7.6e-6；默认 RL probe 实测 `backend=onnx`、500/50 Hz、
+  300 次推理通过；静态测试断言默认 onnx 且三个模型均有 `.onnx`。
+- [ ] **MNN 转换补齐**：目前只有 `himloco` 有 `.mnn`；`legged_gym`/`robot_lab` 仅 ONNX + PT。
+  **仍未验证策略质量、长时稳定性**。
 - [ ] **视觉/深度观测量**：只保留 `ObservationSource` 纯接口 + 泛型 `ObservationQueue<T>`；
   尚未实现相机/深度源（10/50 Hz）、跨源时间对齐/融合、图像预处理；推理仍固定 50 Hz。
 - [ ] **观测窗口语义**：500 Hz × 100 帧 ring = 0.2 s，满后覆盖最旧帧（`obs_dropped` 是被覆盖

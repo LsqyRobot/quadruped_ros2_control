@@ -162,7 +162,7 @@ def test_controller_manager_configuration(control_cfg):
     assert rl['observation_rate_hz'] == 500.0
     assert rl['inference_rate_hz'] == 50.0
     assert rl['observation_queue_size'] == 100
-    assert rl['inference_backend'] == 'torch'
+    assert rl['inference_backend'] == 'onnx'
     assert rl['inference_model'] == ''
     assert rl['policy_models']['rl']['folder'] == 'himloco'
     assert rl['policy_models']['stand']['folder'] == 'himloco'
@@ -175,6 +175,8 @@ def test_controller_manager_configuration(control_cfg):
             (GO2_DIR / 'config' / model_id / 'config.yaml').read_text())
         assert len(manifest['joint_order']) == 12, model_id
         assert sorted(manifest['joint_order']) == sorted(rl['joints']), model_id
+        # v0.0.5: ONNX is the default backend; every shipped model has an .onnx file.
+        assert list((GO2_DIR / 'config' / model_id).glob('*.onnx')), model_id
 
     # RL package layout contract (v0.0.3 refactor): all headers belong under
     # include/rl_quadruped_controller (none under src/).

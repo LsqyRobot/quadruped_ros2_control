@@ -57,7 +57,7 @@ TEST(PolicyModelConfig, LoadsHimlocoDefaults)
     (modelRoot() / "himloco").string(), kRobotJoints, kStandPos);
   EXPECT_EQ(config.id, "himloco");
   EXPECT_EQ(config.model_name, "himloco.pt");
-  EXPECT_EQ(config.inference_backend, "torch");
+  EXPECT_EQ(config.inference_backend, "onnx");
   EXPECT_EQ(config.num_observations, 45);
   EXPECT_EQ(config.historySteps(), 6u);
   EXPECT_EQ(config.modelInputSize(), 270u);
@@ -224,7 +224,7 @@ TEST(RLModelManager, EagerlyLoadsConfiguredSlotsAndBindsBySlot)
   const auto rl = manager.modelForSlot("rl");
   ASSERT_TRUE(rl);
   EXPECT_EQ(rl->config.id, "himloco");
-  EXPECT_EQ(rl->backend_name, "torch");
+  EXPECT_EQ(rl->backend_name, "onnx");
   const auto stand = manager.modelForSlot("stand");
   ASSERT_TRUE(stand);
   EXPECT_EQ(stand->config.id, "robot_lab");

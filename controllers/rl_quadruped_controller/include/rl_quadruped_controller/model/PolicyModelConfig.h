@@ -28,7 +28,7 @@ struct PolicyModelConfig
   std::string folder;         // absolute model folder
   std::string model_name;     // default policy filename from config.yaml
   std::string framework = "isaacgym";
-  std::string inference_backend = "torch";  // per-model override or controller default
+  std::string inference_backend = "onnx";  // per-model override or controller default
   std::string inference_model;              // per-model override or controller default (empty = auto)
   std::string input_name = "observations";
   std::string output_name = "actions";
@@ -67,7 +67,7 @@ struct PolicyModelConfig
   static PolicyModelConfig load(const std::string& model_dir,
                                 const std::vector<std::string>& robot_joint_names,
                                 const std::vector<double>& fallback_default_joint_position,
-                                const std::string& default_inference_backend = "torch",
+                                const std::string& default_inference_backend = "onnx",
                                 const std::string& default_inference_model = "");
 
   /// Number of frames concatenated by observations_history (1 when no history).

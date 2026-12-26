@@ -1,11 +1,24 @@
 Quadruped ROS2 Control — Version Notes
 ======================================
 
-当前版本: v0.0.4（RL 控制器多策略 FSM 与模型管理重构）
-上一版本: v0.0.3（已合并到 main@44b1ad6）
-基线: main@44b1ad6（v0.0.3 已合并）
+当前版本: v0.0.5（进行中：AS2-W 接入准备 / 动态策略槽位 / ONNX 默认）
+上一版本: v0.0.4（已合并到 main@6cfc702）
+基线: main@6cfc702（v0.0.4 已合并）
 日期: 2026-12-26
 验证环境: WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 + Conan 2.36.0 + libtorch 2.5.0 / ONNX Runtime 1.18.1 / MNN 3.0.0
+
+v0.0.5 本轮新增
+----------------
+- 导入官方 Unitree AS2-W 描述：`unitree_ros` `robots/as2w_description` commit `be7cab1`
+  （as2w.urdf + 18 STL + BSD-3 license，共 16 驱动关节 12 腿 + 4 轮，26.0kg）；
+  官方无 AS2-W MuJoCo MJCF/SDK 示例，集成缺口见 todo.md。
+- 动态策略槽位：`on_init` 从参数 overrides 发现所有 `policy_models.<slot>.*`（不再只读
+  固定 rl/stand/down），启动时 eager-load；训练结果放 `<pkg_description>/config/<folder>/`，
+  启动命令不变。
+- **默认 ONNX 推理**：`robot_control.yaml` 和代码默认 backend 改为 `onnx`；
+  `himloco` / `legged_gym` / `robot_lab` 的 `.pt` 全部转换为同目录 `.onnx`
+  （opset 17，`observations`→`actions`）；数值等价 vs Torch max diff 1.3e-6/2.4e-6/7.6e-6；
+  默认 RL probe backend=onnx、500 Hz updates、≈50 Hz inference、300 次推理通过。
 
 v0.0.4 本轮新增（RL 控制器）
 ----------------

@@ -149,14 +149,14 @@ rl_quadruped_controller:
     observation_rate_hz: 500.0
     inference_rate_hz: 50.0
     observation_queue_size: 100
-    inference_backend: "torch"   # 没有 per-slot/模型覆盖时的默认后端
+    inference_backend: "onnx"    # 没有 per-slot/模型覆盖时的默认后端（v0.0.5 起）
     inference_model: ""          # 没有 per-slot/模型覆盖时的默认文件；空=自动
 ```
 
-- **初始化**：`RlQuadrupedController::on_init` 读 `policy_models.<slot>.{folder,inference_backend,inference_model}`；
-  `on_configure` 构造 `RLModelManager`，**一次性加载所有槽位**；任一模型失败则 `on_configure`
-  返回 ERROR。`inference_backend` 可为 `torch`/`onnx`/`mnn`，选 `onnx`/`mnn` 时默认加载同 stem
-  的 `.onnx`/`.mnn`（`himloco.onnx`/`himloco.mnn` 已入库）。
+- **初始化**：`RlQuadrupedController::on_init` 动态发现并读取所有
+  `policy_models.<slot>.{folder,inference_backend,inference_model}`；`on_configure` 构造
+  `RLModelManager`，**一次性加载所有槽位**；任一模型失败则 `on_configure` 返回 ERROR。
+  **默认 backend 是 `onnx`**，选 `onnx`/`mnn` 时默认加载同 stem 的 `.onnx`/`.mnn`。
 - **切换 / 模型驱动的 FixedStand、FixedDown（第一版）**：由 FSM 状态自己绑定槽位实现。
   `StateRL` 绑定 `rl` 槽；若 `policy_models.stand` 存在，`FixedStand` 状态构造为
   `PolicyState(FIXEDSTAND, slot="stand", PolicyTransition::STAND)`；若 `policy_models.down`
@@ -180,8 +180,20 @@ rl_quadruped_controller:
 - 旧配置兼容：若没有 `policy_models.rl.folder` 而存在旧 `model_folder`，controller 会把它当作
   `rl` 槽并打 warning（gazebo.yaml 等旧文件适用）。新配置请用 `policy_models`。
 - 没有运行时模型切换 topic / pending / preload 接口；所有需要的模型在启动时已加载到内存。
-- 当前验证用的 backend 选择：默认 `torch`；临时给 `policy_models.rl` 加
-  `inference_backend: "onnx"` / `"mnn"` 可加载对应 himloco 转换文件（已实跑验证）。
+- **默认 ONNX**：v0.0.5 起 `inference_backend: "onnx"` 为默认值（`robot_control.yaml` 与
+  `RlQuadrupedController`/`PolicyModelConfig`/`RLModelManager` 的代码默认值均为 `onnx`）。
+  `himloco`/`legged_gym`/`robot_lab` 的当前 `.pt` 都已转换为同目录 `.onnx`（opset 17，
+  `observations` → `actions`），初始化时 eager-load；Torch vs ONNX 同 seed 最大绝对误差：
+  himloco 1.3e-6、legged_gym 2.4e-6、robot_lab 7.6e-6。`himloco.mnn` 仍保留，可按需
+  per-slot 覆盖为 `torch`/`mnn`。
+- 转换命令（isaaclab 环境）：
+  ```bash
+  python3 scripts/tools/convert_rl_policy.py \
+    --input descriptions/unitree/go2_description/config/legged_gym/policy.pt \
+    --onnx  descriptions/unitree/go2_description/config/legged_gym/policy.onnx \
+    --obs-dim 45
+  # robot_lab 同理；himloco 的 obs-dim 为 270（history 6 × 45）
+  ```
 
 ## `RLModelManager` API
 
@@ -215,14 +227,14 @@ bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契�
 ```
 
 当前验证：Build 9 packages 成功（无 warning）；静态 17 passed；`test_model_manager` 6 cases
-（manifest/旋转 joint_order/robot_lab 顺序/eager 槽位/全部已编译 backend）、`test_policy_state`
-3 cases（command→FSM 映射）、observation 5 cases、`rl_inference` 19 cases；RL probe 默认
-`rl=himloco, stand=himloco` 全流程通过（FixedStand 为模型驱动 PolicyState，down 为 PD；
-各状态 500 Hz updates / ≈50 Hz inference）；per-slot `onnx`、per-slot `mnn` 通过；临时
-`stand=legged_gym`/`down=robot_lab` 也验证过模型驱动 FixedDown 的加载/绑定/切换链路。
-完整 pytest 29 passed（guide 回归）。
+（manifest/旋转 joint_order/robot_lab 顺序/eager 槽位/全部已编译 backend，默认 ONNX）、
+`test_policy_state` 3 cases（command→FSM 映射）、observation 5 cases、`rl_inference` 19 cases；
+RL probe 默认 **ONNX** `rl=himloco, stand=himloco` 全流程通过（`.onnx` 加载，backend=onnx；
+FixedStand 模型驱动、down 为 PD；500 Hz updates / ≈50 Hz inference / 300 次推理）；
+三个模型 ONNX 数值等价已核对；完整 pytest 29 passed（guide 回归）。
 
 未验收/限制：默认 stand 用的是 himloco（不是专属 stand_up），**快、非慢速受控，不能从倾倒
 状态翻身站起**；`down` 仍为旧 PD，没有训练好的趴下策略；策略质量与长时稳定性未做完整验收；
 `lin_vel` 观测/Estimator safety 回退不提供；`joint_order` 同时覆盖 action 与 dof 观测；
-无运行时 unload/reload；其它 model_folder 的 ONNX/MNN 转换未验证。
+无运行时 unload/reload；`legged_gym`/`robot_lab` 仅转换为 ONNX（无 MNN）；其它 model_folder
+转换未验证。
