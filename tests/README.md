@@ -96,8 +96,10 @@ colcon test-result --verbose
 - `keyboard.typescript`：PTY 会话输出
 - `sportmode_probe_build/probe_build.log`：只读里程计探针的构建日志
 - `../verify_v003/`：保留的 20 项 smoke 验收（`verify_mujoco_sim.sh`）输出
-- 归档：`docs/validation/v0.0.3/pytest.log`、`measurements.jsonl`、`verify_mujoco_sim.log`；
-  v0.0.2 的历史日志在 `docs/validation/v0.0.2/`。
+- 归档（仅摘要）：`docs/validation/v0.0.3/` 的 README、`measurements.jsonl`、`verify_summary.json`、
+  `rl_pipeline/stats.txt` 等；v0.0.2 的历史摘要/README 在 `docs/validation/v0.0.2/`。
+- 原始 `pytest.log`、`verify_mujoco_sim.log`、`control*.log`、`mujoco*.log` 等生成物自 v0.0.4 起
+  不入库（`.gitignore` 已忽略），运行时写入 `build/`。
 
 ## 已知限制
 

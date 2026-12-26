@@ -1,5 +1,8 @@
 # Quadruped ROS2 Control
 
+
+> **日志约定（v0.0.4 起）**：生成的 `.log` / `.typescript` 原始日志不再入库（已加入 `.gitignore`）；`docs/validation/` 只保留 README、JSON、stats/measurements 等摘要。历史记录中以代码字体出现的 `.log` 文件名是当时的原始日志名，对应文件已移除；运行脚本可在本地 `build/` 重新生成。
+
 **v0.0.3 · WSL2 / Ubuntu 22.04 · ROS2 Humble · MuJoCo 4.2.0 · Conan 2**
 
 这是 [`legubiao/quadruped_ros2_control`](https://github.com/legubiao/quadruped_ros2_control)
@@ -122,7 +125,7 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   - 目录规范（RL 重构）：所有 `.h/.hpp` 位于 `include/rl_quadruped_controller/`，
     `src/` 仅 `.cpp`；`RlQuadrupedController.h` 已从 `src/` 移入；CMake 安装头文件到
     标准 `include/rl_quadruped_controller/...`。静态测试断言 `src/` 无头文件。
-- 实测（himloco.pt，Torch，进入 RL 后连续 6 s；[rl_pipeline/control.log](docs/validation/v0.0.3/rl_pipeline/control.log)）：
+- 实测（himloco.pt，Torch，进入 RL 后连续 6 s；`rl_pipeline/control.log`）：
   `updates=500.0 Hz, sampled=49.5–50.4 Hz, inference=49.5–50.4 Hz, obs_queue=100/100`，
   推理无错误；进入 RL 的 FSM 序列为 `passive → fixed down → fixed stand → rl`。
 
@@ -291,7 +294,7 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   也严格有序，需替换 broadcaster 或增加排序转发层（未在本次加入）。controller
   实际收到的 state/command 接口顺序已被日志和 pytest 验证为 FL, FR, RL, RR。
 - 验证：完整 29 项 pytest、20 项 smoke 均在新顺序下通过（[validation](docs/validation/v0.0.2/README.md)、
-  [pytest.log](docs/validation/v0.0.2/pytest.log)）。
+  `pytest.log`）。
 - **未改的旧序遗留**：`descriptions/unitree/go2_description/urdf/robot.urdf`
   （OCS2 的旧静态 URDF）、`xacro/gazebo.xacro`、`config/gazebo.yaml` 等未验收
   路线仍可能保留旧顺序；OCS2/RL/Gazebo 未适配、未验收，详见 `todo.md` §6/§7。

@@ -81,9 +81,8 @@
   `read()`/`write()` 无锁访问 `low_state_`、`high_state_`；`CtrlInterfaces::control_inputs_`
   也由订阅回调写入、控制器更新线程读取。需要锁 / 原子快照 / 双缓冲。
   本次 pytest 7 个控制会话中有 1 次在测试全部 PASS 后的 SIGINT 停栈阶段出现
-  CycloneDDS-C++ `EntityDelegate::prevent_callbacks()` 断言/backtrace
-  （`docs/validation/v0.0.2/session_logs/control_run2.log`），进一步说明回调/析构
-  生命周期需要整理；该次不影响测试结果，未修复。
+  CycloneDDS-C++ `EntityDelegate::prevent_callbacks()` 断言/backtrace，进一步说明回调/析构
+  生命周期需要整理；该次不影响测试结果，未修复（原始会话日志未入库，见 v0.0.2 摘要）。
 - [ ] **断连、过期数据与健康状态**：无“仿真器未启动 / 状态超时 / 连接断开”处理；
   `read()` 始终返回 OK，可能使用旧状态或零值。需要超时检测与安全行为。
 - [ ] **Go2 写死假设**：12 电机、4 足力、IMU 字段、关节顺序写死在硬件接口、FSM 与

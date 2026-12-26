@@ -1,5 +1,0 @@
-1798213111.183350 [1] sportmode_: selected interface "lo" is not multicast-capable: disabling multicast
-[sportmode] listening on rt/sportmodestate domain=1 iface=lo for 0.6s
-[sportmode] t=  0.0s msgs=472 pos=[-0.080,+0.000,+0.117] vel=[-0.000,+0.000,+0.000] quat=[+0.000,+0.000,+0.000,+0.000]
-[sportmode] t=  0.5s msgs=944 pos=[-0.080,+0.000,+0.117] vel=[-0.000,+0.000,+0.000] quat=[+0.000,+0.000,+0.000,+0.000]
-[sportmode] done: total_msgs=944

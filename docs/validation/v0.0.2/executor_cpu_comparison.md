@@ -92,7 +92,7 @@ worker 不消耗多少 CPU。
 6 个 benchmark trial 全部在 8 s FIXEDSTAND → 8 s TROTTING → 回 FIXEDSTAND 过程中
 保持 `roll/pitch < 0.35 rad`、FSM 状态正确、无 trial error；说明两条 executor 路径
 在本次负载下都能正常工作。full pytest 29 项也在 single 默认下通过
-（见 [pytest.log](pytest.log)）。
+（见 `pytest.log`）。
 
 ## 使用 / 复现
 

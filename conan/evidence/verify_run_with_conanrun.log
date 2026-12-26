@@ -1,7 +1,0 @@
-1798237682.625755 [0] conan_veri: selected interface "lo" is not multicast-capable: disabling multicast
-mujoco runtime version: 4.2.0
-mujoco library resolved -> /home/lsqy_robot/.conan2/p/b/mujocc30ab2d75d1b7/p/lib/libmujoco.so.4.2.0
-ddsc header version: 0.10.2
-ddsc library resolved -> /home/lsqy_robot/.conan2/p/b/unitr1839d1fff77fb/p/lib/libddsc.so.0
-mujoco model compiled and stepped: nq=1 nbody=2 qpos[0]=0.000000
-unitree_sdk2 ChannelFactory Init/Release on lo OK
