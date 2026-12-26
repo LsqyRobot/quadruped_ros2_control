@@ -1,9 +1,10 @@
 //
 // v0.0.3: RL state with decoupled 500 Hz proprioceptive observation, fixed
 // 50 Hz sampler/inference and backend-agnostic inference.
-// v0.0.4: policy models are owned by RLModelManager; this state consumes the
-// active model snapshot, adapts model-order actions/observations to the robot's
-// joint order and supports runtime policy switching at inference boundaries.
+// v0.0.4: policy models are eagerly loaded from robot_control.yaml `policy_models`
+// slots; StateRL binds the fixed `rl` slot at construction. Which policy runs is
+// therefore determined by the FSM state (a model-driven stand/down state would
+// bind `stand`/`down` from the same RLModelManager).
 //
 
 #ifndef STATERL_H
@@ -62,12 +63,9 @@ private:
     std::array<double, kProprioceptiveJointCount> kd{};
   };
 
-  /// Install a new active model snapshot: rebuild history, reset last action and
+  /// Bind the `rl` slot model: build history, zero last action and seed the
   /// robot-order default command from the model manifest.
   void configureForModel(const std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel>& model);
-  /// Apply a pending model request (if requested) and detect active-model changes.
-  /// Returns true when the active model changed and per-model state was reset.
-  bool refreshActiveModel(bool apply_pending);
 
   void captureProprioceptiveFrame(ProprioceptiveFrame& frame);
   [[nodiscard]] std::vector<float> computeObservation(const ProprioceptiveFrame& frame) const;
@@ -84,7 +82,8 @@ private:
   void maybeLogStats(Clock::time_point now);
 
   std::shared_ptr<rclcpp_lifecycle::LifecycleNode> node_;
-  std::shared_ptr<rl_quadruped_controller::RLModelManager> model_manager_;
+  // Bound once at construction from the `rl` slot; no runtime model switching
+  // inside StateRL. FSM transitions choose which policy slot is active.
   std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel> active_model_;
 
   double observation_rate_hz_ = rl_quadruped_controller::kDefaultObservationRateHz;
@@ -104,7 +103,6 @@ private:
   mutable std::mutex command_mutex_;
   CommandState command_;
   std::array<float, rl_quadruped_controller::kProprioceptiveJointCount> last_action_{};
-  std::string backend_name_{"?"};
 
   // Worker lifecycle
   std::atomic<bool> running_{false};
@@ -115,12 +113,8 @@ private:
   Clock::time_point next_sync_tick_{};
   Clock::time_point next_observation_tick_{};
 
-  // Diagnostics/rate counters. observation_sequence_ is also used as a frame
-  // generation cutoff: frames captured before a model switch are dropped by
-  // min_valid_sequence_ (the sampler may still have copied an old frame while
-  // the queues were being cleared).
-  std::atomic<std::uint64_t> observation_sequence_{0};
-  std::atomic<std::uint64_t> min_valid_sequence_{0};
+  // Diagnostics/rate counters
+  std::uint64_t observation_sequence_{0};
   std::atomic<std::uint64_t> observation_updates_{0};
   std::atomic<std::uint64_t> sampled_frames_{0};
   std::atomic<std::uint64_t> inference_runs_{0};

@@ -164,7 +164,8 @@ def test_controller_manager_configuration(control_cfg):
     assert rl['observation_queue_size'] == 100
     assert rl['inference_backend'] == 'torch'
     assert rl['inference_model'] == ''
-    assert rl['model_request_topic'] == '/rl_quadruped_controller/model_request'
+    assert rl['policy_models']['rl']['folder'] == 'himloco'
+    assert 'model_request_topic' not in rl
 
     # v0.0.4 model manifests: every shipped model declares a 12-joint order that
     # is a permutation of the robot `joints` (so action/obs indices are explicit).

@@ -17,15 +17,16 @@
 - 构建 9 包；RL pipeline probe 500/50/50；rl_inference gtest 4/4 suites、RL observation gtest 5/5。
 
 v0.0.4 新遗留 / 待下一轮：
-- [ ] **模型驱动的站立足/趴下状态**：`RLModelManager` 已可从 `CtrlComponent` 共享，但
-  `StateFixedStand`/`StateFixedDown` 仍是旧 PD 实现；后续应把 stand/down 策略加入 model
-  folder 并绑定到相应 FSM 状态（本轮未改其行为）。
+- [ ] **模型驱动的站立足/趴下状态**：`policy_models` 已是按 FSM 槽位 eager-load 的注册表，
+  但 `StateFixedStand`/`StateFixedDown` 仍是旧 PD 实现；后续把 stand/down 策略放到对应槽位
+  （`policy_models.stand`/`down`）并在状态构造时 `modelForSlot("stand"/"down")` 即可。
 - [ ] **`lin_vel` 观测源**：旧 Estimator 删除后没有 base linear velocity；`PolicyModelConfig`
-  会拒绝 `lin_vel/base_lin_vel`。若后续训练工程需要，需独立 odometry/状态源接入，而不是
-  恢复旧 KDL 估计器。
-- [ ] **模型热切换验收**：已做 `himloco→legged_gym→himloco` 运行切换（加载/推理/队列重置），
-  未验证切换后策略稳定性/恢复行为；`preload` 暂无 ROS 接口，loaded cache 无 unload；
-  模型 action 顺序与 dof 观测顺序目前共用 `joint_order`，如需分离需扩展 manifest。
+  拒绝 `lin_vel/base_lin_vel`。若后续训练工程需要，需独立 odometry/状态源接入。
+- [ ] **多策略切换验收**：当前只验证了 `rl` 槽（himloco 三后端/后端 override）；未实现/验收
+  模型驱动的 stand/down 状态，也未验证槽位间切换后的姿态恢复。模型只在启动时一次性加载，
+  无运行时 unload/reload；如需在状态内切换同一槽的模型，需要扩展 FSM 槽位设计。
+- [ ] **模型 action/dof 顺序分离**：当前一个 `joint_order` 同时用于 action 输出与 dof 观测；
+  若某训练工程两者索引不同，需要拆成两个 manifest 字段。
 - [ ] **其它模型 ONNX/MNN 转换**：只有 himloco 有 `.onnx`/`.mnn` 资产；legged_gym/robot_lab
   目前仅 Torch 可加载。
 - [ ] **策略质量/长时稳定性**：各模型均未完成类似 guide 的步态/姿态/耐久验收。

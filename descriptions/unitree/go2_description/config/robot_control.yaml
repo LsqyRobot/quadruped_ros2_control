@@ -158,25 +158,33 @@ rl_quadruped_controller:
     update_rate: 500  # Hz; primary/proprioceptive observation update rate
     robot_pkg: "go2_description"
 #    use_rl_thread: false  # default true: fixed-rate sampler + inference worker threads
-    # Initial policy model folder under <robot_pkg>/config/. Available models are
-    # scanned at startup; switch at runtime by publishing the model folder name
-    # (std_msgs/String) on model_request_topic, e.g.
-    #   ros2 topic pub --once /rl_quadruped_controller/model_request std_msgs/msg/String "{data: robot_lab}"
-    model_folder: "himloco"
-    model_request_topic: "/rl_quadruped_controller/model_request"
+    # Policy models are loaded ONCE at controller startup. Each key is an FSM
+    # policy slot; `folder` is a model folder under <robot_pkg>/config/ whose
+    # config.yaml selects the backend/file (.pt TorchScript / .onnx / .mnn).
+    # Optional per-slot overrides take precedence over the manifest:
+    #   inference_backend: "torch" | "onnx" | "mnn"
+    #   inference_model: "himloco.onnx"   # empty = manifest / auto by backend
+    # FSM states bind a slot: StateRL owns "rl"; future model-driven stand/down
+    # states can add "stand"/"down" entries and bind their own slot on enter.
+    policy_models:
+      rl:
+        folder: "himloco"
+        # inference_backend: "torch"   # e.g. "onnx"/"mnn" loads the converted file
+        # inference_model: ""
+    # Legacy single-model field is still accepted for old configs (gazebo.yaml),
+    # but policy_models.rl.folder takes precedence and is what new configs use.
+    # model_folder: "himloco"
     # v0.0.3 observation pipeline: 500 Hz proprioceptive updates are sampled by
     # a locked fixed-rate 50 Hz thread into a 100-frame ring queue; inference is
     # also fixed at 50 Hz. These are the user-facing defaults.
     observation_rate_hz: 500.0
     inference_rate_hz: 50.0
     observation_queue_size: 100
-    # Defaults for the model manager (available backends are logged at startup:
-    # torch -> .pt TorchScript, onnx -> .onnx, mnn -> .mnn). A model's config.yaml
-    # may override inference_backend / inference_model per model. For onnx/mnn
-    # with inference_model empty, the manager picks the same-stem converted
-    # policy next to model_name (himloco.onnx / himloco.mnn).
+    # Default backend/files for slots without a per-slot override (torch -> .pt
+    # TorchScript, onnx -> .onnx, mnn -> .mnn). For onnx/mnn with inference_model
+    # empty, the manager picks the same-stem converted policy next to model_name.
     inference_backend: "torch"
-    inference_model: ""  # fallback when a model manifest has no inference_model; empty = auto
+    inference_model: ""  # fallback when manifest + slot override are both empty
     joints:
       - FL_hip_joint
       - FL_thigh_joint

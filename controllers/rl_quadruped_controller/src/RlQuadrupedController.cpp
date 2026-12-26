@@ -9,8 +9,6 @@
 #include <filesystem>
 #include <sstream>
 
-#include "rl_quadruped_controller/model/RLModelManager.h"
-
 namespace rl_quadruped_controller {
 using config_type = controller_interface::interface_configuration_type;
 
@@ -87,13 +85,30 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
         stand_kp_ = auto_declare<double>("stand_kp", stand_kp_);
         stand_kd_ = auto_declare<double>("stand_kd", stand_kd_);
 
-        // Policy model manager settings. Models live under
-        // <robot_pkg share>/config/<model_folder>; each folder has config.yaml.
+        // robot_control.yaml policy_models.<slot>.{folder,inference_backend,inference_model}.
+        // Every configured slot is loaded once in on_configure; FSM states own their slot.
         robot_pkg_ = auto_declare<std::string>("robot_pkg", robot_pkg_);
-        initial_model_ = auto_declare<std::string>("model_folder", initial_model_);
         default_inference_backend_ = auto_declare<std::string>("inference_backend", default_inference_backend_);
         default_inference_model_ = auto_declare<std::string>("inference_model", default_inference_model_);
-        model_request_topic_ = auto_declare<std::string>("model_request_topic", model_request_topic_);
+
+        for (const std::string slot : {"rl", "stand", "down"}) {
+            const std::string prefix = "policy_models." + slot + ".";
+            const auto folder = auto_declare<std::string>(prefix + "folder", "");
+            const auto backend = auto_declare<std::string>(prefix + "inference_backend", "");
+            const auto model = auto_declare<std::string>(prefix + "inference_model", "");
+            if (!folder.empty()) {
+                policy_model_slots_[slot] = PolicyModelSlot{folder, backend, model};
+            }
+        }
+        // Backward compatibility for the old single-model configs (e.g. gazebo.yaml):
+        // `model_folder: X` maps to the `rl` slot when policy_models has no rl entry.
+        const auto legacy_folder = auto_declare<std::string>("model_folder", "");
+        if (!legacy_folder.empty() && policy_model_slots_.find("rl") == policy_model_slots_.end()) {
+            RCLCPP_WARN(get_node()->get_logger(),
+                        "model_folder is deprecated; use policy_models.rl.folder instead (using '%s' for the rl slot)",
+                        legacy_folder.c_str());
+            policy_model_slots_["rl"] = PolicyModelSlot{legacy_folder, "", ""};
+        }
 
         get_node()->get_parameter("update_rate", ctrl_interfaces_.frequency_);
         RCLCPP_INFO(get_node()->get_logger(), "Controller Update Rate: %d Hz", ctrl_interfaces_.frequency_);
@@ -108,43 +123,37 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
 }
 
 controller_interface::CallbackReturn LeggedGymController::on_configure(const rclcpp_lifecycle::State& /*previous_state*/) {
-    model_request_subscription_.reset();
     try {
+        if (policy_model_slots_.find("rl") == policy_model_slots_.end()) {
+            throw std::runtime_error(
+                "policy_models must define the 'rl' slot, e.g. policy_models.rl.folder: himloco");
+        }
         const std::filesystem::path models_root =
             std::filesystem::path(ament_index_cpp::get_package_share_directory(robot_pkg_)) / "config";
         ctrl_component_.model_manager_ = std::make_shared<RLModelManager>(
-            models_root, joint_names_, stand_pos_, default_inference_backend_, default_inference_model_);
+            models_root, joint_names_, stand_pos_, policy_model_slots_,
+            default_inference_backend_, default_inference_model_);
 
-        const auto available = ctrl_component_.model_manager_->availableModels();
-        std::ostringstream names;
-        for (std::size_t i = 0; i < available.size(); ++i) {
-            if (i != 0) names << ", ";
-            names << available[i];
+        std::ostringstream slots_text;
+        for (auto it = policy_model_slots_.begin(); it != policy_model_slots_.end(); ++it) {
+            if (it != policy_model_slots_.begin()) slots_text << ", ";
+            slots_text << it->first << "=" << it->second.folder;
         }
-        RCLCPP_INFO(get_node()->get_logger(), "RL policy model root: %s; available models: [%s]",
-                    models_root.c_str(), names.str().c_str());
-        RCLCPP_INFO(get_node()->get_logger(), "Loading initial RL policy model '%s' (default backend '%s')",
-                    initial_model_.c_str(), default_inference_backend_.c_str());
-        ctrl_component_.model_manager_->activateNow(initial_model_);
-        const auto active = ctrl_component_.model_manager_->activeModel();
-        RCLCPP_INFO(get_node()->get_logger(), "Initial RL policy model '%s' loaded with backend '%s'",
-                    active ? active->config.id.c_str() : initial_model_.c_str(),
-                    active ? active->backend_name.c_str() : "?");
+        std::ostringstream loaded_text;
+        const auto loaded = ctrl_component_.model_manager_->loadedModels();
+        for (std::size_t i = 0; i < loaded.size(); ++i) {
+            if (i != 0) loaded_text << ", ";
+            loaded_text << loaded[i];
+        }
+        RCLCPP_INFO(get_node()->get_logger(), "RL policy model root: %s; configured slots: [%s]",
+                    models_root.c_str(), slots_text.str().c_str());
+        RCLCPP_INFO(get_node()->get_logger(), "Loaded all configured RL policy models at startup: [%s]",
+                    loaded_text.str().c_str());
     } catch (const std::exception& e) {
-        RCLCPP_ERROR(get_node()->get_logger(), "Failed to initialize RL policy model manager: %s", e.what());
+        RCLCPP_ERROR(get_node()->get_logger(), "Failed to initialize RL policy models: %s", e.what());
         ctrl_component_.model_manager_.reset();
         return CallbackReturn::ERROR;
     }
-
-    model_request_subscription_ = get_node()->create_subscription<std_msgs::msg::String>(
-        model_request_topic_, 10, [this](const std_msgs::msg::String::SharedPtr msg) {
-            RCLCPP_INFO(get_node()->get_logger(), "RL policy model switch requested: '%s'", msg->data.c_str());
-            try {
-                ctrl_component_.model_manager_->requestSwitch(msg->data);
-            } catch (const std::exception& e) {
-                RCLCPP_ERROR(get_node()->get_logger(), "RL policy model switch rejected: %s", e.what());
-            }
-        });
 
     control_input_subscription_ = get_node()->create_subscription<control_input_msgs::msg::Inputs>("/control_input", 10, [this](const control_input_msgs::msg::Inputs::SharedPtr msg) {
         // Handle message
@@ -185,7 +194,8 @@ controller_interface::CallbackReturn LeggedGymController::on_activate(const rclc
         }
     }
 
-    // Create FSM List
+    // Create FSM List. StateRL binds the `rl` slot model at construction; a future
+    // model-driven stand/down state would bind its own slot from the same manager.
     state_list_.passive = std::make_shared<StatePassive>(ctrl_interfaces_);
     state_list_.fixedDown = std::make_shared<StateFixedDown>(ctrl_interfaces_, down_pos_, stand_kp_, stand_kd_);
     state_list_.fixedStand = std::make_shared<StateFixedStand>(ctrl_interfaces_, stand_pos_, stand_kp_, stand_kd_);
@@ -217,15 +227,9 @@ controller_interface::CallbackReturn LeggedGymController::on_deactivate(const rc
     return CallbackReturn::SUCCESS;
 }
 
-controller_interface::CallbackReturn LeggedGymController::on_cleanup(const rclcpp_lifecycle::State& previous_state) {
-    model_request_subscription_.reset();
-    return ControllerInterface::on_cleanup(previous_state);
-}
+controller_interface::CallbackReturn LeggedGymController::on_cleanup(const rclcpp_lifecycle::State& previous_state) { return ControllerInterface::on_cleanup(previous_state); }
 
-controller_interface::CallbackReturn LeggedGymController::on_shutdown(const rclcpp_lifecycle::State& previous_state) {
-    model_request_subscription_.reset();
-    return ControllerInterface::on_shutdown(previous_state);
-}
+controller_interface::CallbackReturn LeggedGymController::on_shutdown(const rclcpp_lifecycle::State& previous_state) { return ControllerInterface::on_shutdown(previous_state); }
 
 controller_interface::CallbackReturn LeggedGymController::on_error(const rclcpp_lifecycle::State& previous_state) { return ControllerInterface::on_error(previous_state); }
 

@@ -9,24 +9,25 @@ Quadruped ROS2 Control — Version Notes
 
 v0.0.4 本轮新增（RL 控制器）
 ----------------
-- 删除旧 Estimator / KDL robot model / LowPassFilter 栈（Estimator.{h,cpp}、
-  QuadrupedRobot/RobotLeg、LowPassFilter 及 CtrlComponent 估计器字段/robot_description 订阅）；
-  RL 观测不再提供 lin_vel（清单校验拒绝 lin_vel/base_lin_vel），也不再使用 Estimator safety 回退。
-- 新增 PolicyModelConfig（include/rl_quadruped_controller/model/PolicyModelConfig.h）：
-  模型 config.yaml 解析与校验、joint_order ↔ 机器人关节顺序映射、模型顺序 action
-  clip/hip-scale/target/kp/kd 与 dof 观测适配、可选 default_dof_pos/input_name/output_name/
-  per-model inference_backend/inference_model。三个现有模型 config 均显式写入 joint_order。
-- 新增 RLModelManager（include/rl_quadruped_controller/model/RLModelManager.h）：
-  available/loaded/pending/active 模型管理，requestSwitch/applyPending/preload/activateNow/
-  cancelPending/loadedModels；懒加载缓存，失败保留旧 active。Controller on_configure 创建并
-  通过 CtrlComponent 共享；StateRL 在推理安全点切换并清理队列/history/last_action/命令。
-- 运行时切换 topic：/rl_quadruped_controller/model_request（std_msgs/String，数据=模型目录名；
-  model_request_topic 可覆盖）；RL probe 新增 --switch-model 参数。
-- 验证：完整 pytest 29 passed（253.60 s，0 failures，guide 回归）；新增 test_model_manager（6 cases：manifest 校验、旋转 joint_order 映射、manager
-  加载/缓存/切换、ONNX 自动转换）；observation 5 cases + rl_inference 19 cases 通过；
-  静态 17 passed；RL probe 默认 Torch/ONNX/MNN 与 himloco→legged_gym→himloco 热切换通过。
-- 未做/限制：策略质量与长时稳定性；模型驱动站立足/趴下状态（manager 已共享备好）；
-  lin_vel 观测源；行动顺序与 dof 观测顺序分离；模型 unload；其它模型 ONNX/MNN 转换。
+- 按 FSM 槽位一次性加载策略：robot_control.yaml 新增 policy_models.<slot>.{folder,
+  inference_backend,inference_model}；controller on_configure 创建 RLModelManager 并 eager load
+  全部槽位（失败即 on_configure ERROR）；StateRL 构造时绑定 rl 槽，未来 stand/down 状态绑定各自槽。
+  没有运行时 model_request topic/pending/preload；旧 model_folder 仍作为 rl 兼容 fallback。
+  per-slot inference_backend: onnx|mnn 选择同 stem 转换文件；himloco pt/onnx/mnn 均已实跑。
+- 新增 PolicyModelConfig：模型 config.yaml 解析/校验、joint_order↔机器人顺序映射、模型顺序
+  action clip/hip-scale/target/kp/kd 与 dof 观测适配、可选 default_dof_pos/input_name/
+  output_name/per-model backend/file。himloco/legged_gym 顺序 FL,FR,RL,RR；robot_lab 为
+  FR,FL,RR,RL 并补 default_dof_pos hips=0.0（旧 gazebo.yaml RL 顺序）。
+- 新增 RLModelManager：构造时加载全部 policy_models 槽位；availableModels/slots/loadedModels/
+  modelForSlot；各槽独立 LoadedPolicyModel/InferenceBackend；通过 CtrlComponent 共享。
+- 删除旧 Estimator / KDL robot model / LowPassFilter 栈（Estimator.{h,cpp}、QuadrupedRobot/
+  RobotLeg、LowPassFilter、CtrlComponent 估计器字段、robot_description 订阅、foot_force RL 参数）；
+  RL 不再解析 URDF/质量/惯量/KDL；拒绝 lin_vel/base_lin_vel；移除 Estimator safety 回退。
+- 验证：完整 pytest 29 passed（247.40 s）；静态 17 passed；test_model_manager 6 cases
+  （manifest/旋转 joint_order/robot_lab/eager 槽位/全部已编译 backend）、observation 5 cases、
+  rl_inference 19 cases 通过；RL probe 默认 Torch、per-slot onnx、per-slot mnn 均通过。
+- 未做/限制：策略质量与长时稳定性；模型驱动站立足/趴下状态；lin_vel 观测源；action 与 dof
+  观测顺序分离；运行时 unload/reload；其它模型 ONNX/MNN 转换。
 
 v0.0.3 本轮新增
 ----------------

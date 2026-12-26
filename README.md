@@ -199,46 +199,48 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
     调大；`start_sim:=false` 时由调用方保证仿真器已就绪。
 - 详细证据：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)。
 
-### 0.6 v0.0.4：RL 控制器模型管理与 `joint_order` 重构
+### 0.6 v0.0.4：RL 控制器 FSM 槽位式多策略加载与 `joint_order` 重构
 
 > 分支 `v0.0.4`（基线 `main@44b1ad6`，v0.0.3 已合并）。本轮只改 RL 控制器；OCS2 不参与。
 
-- **删除 Estimator/KDL 估计栈**：`Estimator.{h,cpp}`、`QuadrupedRobot`/`RobotLeg`、
-  `LowPassFilter` 及 `CtrlComponent` 中估计器相关字段/robot_description 订阅全部移除；
-  RL 不再计算 base linear velocity，也不再使用 Estimator `safety()` 自动回 PASSIVE。
-  `lin_vel`/`base_lin_vel` 观测会被模型清单校验明确拒绝（现有三个模型 config 均不需要）。
-- **模型清单 + 联合顺序适配**：[`PolicyModelConfig`](controllers/rl_quadruped_controller/include/rl_quadruped_controller/model/PolicyModelConfig.h)
-  解析每个 `<config>/<model_id>/config.yaml`，校验 observation layout/history/数组长度后，
-  维护 `model_to_robot` / `robot_to_model` 映射：
-  - `joint_order`（可选，缺省=controller `joints`）描述模型 action 输出与 dof_pos/dof_vel/actions
-    观测的联合顺序；**所有 per-joint 数组（clip、hip indices、rl_kp/kd、default_dof_pos 等）
-    均按模型顺序**；
-  - 输出 action：先按模型顺序 clip/hip-scale，再映射到机器人顺序生成 position/kp/kd 目标；
-    观测：从机器人关节顺序映射到模型顺序，再拼接 history；
-  - 支持模型自己的 `inference_backend`/`inference_model`、`input_name`/`output_name`、可选
-    `default_dof_pos`；`default_dof_pos` 缺省由 controller `stand_pos` 按 `joint_order` 映射。
-  - 当前 himloco / legged_gym 的 `joint_order` 为 FL, FR, RL, RR；**robot_lab 为 FR, FL, RR, RL**
-    （旧 gazebo.yaml RL 的 joints 顺序），并补 `default_dof_pos` hips=0.0；不同训练工程只需修改
-    该列表/相关 per-joint 数组。
-- **`RLModelManager`**（[`RLModelManager.h`](controllers/rl_quadruped_controller/include/rl_quadruped_controller/model/RLModelManager.h)）：
-  扫描模型目录（available）、懒加载并缓存（loaded）、登记 pending、在推理安全点切换 active
-  （`requestSwitch` + `applyPending`）；`preload`/`activateNow`/`cancelPending`/`loadedModels`；
-  失败保留旧 active 且清 pending。Controller `on_configure` 创建并共享到 `CtrlComponent`，
-  未来模型驱动的站立足/趴下状态可复用同一实例（当前 FixedDown/FixedStand 仍是旧 PD 实现）。
-- **运行中切换**：`model_request_topic`（默认 `/rl_quadruped_controller/model_request`，
-  `std_msgs/String` 数据为 model_id）。`StateRL` 在 inference 边界应用 pending，清理
-  observation/inference 队列、history、last_action 并用新模型默认值重置命令；已加载模型命中缓存。
-  ```bash
-  ros2 topic pub --once /rl_quadruped_controller/model_request \
-    std_msgs/msg/String "{data: legged_gym}"
+- **按 FSM 槽位一次性加载策略**：`robot_control.yaml` 新增
+  ```yaml
+  policy_models:
+    rl:
+      folder: "himloco"
+      # inference_backend: "onnx"   # 可选 per-slot override（torch/onnx/mnn）
+      # inference_model: "himloco.onnx"
+    # 未来模型驱动状态：stand / down 槽位
   ```
-- 验证：9 包构建通过；完整 pytest **29 passed**（253.60 s）；静态 17 passed；`test_model_manager` 6 cases（含旋转 `joint_order` 映射、
-  clip/hip/target/kp/kd 映射、manager 缓存/待切换、ONNX 自动转换）与 observation 5 cases、
-  `rl_inference` 19 cases 通过；RL probe 默认 Torch、ONNX、MNN 均通过；运行时
-  `himloco → legged_gym → himloco` 热切换成功（500 Hz updates、≈50 Hz inference）。
-- 未验收/限制：策略质量/长时稳定性未做完整验收；模型驱动站立足/趴下未实现；`lin_vel` 无来源；
-  `joint_order` 同时用于 action 与 dof 观测（若某工程二者顺序不同，需要后续拆分两个字段）；
-  模型缓存无 unload API；非初始 `model_folder` 的 ONNX/MNN 转换仍未验证。
+  Controller `on_init` 读取全部槽位，`on_configure` 构造 `RLModelManager` 并**一次性加载
+  所有已配置模型**（任一失败则 `on_configure` 返回 ERROR）；`StateRL` 构造时绑定 `rl` 槽，
+  未来 `stand`/`down` 状态在各自构造时绑定自己的槽。**策略切换 = FSM 状态切换**，没有运行时
+  model_request topic/pending/preload 路径。旧 `model_folder` 仍作为 `rl` 槽的兼容 fallback。
+  per-slot `inference_backend: "onnx"|"mnn"` 会加载同 stem 转换文件（himloco 三格式已实跑）。
+- **模型清单 + 联合顺序适配**：[`PolicyModelConfig`](controllers/rl_quadruped_controller/include/rl_quadruped_controller/model/PolicyModelConfig.h)
+  解析每个 `<config>/<folder>/config.yaml`，校验 observation layout/history/数组长度后建立
+  `model_to_robot`/`robot_to_model`：
+  - `joint_order`（可选，缺省=controller `joints`）描述模型 action 与 dof_pos/dof_vel/actions
+    观测的联合顺序；所有 per-joint 数组（clip、hip indices、rl_kp/kd、default_dof_pos 等）
+    按模型顺序书写；输出映射回机器人顺序生成 position/kp/kd 目标，观测反向映射；
+  - 支持模型 `inference_backend`/`inference_model`、`input_name`/`output_name`、可选
+    `default_dof_pos`（缺省用 `stand_pos` 按 `joint_order` 映射）；
+  - himloco / legged_gym 的 `joint_order` 为 FL, FR, RL, RR；**robot_lab 为 FR, FL, RR, RL**
+    （旧 gazebo.yaml RL 的 joints 顺序）并补 `default_dof_pos` hips=0.0。
+- **`RLModelManager`**（[`RLModelManager.h`](controllers/rl_quadruped_controller/include/rl_quadruped_controller/model/RLModelManager.h)）：
+  构造时 eager load `policy_models` 全部槽位；提供 `availableModels()`、`slots()`、
+  `loadedModels()`、`modelForSlot(slot)`；每个槽位持有独立 `LoadedPolicyModel`/`InferenceBackend`，
+  通过 `CtrlComponent` 共享给各 FSM 状态。没有 pending/热切换/卸载 API。
+- **删除 Estimator/KDL 旧估计栈**：`Estimator.{h,cpp}`、`QuadrupedRobot`/`RobotLeg`、
+  `LowPassFilter` 及 `CtrlComponent` 估计器字段、robot_description 订阅、foot_force RL 参数全部移除。
+  RL 不再解析 URDF/质量/惯量/KDL；不再提供 `lin_vel` 观测（清单明确拒绝），也不再有
+  Estimator `safety()` 回退。旧 FixedDown/FixedStand 仍为 PD 实现，未来可由模型槽替代。
+- 验证：9 包构建通过（无 warning）；完整 pytest **29 passed**（247.40 s）；静态 17 passed；
+  `test_model_manager` 6 cases（旋转 joint_order/robot_lab 顺序/eager 槽位/全部已编译 backend）、
+  observation 5 cases、`rl_inference` 19 cases 通过；RL probe 默认 Torch、per-slot onnx、
+  per-slot mnn 均 500 Hz updates / ≈50 Hz inference / 300 次推理通过。
+- 未验收/限制：策略质量/长时稳定性；模型驱动站立足/趴下（槽位基础设施已备）；`lin_vel` 无来源；
+  `joint_order` 同时用于 action 与 dof 观测；无运行时 unload/reload；其它模型 ONNX/MNN 转换未验证。
   详见 [`controllers/rl_quadruped_controller/README.md`](controllers/rl_quadruped_controller/README.md)。
 
 ## 1. v0.0.2 做了什么

@@ -6,6 +6,7 @@
 #define RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -13,13 +14,13 @@
 
 #include <control_input_msgs/msg/inputs.hpp>
 #include <controller_interface/controller_interface.hpp>
-#include <std_msgs/msg/string.hpp>
 
 #include "controller_common/FSM/StateFixedDown.h"
 #include "controller_common/FSM/StatePassive.h"
 #include "rl_quadruped_controller/FSM/StateFixedStand.h"
 #include "rl_quadruped_controller/FSM/StateRL.h"
 #include "rl_quadruped_controller/control/CtrlComponent.h"
+#include "rl_quadruped_controller/model/RLModelManager.h"
 
 namespace rl_quadruped_controller {
 struct FSMStateList {
@@ -77,12 +78,12 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     double stand_kp_ = 80.0;
     double stand_kd_ = 3.5;
 
-    // Policy model manager parameters (models live under <robot_pkg>/config/<model_folder>).
+    // Eager policy loading: robot_control.yaml `policy_models.<slot>` -> model folder.
+    // Slots are FSM-owned policy bindings (current: rl; future: stand/down).
     std::string robot_pkg_ = "go2_description";
-    std::string initial_model_ = "himloco";
+    std::map<std::string, rl_quadruped_controller::PolicyModelSlot> policy_model_slots_;
     std::string default_inference_backend_ = "torch";
     std::string default_inference_model_;
-    std::string model_request_topic_ = "/rl_quadruped_controller/model_request";
 
     std::unordered_map<std::string, std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface>>*> command_interface_map_ = {
         {"effort", &ctrl_interfaces_.joint_torque_command_interface_},
@@ -95,7 +96,6 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
         {"position", &ctrl_interfaces_.joint_position_state_interface_}, {"effort", &ctrl_interfaces_.joint_effort_state_interface_}, {"velocity", &ctrl_interfaces_.joint_velocity_state_interface_}};
 
     rclcpp::Subscription<control_input_msgs::msg::Inputs>::SharedPtr control_input_subscription_;
-    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr model_request_subscription_;
 
     FSMMode mode_ = FSMMode::NORMAL;
     std::string state_name_;

@@ -62,8 +62,8 @@ v0.0.3 单命令 launch 的自动仿真器重复）；验证的是用户实际�
   RL 包无 `src/*.h|*.hpp`（头文件都在 `include/rl_quadruped_controller/`，含 `RlQuadrupedController.h`）；
   RL 描述默认 `observation_rate_hz == 500.0`、`inference_rate_hz == 50.0`、
   `observation_queue_size == 100`、`inference_backend == "torch"`、`inference_model == ""`；
-  v0.0.4 追加：`model_request_topic`、三个模型 config 的 `joint_order` 是 `joints` 的排列、
-  `PolicyModelConfig.h`/`RLModelManager.h` 存在、旧 `Estimator.h` 已不存在。
+  v0.0.4 追加：`policy_models.rl.folder == "himloco"`、三个模型 config 的 `joint_order`
+  是 `joints` 的排列、`PolicyModelConfig.h`/`RLModelManager.h` 存在、旧 `Estimator.h` 已不存在。
 - `test_unitree_mujoco_go2_config`：external `simulate/config.yaml` 的
   `bridge_rate_hz == 500`，且等于 controller_manager.update_rate。
 - `test_unitree_mujoco_4_2_0_patch_is_applied`：同时验证 v0.0.3 bridge-rate patch
@@ -88,7 +88,8 @@ colcon test-result --verbose
   新旧顺序（标准 `{5..0}` 为 newest→oldest，与旧 Torch buffer 一致）；5 cases。
 - `controllers/rl_quadruped_controller/test/test_model_manager.cpp`（v0.0.4）：himloco 清单/
   默认映射、旋转 `joint_order` 下的 action clip/hip-scale/target/kp/kd 与 dof 映射、
-  `lin_vel` 拒绝、manager 加载/缓存/pending/切换、ONNX 自动转换、robot_lab 的 FR/FL/RR/RL 顺序与默认姿态；6 cases。
+  `lin_vel` 拒绝、robot_lab 的 FR/FL/RR/RL 顺序与默认姿态、eager 槽位加载/按槽绑定、
+  robot_control per-slot 后端 override（全部已编译 torch/onnx/mnn）；6 cases。
 - RL 端到端采样/推理（500/50/50 Hz）由 `docs/validation/v0.0.3/` 的 RL pipeline probe
   与日志验证，尚未并入 pytest 自动门禁；当前共 6 个 gtest 套件、30 cases（rl_inference 4/19、observation 1/5、model_manager 1/6）。
 

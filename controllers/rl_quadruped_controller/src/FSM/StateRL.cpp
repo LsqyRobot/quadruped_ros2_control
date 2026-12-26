@@ -64,14 +64,13 @@ std::string toLower(std::string value)
 
 StateRL::StateRL(CtrlInterfaces& ctrl_interfaces, CtrlComponent& ctrl_component)
   : FSMState(FSMStateName::RL, "rl", ctrl_interfaces),
-    node_(ctrl_component.node_),
-    model_manager_(ctrl_component.model_manager_)
+    node_(ctrl_component.node_)
 {
   if (!node_)
   {
     throw std::runtime_error("StateRL: CtrlComponent::node_ is null");
   }
-  if (!model_manager_)
+  if (!ctrl_component.model_manager_)
   {
     throw std::runtime_error("StateRL: CtrlComponent::model_manager_ is null");
   }
@@ -126,12 +125,10 @@ StateRL::StateRL(CtrlInterfaces& ctrl_interfaces, CtrlComponent& ctrl_component)
     std::make_unique<rl_quadruped_controller::ObservationQueue<
       rl_quadruped_controller::ProprioceptiveFrame>>(observation_queue_size_);
 
-  const auto active = model_manager_->activeModel();
-  if (!active)
-  {
-    throw std::runtime_error("StateRL: RLModelManager has no active model");
-  }
-  configureForModel(active);
+  // FSM-level policy binding: StateRL owns the `rl` slot from robot_control.yaml's
+  // policy_models, loaded eagerly at controller initialization. A future
+  // model-driven stand/down state would bind its own slot from the same manager.
+  configureForModel(ctrl_component.model_manager_->modelForSlot("rl"));
 
   RCLCPP_INFO(node_->get_logger(),
               "RL observation pipeline configured: observation_rate=%.1f Hz, inference_rate=%.1f Hz, "
@@ -178,7 +175,6 @@ void StateRL::configureForModel(
   {
     std::lock_guard<std::mutex> lock(command_mutex_);
     last_action_.fill(0.0f);
-    backend_name_ = active_model_->backend_name;
   }
   resetCommandState();
 
@@ -205,56 +201,11 @@ void StateRL::configureForModel(
               config.modelInputSize(), joint_order.str().c_str());
 }
 
-bool StateRL::refreshActiveModel(const bool apply_pending)
-{
-  if (apply_pending && model_manager_->hasPending())
-  {
-    std::string error;
-    const bool applied = model_manager_->applyPending(&error);
-    if (!error.empty())
-    {
-      RCLCPP_ERROR(node_->get_logger(), "RL policy model switch failed: %s", error.c_str());
-    }
-    // If the pending load failed, keep the old active model; the manager
-    // already cleared the failed pending request and log above records why.
-    (void)applied;
-  }
-
-  const auto model = model_manager_->activeModel();
-  if (!model)
-  {
-    throw std::runtime_error("StateRL: RLModelManager has no active model");
-  }
-  if (active_model_ && active_model_.get() == model.get())
-  {
-    return false;
-  }
-
-  const std::string previous = active_model_ ? active_model_->config.id : std::string("<none>");
-  configureForModel(model);
-  // Drop any frames/observations captured with the old policy so the first
-  // inference for the new model starts from a clean state/action pair.
-  if (observation_)
-  {
-    observation_->reset();
-  }
-  if (inference_queue_)
-  {
-    inference_queue_->clear();
-  }
-  min_valid_sequence_.store(observation_sequence_.load());
-  RCLCPP_INFO(node_->get_logger(), "Switched RL policy model from '%s' to '%s'",
-              previous.c_str(), model->config.id.c_str());
-  return true;
-}
-
 void StateRL::enter()
 {
-  refreshActiveModel(true);
   enter_time_ = Clock::now();
   stats_time_ = enter_time_;
-  observation_sequence_.store(0);
-  min_valid_sequence_.store(0);
+  observation_sequence_ = 0;
   observation_updates_.store(0);
   sampled_frames_.store(0);
   inference_runs_.store(0);
@@ -439,18 +390,6 @@ void StateRL::inferenceLoop()
     }
     try
     {
-      const bool switched = refreshActiveModel(true);
-      if (switched)
-      {
-        // The new policy starts from a cleared history/action state.
-        frame.last_action.fill(0.0f);
-      }
-      else if (frame.sequence < min_valid_sequence_.load())
-      {
-        // A frame sampled from the old model before the switch raced with the
-        // queue reset; ignore it and wait for a post-switch observation.
-        continue;
-      }
       inferOnce(frame);
       inference_runs_.fetch_add(1);
     }
@@ -476,22 +415,6 @@ void StateRL::runSynchronousInference()
   rl_quadruped_controller::ProprioceptiveFrame frame;
   if (!observation_ || !observation_->latest(frame))
   {
-    return;
-  }
-  try
-  {
-    if (refreshActiveModel(true))
-    {
-      frame.last_action.fill(0.0f);
-    }
-    else if (frame.sequence < min_valid_sequence_.load())
-    {
-      return;
-    }
-  }
-  catch (const std::exception& e)
-  {
-    RCLCPP_ERROR(node_->get_logger(), "RL policy model refresh failed: %s", e.what());
     return;
   }
   inference_queue_->push(frame);
@@ -522,11 +445,6 @@ void StateRL::maybeLogStats(const Clock::time_point now)
   const auto updates = observation_updates_.load();
   const auto samples = sampled_frames_.load();
   const auto inferences = inference_runs_.load();
-  std::string backend_name;
-  {
-    std::lock_guard<std::mutex> lock(command_mutex_);
-    backend_name = backend_name_;
-  }
   RCLCPP_INFO(node_->get_logger(),
               "RL observation pipeline stats: updates=%.1f Hz, sampled=%.1f Hz, inference=%.1f Hz, "
               "obs_queue=%zu/%zu, sampled_queue=%zu/%zu, obs_updates=%llu, obs_dropped=%llu, "
@@ -541,7 +459,7 @@ void StateRL::maybeLogStats(const Clock::time_point now)
               static_cast<unsigned long long>(updates),
               static_cast<unsigned long long>(observation_ ? observation_->droppedCount() : 0),
               static_cast<unsigned long long>(inferences),
-              backend_name.c_str());
+              active_model_ ? active_model_->backend_name.c_str() : "?");
 
   stats_time_ = now;
   last_stats_updates_ = updates;
@@ -553,7 +471,7 @@ void StateRL::captureProprioceptiveFrame(
   rl_quadruped_controller::ProprioceptiveFrame& frame)
 {
   frame.stamp = Clock::now();
-  frame.sequence = observation_sequence_.fetch_add(1);
+  frame.sequence = observation_sequence_++;
 
   const auto& imu = ctrl_interfaces_.imu_state_interface_;
   const auto& joint_pos = ctrl_interfaces_.joint_position_state_interface_;

@@ -7,9 +7,12 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#include <rl_inference/inference_backend.hpp>
 
 #include "rl_quadruped_controller/model/PolicyModelConfig.h"
 #include "rl_quadruped_controller/model/RLModelManager.h"
@@ -209,79 +212,65 @@ rl_kd: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
   std::filesystem::remove_all(dir);
 }
 
-TEST(RLModelManager, LoadsCachesAndSwitchesModels)
+TEST(RLModelManager, EagerlyLoadsConfiguredSlotsAndBindsBySlot)
 {
-  RLModelManager manager(modelRoot(), kRobotJoints, kStandPos);
-  const auto available = manager.availableModels();
-  EXPECT_NE(std::find(available.begin(), available.end(), "himloco"), available.end());
-  EXPECT_NE(std::find(available.begin(), available.end(), "legged_gym"), available.end());
-  EXPECT_NE(std::find(available.begin(), available.end(), "robot_lab"), available.end());
-  EXPECT_TRUE(manager.loadedModels().empty());
-  EXPECT_FALSE(manager.activeModel());
-
-  manager.activateNow("himloco");
-  std::string error;
-  auto himloco = manager.activeModel();
-  ASSERT_TRUE(himloco);
-  EXPECT_EQ(manager.activeModelName(), "himloco");
-  EXPECT_EQ(himloco->backend_name, "torch");
-  EXPECT_NE(himloco->model_file.find("himloco.pt"), std::string::npos);
-  EXPECT_EQ(manager.loadedModels(), std::vector<std::string>({"himloco"}));
-  EXPECT_FALSE(manager.hasPending());
-
-  manager.requestSwitch("robot_lab");
-  EXPECT_TRUE(manager.hasPending());
-  EXPECT_EQ(manager.pendingModelName(), "robot_lab");
-  EXPECT_EQ(manager.activeModelName(), "himloco");  // not loaded/applied yet
-  EXPECT_TRUE(manager.applyPending(&error));
-  EXPECT_TRUE(error.empty());
-  EXPECT_EQ(manager.activeModelName(), "robot_lab");
-  EXPECT_FALSE(manager.hasPending());
+  const std::map<std::string, rl_quadruped_controller::PolicyModelSlot> slots = {
+    {"rl", {"himloco", "", ""}},
+    {"stand", {"robot_lab", "", ""}},
+  };
+  RLModelManager manager(modelRoot(), kRobotJoints, kStandPos, slots);
+  EXPECT_EQ(manager.slots(), std::vector<std::string>({"rl", "stand"}));
   EXPECT_EQ(manager.loadedModels(), std::vector<std::string>({"himloco", "robot_lab"}));
+  const auto rl = manager.modelForSlot("rl");
+  ASSERT_TRUE(rl);
+  EXPECT_EQ(rl->config.id, "himloco");
+  EXPECT_EQ(rl->backend_name, "torch");
+  const auto stand = manager.modelForSlot("stand");
+  ASSERT_TRUE(stand);
+  EXPECT_EQ(stand->config.id, "robot_lab");
+  EXPECT_EQ(stand->config.joint_order[0], "FR_hip_joint");
+  EXPECT_THROW(manager.modelForSlot("down"), std::runtime_error);
 
-  // Switching back to a cached model must not reload it.
-  manager.requestSwitch("himloco");
-  EXPECT_TRUE(manager.hasPending());
-  EXPECT_TRUE(manager.applyPending(&error));
-  EXPECT_EQ(manager.activeModelName(), "himloco");
-  EXPECT_EQ(manager.activeModel().get(), himloco.get());
-
-  // Requesting the active model is a no-op; unknown/corrupt requests are rejected.
-  manager.requestSwitch("himloco");
-  EXPECT_FALSE(manager.hasPending());
-  EXPECT_THROW(manager.requestSwitch("does_not_exist"), std::runtime_error);
-  EXPECT_FALSE(manager.hasPending());
-
-  const auto preloaded = manager.preload("legged_gym");
-  ASSERT_TRUE(preloaded);
-  EXPECT_EQ(manager.activeModelName(), "himloco");
-  EXPECT_EQ(manager.loadedModels(), std::vector<std::string>({"himloco", "legged_gym", "robot_lab"}));
-
-  manager.requestSwitch("robot_lab");
-  manager.cancelPending();
-  EXPECT_FALSE(manager.hasPending());
-  EXPECT_EQ(manager.activeModelName(), "himloco");
+  // Unknown folder fails at construction (eager load, no lazy failure later).
+  const std::map<std::string, rl_quadruped_controller::PolicyModelSlot> bad = {
+    {"rl", {"no_such_model", "", ""}},
+  };
+  EXPECT_THROW(RLModelManager(modelRoot(), kRobotJoints, kStandPos, bad), std::runtime_error);
+  // Empty slot configuration is rejected.
+  const std::map<std::string, rl_quadruped_controller::PolicyModelSlot> empty;
+  EXPECT_THROW(RLModelManager(modelRoot(), kRobotJoints, kStandPos, empty), std::runtime_error);
 }
 
-TEST(RLModelManager, AutoResolvesConvertedPolicyForOnnxBackend)
+TEST(RLModelManager, LoadsHimlocoWithEveryCompiledBackend)
 {
-  bool has_onnx = false;
-  for (const auto& name : rl_inference::availableInferenceBackends())
+  const auto backends = rl_inference::availableInferenceBackends();
+  ASSERT_FALSE(backends.empty());
+  std::map<std::string, rl_quadruped_controller::PolicyModelSlot> slots;
+  for (std::size_t i = 0; i < backends.size(); ++i)
   {
-    has_onnx = has_onnx || name == "onnx";
+    // Each slot selects a backend via robot_control.yaml's per-slot override.
+    slots["slot" + std::to_string(i)] = {"himloco", backends[i], ""};
   }
-  if (!has_onnx)
+  RLModelManager manager(modelRoot(), kRobotJoints, kStandPos, slots);
+  EXPECT_EQ(manager.loadedModels(), std::vector<std::string>({"himloco"}));
+  for (std::size_t i = 0; i < backends.size(); ++i)
   {
-    GTEST_SKIP() << "onnx backend not compiled in this build";
+    const auto model = manager.modelForSlot("slot" + std::to_string(i));
+    ASSERT_TRUE(model);
+    EXPECT_EQ(model->backend_name, backends[i]);
+    if (backends[i] == "torch")
+    {
+      EXPECT_NE(model->model_file.find("himloco.pt"), std::string::npos);
+    }
+    else if (backends[i] == "onnx")
+    {
+      EXPECT_NE(model->model_file.find("himloco.onnx"), std::string::npos);
+    }
+    else if (backends[i] == "mnn")
+    {
+      EXPECT_NE(model->model_file.find("himloco.mnn"), std::string::npos);
+    }
   }
-  RLModelManager manager(modelRoot(), kRobotJoints, kStandPos, "onnx");
-  const auto model = manager.preload("himloco");
-  ASSERT_TRUE(model);
-  EXPECT_EQ(model->backend_name, "onnx");
-  EXPECT_NE(model->model_file.find("himloco.onnx"), std::string::npos);
-  EXPECT_FALSE(manager.activeModel());
-  manager.activateNow("himloco");
-  EXPECT_EQ(manager.activeModelName(), "himloco");
 }
 
 }  // namespace
