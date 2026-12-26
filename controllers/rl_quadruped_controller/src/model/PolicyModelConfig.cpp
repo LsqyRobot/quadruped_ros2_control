@@ -46,6 +46,13 @@ std::string readOptionalString(const YAML::Node& config, const char* key,
   return config[key].as<std::string>();
 }
 
+bool robot_index_name_missing(const std::vector<std::string>& robot_joint_names,
+                              const std::string& name)
+{
+  return std::find(robot_joint_names.begin(), robot_joint_names.end(), name) ==
+         robot_joint_names.end();
+}
+
 std::size_t observationWidth(const std::string& name)
 {
   if (name == "commands" || name == "ang_vel" || name == "gravity_vec")
@@ -157,9 +164,12 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
       throw std::runtime_error("observations must not be empty");
     }
     std::size_t perFrame = 0;
+    config.observation_widths.clear();
     for (const auto& name : config.observations)
     {
-      perFrame += observationWidth(name);
+      const std::size_t width = observationWidth(name);
+      config.observation_widths.push_back(static_cast<int>(width));
+      perFrame += width;
     }
     config.num_observations = required("num_observations").as<int>();
     if (config.num_observations <= 0 ||
@@ -175,6 +185,19 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
       config.observations_history =
         readVector<int>(yaml["observations_history"], "observations_history");
     }
+    config.history_order = readOptionalString(yaml, "history_order", "time");
+    std::transform(config.history_order.begin(), config.history_order.end(),
+                   config.history_order.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (config.history_order != "time" && config.history_order != "term")
+    {
+      throw std::runtime_error("history_order must be 'time' (legacy) or 'term'");
+    }
+    if (config.history_order == "term" && config.observations_history.empty())
+    {
+      throw std::runtime_error(
+        "history_order=term requires a non-empty observations_history list");
+    }
     const std::size_t historySteps =
       config.observations_history.empty() ? 1 : config.observations_history.size();
     for (const int id : config.observations_history)
@@ -184,6 +207,36 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
         throw std::runtime_error(
           "observations_history id " + std::to_string(id) + " outside [0, " +
           std::to_string(historySteps) + ")");
+      }
+    }
+
+    // Controller/default order (documented in the manifest, usually FL, FR, RL,
+    // RR per leg) and training-side order. Both are permutations of the robot
+    // joints; the name-based mapping below remaps observations and actions.
+    config.controller_joint_order =
+      yaml["controller_joint_order"] && !yaml["controller_joint_order"].IsNull()
+        ? readVector<std::string>(yaml["controller_joint_order"], "controller_joint_order")
+        : robot_joint_names;
+    if (config.controller_joint_order.size() != kPolicyJointCount)
+    {
+      throw std::runtime_error(
+        "controller_joint_order must contain 12 names, got " +
+        std::to_string(config.controller_joint_order.size()));
+    }
+    {
+      std::unordered_set<std::string> controller_seen;
+      for (const auto& name : config.controller_joint_order)
+      {
+        if (robot_index_name_missing(robot_joint_names, name))
+        {
+          throw std::runtime_error(
+            "controller_joint_order contains unknown robot joint '" + name + "'");
+        }
+        if (!controller_seen.insert(name).second)
+        {
+          throw std::runtime_error(
+            "controller_joint_order contains duplicate joint '" + name + "'");
+        }
       }
     }
 
@@ -299,6 +352,38 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
             "hip_scale_reduction_indices entry " + std::to_string(index) +
             " outside [0, 12) (indices are in joint_order order)");
         }
+      }
+    }
+    if (yaml["action_ema_alpha"] && !yaml["action_ema_alpha"].IsNull())
+    {
+      config.action_ema_alpha = yaml["action_ema_alpha"].as<double>();
+      if (config.action_ema_alpha <= 0.0 || config.action_ema_alpha > 1.0)
+      {
+        throw std::runtime_error("action_ema_alpha must be in (0, 1]");
+      }
+    }
+    if (yaml["auto_stand_to_rl"] && !yaml["auto_stand_to_rl"].IsNull())
+    {
+      config.auto_stand_to_rl = yaml["auto_stand_to_rl"].as<bool>();
+    }
+    if (yaml["stand_complete_gravity_z"] && !yaml["stand_complete_gravity_z"].IsNull())
+    {
+      config.stand_complete_gravity_z = yaml["stand_complete_gravity_z"].as<double>();
+    }
+    if (yaml["stand_complete_joint_error"] && !yaml["stand_complete_joint_error"].IsNull())
+    {
+      config.stand_complete_joint_error = yaml["stand_complete_joint_error"].as<double>();
+      if (config.stand_complete_joint_error < 0.0)
+      {
+        throw std::runtime_error("stand_complete_joint_error must be >= 0");
+      }
+    }
+    if (yaml["stand_complete_hold_seconds"] && !yaml["stand_complete_hold_seconds"].IsNull())
+    {
+      config.stand_complete_hold_seconds = yaml["stand_complete_hold_seconds"].as<double>();
+      if (config.stand_complete_hold_seconds < 0.0)
+      {
+        throw std::runtime_error("stand_complete_hold_seconds must be >= 0");
       }
     }
   }

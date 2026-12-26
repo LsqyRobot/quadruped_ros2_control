@@ -9,6 +9,24 @@ Quadruped ROS2 Control — Version Notes
 
 v0.0.5 本轮新增
 ----------------
+- **Go2 翻身站立（stand_up）部署**：用户训练 IsaacLab 3.1 `Go2-GetUp-Mixed` 检查点
+  `go2_getup_final.pt`（iter 1800，actor 含 210 维 obs normalizer）。导出 TorchScript
+  → `config/pytorch/stand_up/policy.pt`，转 ONNX（opset 17，input observations，max diff
+  4.8e-7）→ `config/onnx/stand_up/policy.onnx` + 两目录各自 config.yaml；默认 `stand=stand_up`，
+  `rl=himloco`。训练侧关节顺序经 `scripts/inspect_env.py` 确认为按关节类型分组
+  （4 hip→4 thigh→4 calf）；config.yaml 同时写 `controller_joint_order`（FL,FR,RL,RR 按腿）
+  和 `joint_order`（训练侧），由 PolicyModelConfig 按 joint name 双向 remap。
+- 新增模型/部署配置支持：`history_order: "term"`（IsaacLab term-major 5×42 历史，
+  `observations_history:[4,3,2,1,0]`）、`action_ema_alpha: 0.6`（进入 state 用当前关节
+  位置初始化，SmoothJointPositionAction 等价）、`controller_joint_order`、
+  `auto_stand_to_rl`（STAND 1.8s dwell + gravity z≤−0.90 + 默认姿态误差≤0.35 持续 0.3s →
+  自动切 RL=himloco；command 1/2/3 可覆盖）。ObservationHistory 新增 term-major 构造。
+- 验证：Build 9 packages、42 colcon tests（gtest cases 35：model_manager 7 / policy_state 3 /
+  observation 6 / rl_inference 19）、静态 17；默认 probe 实测 configured slots
+  `[rl=himloco, stand=stand_up]`、fixed down(PD)→fixed stand(getup)→自动 RL；getup 阶段
+  500/50 Hz 推理；监控关节平均误差 ~0.6→~0.09 rad、gz≈−1.0；ONNX 默认与 pytorch/mnn
+  类型选择均已实跑。
+
 - 导入官方 Unitree AS2-W 描述：`unitree_ros` `robots/as2w_description` commit `be7cab1`
   （as2w.urdf + 18 STL + BSD-3 license，共 16 驱动关节 12 腿 + 4 轮，26.0kg）；
   官方无 AS2-W MuJoCo MJCF/SDK 示例，集成缺口见 todo.md。

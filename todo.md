@@ -57,27 +57,37 @@
   `rl_sar` 所述：16 DOF、obs 57、默认姿态 `[0,0.75,-1.5]×4+[0]×4`、增益 40/40/60 与
   2/2/3 等；这些来自第三方参考，需与用户训练配置核对）。
 
-## 下一轮（v0.0.5）重点待办：翻身站立（stand_up / recovery）模型 + himloco 接管
+## Go2 翻身站立（stand_up / recovery）部署记录（v0.0.5）
 
-> 用户已明确：下一轮专门处理这个问题，并提供训练好的“翻身站立”模型。当前 v0.0.4 的
-> `policy_models.stand=himloco` 只是临时占位（快、非慢速受控，不能从倾倒状态翻身站起），
-> 下一轮要把它替换为专门的 stand_up/recovery 策略，并在站立结束后调用 himloco。
+> 用户已提供 IsaacLab 3.1 Go2-GetUp-Mixed 训练检查点 `go2_getup_final.pt`（iter 1800）；
+> v0.0.5 已部署为 `stand_up`，并在站立完成后自动切 `rl=himloco`。当前只验证了 MuJoCo 中
+> 固定趴下姿态 → 自动翻身站立 → 自动切 RL 的链路；其余边界见下。
 
-- [ ] **接入 stand_up / recovery 模型**：提供 `config/<stand_up>/config.yaml`（`.pt`/`.onnx`/`.mnn`
-  均可，backend 可 per-slot 覆盖；按 `PolicyModelConfig` 写 `joint_order`、`default_dof_pos`、
-  观测布局/history、`rl_kp/kd`、clip 等）。`policy_models.stand`（或新增 `stand_up`/`recovery` 槽）
-  指向该模型；初始启动时与其他槽一起 eager-load。
-- [ ] **站立状态机调用该模型**：进入 `FixedStand`（PolicyState, `PolicyTransition::STAND`）后
-  调用翻身站立模型；模型应能从倾倒/侧翻等初始姿态恢复；确认 dwell/command 语义和所需观测
-  （当前 `lin_vel` 无来源，若 stand_up 策略需要需一并接入状态源）。
-- [ ] **“站立结束 → 调用 himloco”**：明确站立完成判据（姿态/基座高度/时间/策略完成信号等）；
-  当前 FixedStand→RL 仍需 command 3；下一轮要定义站起完成后如何进入 RL 状态并调用
-  `policy_models.rl=himloco`，以及未完成/失败/超时时的回退，避免无检测直接切 RL。
-- [ ] **验收**：从多种倾倒/趴下初始姿态启动 stand_up：站立成功率、耗时、站起后稳定性；
-  站立结束后 himloco 接管正常；模型/backend/槽位切换无错误；记录验证数据。
-- [ ] **保留 fallback**：stand_up 模型未配置/加载失败时仍能回退到当前 `stand=himloco` 或旧 PD，
-  不破坏现有 RL probe / 测试；明确默认策略。
-- 依赖：等待用户训练并提供 stand_up/recovery 策略资产（模型文件 + manifest/训练观测约定）。
+- [x] **接入 stand_up 模型**：导出 TorchScript（含 210 维 obs normalizer）→
+  `config/pytorch/stand_up/policy.pt`；转 ONNX → `config/onnx/stand_up/policy.onnx`
+  （opset 17，`observations`→`actions`，Torch vs ONNX max diff 4.8e-7）；两目录各带
+  `config.yaml`；`policy_models.stand.folder: "stand_up"`，启动时与 himloco 一起 eager-load。
+- [x] **观测/动作适配**：42 维/帧 × 5 帧 term-major 历史（210）；`history_order: "term"`；
+  无 commands/lin_vel；`action_scale=0.5`、clip ±5、EMA α=0.6、首次从当前
+  关节位置初始化；kp=25/kd=0.5；torque limits 23.7/45.43；`action_ema_alpha` 已实现。
+- [x] **关节顺序 remap**：`scripts/inspect_env.py` 确认训练侧为按类型分组
+  `FL_hip, FR_hip, RL_hip, RR_hip, FL_thigh, FR_thigh, RL_thigh, RR_thigh,
+  FL_calf, FR_calf, RL_calf, RR_calf`；`config.yaml` 显式写 `controller_joint_order`
+  （FL,FR,RL,RR 按腿）与 `joint_order`（训练侧）；`PolicyModelConfig` 按 joint name 生成
+  `model_to_robot`/`robot_to_model`，观测/动作/默认姿态/增益双向 remap（gtest 覆盖）。
+- [x] **“站立结束 → himloco”**：`auto_stand_to_rl: true` + `stand_complete_gravity_z:-0.90`
+  + `stand_complete_joint_error:0.35` + `stand_complete_hold_seconds:0.30`；STAND 1.8s dwell 后
+  同时满足直立与默认姿态误差持续 0.3s → 自动进入 RL（himloco）；command 1/2/3 仍可覆盖。
+- [x] **链路实测**：默认 probe `configured slots: [rl=himloco, stand=stand_up]`；fixed down
+  (PD) → fixed stand (stand_up ONNX) → 自动 RL (himloco)；getup 阶段 500/50 Hz 推理；监控
+  关节平均误差 ~0.6→~0.09 rad、gz −0.996→−1.0；固定 down→站立→自动切换成功。
+- [ ] **更全面验收**：尚未在 MuJoCo 复现任意倾倒/侧翻/楼梯/慢速平稳性；未有 base height/
+  足端接触观测（自动交接用 gravity + 默认姿态误差近似，是训练成功门的可观测子集）；
+  未做真机验证；未测 stand_up 模型加载失败时的运行期 fallback（失败会 on_configure ERROR）。
+- [ ] **stair/high-platform/blind-walking 多技能 FSM**：用户训练的其它 AS2-W 技能尚未
+  提供资产/manifest；需定义 FSM 状态/command 映射（当前仅 rl/stand/down 三槽被 FSM 使用）。
+- [ ] **down / 慢速受控 / 任意倒地恢复策略**：`down` 仍未配置（FixedDown 旧 PD）；当前
+  stand_up 已覆盖翻身起身，但未做“慢速平稳”专项验收。
 
 ## 0. v0.0.3 本轮已完成 / 新遗留
 
@@ -98,9 +108,9 @@ v0.0.4 新遗留 / 待下一轮：
   未做稳定站位验收。
 - [x] **模型驱动 FixedDown（可选路径）**：配置 `policy_models.down` 后 FixedDown 由 PolicyState
   驱动，未配置回退旧 PD；已用临时 stand=legged_gym、down=robot_lab 验证链路。
-- [ ] **专属 stand_up / 趴下 / 倾倒恢复策略**：当前 `down` 未配置，FixedDown 仍用旧 PD；
-  默认 stand 复用 himloco（快、非慢速受控，不能从倾倒状态翻身站起）。需要训练/提供策略后
-  做慢速受控起立、稳定站位、趴下与恢复能力验收。
+- [x] **专属 stand_up 策略**：v0.0.5 已部署 `stand_up`（Go2-GetUp-Mixed）并在站立完成后
+  自动切 himloco；`down` 仍未配置（FixedDown 旧 PD）；慢速平稳/任意倾倒/楼梯/真机验收待做
+  （见上方部署记录）。
 - [ ] **`lin_vel` 观测源**：旧 Estimator 删除后没有 base linear velocity；`PolicyModelConfig`
   拒绝 `lin_vel/base_lin_vel`。若后续训练工程需要，需独立 odometry/状态源接入。
 - [ ] **多策略切换验收**：已验证 `rl` 槽（himloco 三后端/后端 override）及临时 stand/down
@@ -108,8 +118,8 @@ v0.0.4 新遗留 / 待下一轮：
   一次性加载，无运行时 unload/reload；如需在状态内切换同一槽的模型，需要扩展 FSM 槽位。
 - [ ] **模型 action/dof 顺序分离**：当前一个 `joint_order` 同时用于 action 输出与 dof 观测；
   若某训练工程两者索引不同，需要拆成两个 manifest 字段。
-- [ ] **其它模型 ONNX/MNN 转换**：只有 himloco 有 `.onnx`/`.mnn` 资产；legged_gym/robot_lab
-  目前仅 Torch 可加载。
+- [ ] **其它模型 ONNX/MNN 转换**：himloco/legged_gym/robot_lab/stand_up 已有 ONNX + PT；
+  只有 himloco 有 `.mnn` 资产。
 - [ ] **策略质量/长时稳定性**：各模型均未完成类似 guide 的步态/姿态/耐久验收。
 
 - [ ] **OCS2 可选模块（保留但不当前验证）**：OCS2 controller 注册、参数、共享 bringup 选项

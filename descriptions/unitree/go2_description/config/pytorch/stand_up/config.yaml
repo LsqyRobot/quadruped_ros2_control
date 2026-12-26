@@ -1,0 +1,91 @@
+# Go2 self-righting (翻身站立) policy — trained in IsaacLab 3.1 Go2-GetUp-Mixed.
+# Source: artifacts/checkpoints/go2_getup_final.pt (iter 1800), exported policy.pt
+# includes the empirical observation normalizer (210 -> 12 deterministic action).
+# This file is duplicated under config/pytorch/stand_up/ and config/onnx/stand_up/
+# because backend directories each carry their own manifest.
+model_name: "policy.pt"
+framework: "isaaclab"
+decimation: 4
+num_observations: 42
+observations: ["ang_vel", "gravity_vec", "dof_pos", "dof_vel", "actions"]
+# IsaacLab 3.1 ObservationGroupCfg: history_order="term", history_newest_first=false,
+# history_length=5, flatten_history_dim=true.  Each term's 5 frames are contiguous
+# oldest -> newest (0 = newest; list below is in emit order oldest first).
+observations_history: [4, 3, 2, 1, 0]
+history_order: "term"
+clip_obs: 100.0
+
+# Training actions: SmoothJointPositionAction(scale=0.5, use_default_offset=true,
+# ema_alpha=0.6); PPO wrapper clips actor outputs to +/-5.0 before the action term.
+clip_actions_lower: [-5, -5, -5, -5, -5, -5, -5, -5, -5, -5, -5, -5]
+clip_actions_upper: [ 5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5]
+action_scale: 0.5
+action_ema_alpha: 0.6
+hip_scale_reduction: 1.0
+hip_scale_reduction_indices: [0, 3, 6, 9]
+
+# Training actuator config (Go2 DCMotorCfg): stiffness=25, damping=0.5;
+# hip/thigh effort 23.7 Nm, calf 45.43 Nm.
+rl_kp: [25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25]
+rl_kd: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
+torque_limits: [23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7,
+                45.43, 45.43, 45.43, 45.43]
+
+num_of_dofs: 12
+# Raw actor observations are unscaled in the training config; the exported
+# TorchScript module itself contains the observation normalizer (mean/std).
+lin_vel_scale: 1.0
+ang_vel_scale: 1.0
+dof_pos_scale: 1.0
+dof_vel_scale: 1.0
+commands_scale: [1.0, 1.0, 1.0]  # unused: this blind policy has no command term
+
+# Controller/default order (robot_control.yaml `joints`): FL, FR, RL, RR per leg.
+controller_joint_order:
+  - FL_hip_joint
+  - FL_thigh_joint
+  - FL_calf_joint
+  - FR_hip_joint
+  - FR_thigh_joint
+  - FR_calf_joint
+  - RL_hip_joint
+  - RL_thigh_joint
+  - RL_calf_joint
+  - RR_hip_joint
+  - RR_thigh_joint
+  - RR_calf_joint
+
+# Training-side order from scripts/inspect_env.py: PhysX joint names are
+# joint-type-major (all hips, then all thighs, then all calves) within FL, FR, RL, RR.
+# PolicyModelConfig builds model_to_robot / robot_to_model from these names.
+joint_order:
+  - FL_hip_joint
+  - FR_hip_joint
+  - RL_hip_joint
+  - RR_hip_joint
+  - FL_thigh_joint
+  - FR_thigh_joint
+  - RL_thigh_joint
+  - RR_thigh_joint
+  - FL_calf_joint
+  - FR_calf_joint
+  - RL_calf_joint
+  - RR_calf_joint
+
+# Default pose from IsaacLab UNITREE_GO2_CFG.init_state.joint_pos, in joint_order:
+# FL/RL L_hip=0.1, FR/RR R_hip=-0.1; front thigh=0.8, rear thigh=1.0; calf=-1.5.
+default_dof_pos: [0.1, -0.1, 0.1, -0.1, 0.8, 0.8, 1.0, 1.0,
+                  -1.5, -1.5, -1.5, -1.5]
+
+# Stand-up completion handoff: training success gate also checked height/contacts
+# (not available to the current controller). Deployable subset: upright gravity
+# (g_z <= -0.90) held for 0.30 s, after the FSM dwell, then switch to RL=himloco.
+auto_stand_to_rl: true
+stand_complete_gravity_z: -0.90
+# Additional deployable guard: mean |q - default pose| in controller order.
+# Down/fallen poses have ~0.6 rad error; successful getup settles at ~0.1 rad.
+stand_complete_joint_error: 0.35
+stand_complete_hold_seconds: 0.30
+
+input_name: "observations"
+output_name: "actions"

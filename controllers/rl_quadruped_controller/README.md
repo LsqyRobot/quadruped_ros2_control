@@ -1,10 +1,11 @@
 # RL Quadruped Controller
 
 Unitree Go2 的 RL 控制器插件（`rl_quadruped_controller/LeggedGymController`），由
-`controller_manager` 加载。当前 `v0.0.4` 重点是**按 FSM 槽位一次性加载多策略模型**：
+`controller_manager` 加载。当前 `v0.0.5` 重点是**按 FSM 槽位一次性加载多策略模型** +
+**翻身站立模型部署**：
 
 - `robot_control.yaml` 的 `policy_models.<fsm_slot>` 声明每个 FSM 状态需要哪些策略
-  （默认 `rl=himloco`、`stand=himloco`；`down` 未配置，仍走旧 PD）；
+  （默认 `rl=himloco`、`stand=stand_up`；`down` 未配置，仍走旧 PD）；
 - Controller 初始化时**一次性加载所有配置的模型**（Torch/ONNX/MNN 都通过统一的
   `rl_inference::InferenceBackend` 纯虚接口），加载失败直接使 `on_configure` 报错；
 - FSM 状态按槽位绑定自己的模型：`StateRL` 取 `rl` 槽；配置了 `stand`/`down` 槽后，
@@ -131,6 +132,10 @@ descriptions/unitree/<robot>_description/
 | `clip_actions_lower/upper` | 否 | 12 个值，模型顺序 |
 | `hip_scale_reduction_indices` | 否 | 模型顺序的 action 索引 |
 | `action_scale` | 是 | 标量 |
+| `action_ema_alpha` | 否 | 动作目标一阶 EMA α∈(0,1]，缺省 1（关闭）；进入 state 时从当前关节位置初始化；getup 0.6 |
+| `history_order` | 否 | 缺省 `time`（整帧历史，himloco）；`term` = IsaacLab `history_order=term`（每 term 历史连续；getup） |
+| `controller_joint_order` | 否 | 控制器默认关节顺序（当前 Go2: FL, FR, RL, RR 按腿）；缺省=robot_control `joints`，校验为关节名的排列 |
+| `auto_stand_to_rl` / `stand_complete_*` | 否 | STAND→RL 自动交接（getup 用）：gravity z 阈值、默认姿态平均误差阈值、持续时间；缺省关闭 |
 | `clip_obs`、`lin_vel_scale`、`ang_vel_scale`、`dof_pos_scale`、`dof_vel_scale` | 是 | 观测缩放；`commands_scale` 保持 v0.0.2 语义 `[lin, lin, ang]` |
 | `num_observations`、`num_of_dofs` | 是 | 前者须等于 `observations` 列表逐帧宽度；后者必须 12 |
 | `framework`、`decimation` | 否 | 元数据；`torque_limits` 可选解析/校验（12 值），当前尚未消费 |
@@ -154,10 +159,11 @@ rl_quadruped_controller:
         # 可选 per-slot 覆盖（优先于模型 config.yaml / 全局默认）：
         # inference_backend: "pytorch"  # onnx | pytorch(torch) | mnn；仅初始化时生效
         # inference_model: "himloco.onnx"
-      # 默认 stand 也用 himloco（直接调用现有策略，无专属 stand_up 模型）：
-      # 能快速站立/进入 RL，但不是慢速受控起立，也不能从倾倒状态翻身站起。
+      # 翻身站立：训练好的 IsaacLab Go2-GetUp-Mixed 策略 (go2_getup_final.pt)
       stand:
-        folder: "himloco"
+        folder: "stand_up"
+        # config.yaml: 42×5 term-major 历史、按关节类型分组的 joint_order、
+        # action_scale=0.5 / EMA α=0.6、auto_stand_to_rl=true...
       # down 未配置：暂无趴下策略，FixedDown 保留旧 PD；如提供模型可加：
       # down:
       #   folder: "down_policy"
@@ -181,20 +187,37 @@ rl_quadruped_controller:
   存在，`FixedDown` 构造为 `PolicyState(FIXEDDOWN, slot="down", PolicyTransition::DOWN)`；
   否则回退旧 PD `StateFixedStand`/`StateFixedDown`。配置后切换模型即切换 FSM 状态，
   状态进入/退出会启动/停止该状态自己的 50 Hz 推理线程并清空 history/队列。
-  - 默认配置已启用 `stand=himloco`：FixedStand 状态是模型驱动的 PolicyState，直接调用
-    现有 locomotion 策略；`down` 未配置，FixedDown 仍是旧 PD。使用 himloco 站立意味着
-    **快速、非慢速受控起立**，且没有从倾倒/翻倒状态恢复的能力（训练域之外）；不是专属
-    stand_up 策略，未做慢速/稳定姿态验收。
+  - **默认 `stand=stand_up`**（v0.0.5）：FixedStand 进入后加载 `config/onnx/stand_up/policy.onnx`
+    （IsaacLab `Go2-GetUp-Mixed` 翻身站立策略，`go2_getup_final.pt` iter 1800；导出 TorchScript
+    自带 210 维观测归一化）。观测 = `ang_vel(3)+gravity_vec(3)+dof_pos(12)+dof_vel(12)+actions(12)`
+    per frame × 5 帧历史（**term-major**，每 term 5 帧连续 oldest→newest，共 210）；
+    `action_scale=0.5`、clip ±5、`action_ema_alpha=0.6`（进入 state 时用当前关节位置初始化
+    EMA，再按 α 跟踪目标，匹配训练 `SmoothJointPositionAction`）；kp=25/kd=0.5；
+    torque limits hip/thigh 23.7、calf 45.43 N·m。`down` 未配置，FixedDown 仍是旧 PD。
+  - **训练侧/控制器侧关节顺序 remap**：控制器 `joints` 为 FL, FR, RL, RR **按腿**顺序
+    （见 `controller_joint_order`）；训练侧（`scripts/inspect_env.py` 确认）为 **按关节类型
+    分组**顺序：`FL_hip, FR_hip, RL_hip, RR_hip, FL_thigh, FR_thigh, RL_thigh, RR_thigh,
+    FL_calf, FR_calf, RL_calf, RR_calf`。`config.yaml` 的 `joint_order` 写训练侧顺序；
+    `PolicyModelConfig` 用 joint 名称生成 `model_to_robot`/`robot_to_model`，对 dof_pos、
+    dof_vel、actions、default_dof_pos、kp/kd、clip、target 做双向 remap；`controller_joint_order`
+    显式记录控制器默认顺序并校验其为机器人关节的排列。
+  - **站立结束 → himloco 自动接管**：`stand_up` manifest 设 `auto_stand_to_rl: true`；
+    进入 STAND 后约 1.8 s dwell 结束，且连续 0.30 s 同时满足 projected gravity z ≤ −0.90
+    与 mean |q − q_default| ≤ 0.35 rad，则自动切到 RL（`rl` ≈ himloco）；command 1/2/3 仍可
+    随时覆盖（1→PASSIVE、2→FIXEDDOWN、3→RL）。这是训练成功门（g_z、高度、足端接触）中
+    当前控制器**可观测的子集**：没有 base height/contact 观测，因此用关节默认姿态误差
+    补充防止“躺平也满足 g_z”的误判；未验证任意倾倒/楼梯/慢速平稳/真机。
   - 模型状态沿用旧 PD 状态的 dwell 语义：进入 `STAND`/`DOWN` 后约 **1.8 s** 内不接受模式切换
     （防止 down 后立刻被同一按键切回），之后按 command 映射：
     - `STAND`: 1→PASSIVE，2→FIXEDDOWN，3→RL，默认 FIXEDSTAND；
     - `DOWN`: 1→PASSIVE，2→FIXEDSTAND，默认 FIXEDDOWN（进入时清 command=0，与旧 FixedDown 一致）；
     - `RL`: 1→PASSIVE，2→FIXEDDOWN，默认 RL。
-  - 这些状态共用同一套 500 Hz 观测/50 Hz 推理与 `joint_order` 适配。默认 `rl` 与 `stand`
-    都用 himloco（两个槽各自加载一份 backend）；`down` 未配置，仍走 PD fallback。
-  - **第一版边界**：仓库没有专属 stand/down 训练策略。默认 stand 直接复用 himloco，只验证
-    FSM/加载/推理链路，**不做慢速受控起立、稳定站位或翻倒恢复的验收**；如需如此应另训
-    stand_up/recovery 策略。`down` 仍需专门模型，当前保持旧 PD。
+  - 这些状态共用同一套 500 Hz 观测/50 Hz 推理与 `joint_order` 适配。默认 `rl` 用 himloco、
+    `stand` 用 stand_up、`down` 走旧 PD fallback。
+  - **部署边界**：getup 策略只做了 MuJoCo 中从固定趴下姿态 → 自动翻身站立 → 自动切 himloco
+    的链路验证（站立阶段关节平均误差从 ~0.6 降到 ~0.09 rad，gravity z≈−1.0，1.8 s dwell 后
+    自动切 RL）；未在 MuJoCo 复现任意倾倒/侧躺/楼梯等全部训练场景，也未做真机验证；
+    `down` 仍无模型。`stand_up` 的 ONNX vs TorchScript max diff ≈4.8e-7。
 - 旧配置兼容：若没有 `policy_models.rl.folder` 而存在旧 `model_folder`，controller 会把它当作
   `rl` 槽并打 warning（gazebo.yaml 等旧文件适用）。新配置请用 `policy_models`。
 - 没有运行时模型切换 topic / pending / preload 接口；所有需要的模型在启动时已加载到内存。
@@ -244,17 +267,16 @@ colcon test --packages-select rl_inference rl_quadruped_controller --event-handl
 bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契约
 ```
 
-当前验证：Build 9 packages 成功（无 warning）；静态 17 passed；`test_model_manager` 6 cases
-（manifest/旋转 joint_order/robot_lab 顺序/eager 槽位/全部已编译 backend，默认 ONNX）、
-`test_policy_state` 3 cases（command→FSM 映射）、observation 5 cases、`rl_inference` 19 cases；
-默认 RL probe 加载 `config/onnx/himloco/himloco.onnx` 全流程通过（backend=onnx；FixedStand
-模型驱动、down 为 PD；500 Hz updates / ≈50 Hz inference / 300 次推理）；临时把全局
-`inference_backend` 改为 `pytorch` / `mnn` 分别从 `config/pytorch/himloco/himloco.pt`、
-`config/mnn/himloco/himloco.mnn` 加载并实跑通过；三个模型 ONNX 数值等价已核对；
+当前验证：Build 9 packages 成功（无 warning）；静态 17 passed；`test_model_manager` 7 cases
+（含 getup 类型分组 joint_order/term 历史/EMA/自动交接配置断言）、`test_policy_state` 3 cases、
+observation 6 cases（含 term-major history）、`rl_inference` 19 cases（共 7 gtest 套件/35 cases）；
+默认 RL probe：`configured slots: [rl=himloco, stand=stand_up]`，加载
+`config/onnx/stand_up/policy.onnx` → fixed down（PD）→ fixed stand（getup）→ 自动 RL
+（himloco）；站立阶段 500/50 Hz 推理；getup ONNX vs TorchScript max diff 4.8e-7；
+`stand_up` 的 pytorch 版本也已验证；ONNX 默认、pytorch/mnn 类型选择实跑通过；
 完整 pytest 29 passed（guide 回归）。
 
-未验收/限制：默认 stand 用的是 himloco（不是专属 stand_up），**快、非慢速受控，不能从倾倒
-状态翻身站起**；`down` 仍为旧 PD，没有训练好的趴下策略；策略质量与长时稳定性未做完整验收；
-`lin_vel` 观测/Estimator safety 回退不提供；`joint_order` 同时覆盖 action 与 dof 观测；
-无运行时 unload/reload/backend 切换；`legged_gym`/`robot_lab` 仅转换为 ONNX（无 MNN）；
-其它 model_folder 转换未验证。
+未验收/限制：`down` 仍为旧 PD（无趴下策略）；getup 只验证了从固定趴下姿态起身→自动切
+himloco，未验证任意倾倒/侧躺/楼梯/慢速平稳性与真机；自动交接只用 gravity + 默认姿态
+（没有 base height/足端接触观测）；策略质量/长时稳定性；`lin_vel` 观测/Estimator safety 回退
+不提供；无运行时 unload/reload/backend 切换；其它 model_folder 转换未验证。

@@ -172,18 +172,18 @@ rl_quadruped_controller:
     # FSM states bind a slot: StateRL owns "rl". If "stand" and/or "down" slots
     # are configured, FixedStand/FixedDown become model-driven PolicyState;
     # otherwise they keep the legacy PD implementation.
-    # Default: both `stand` and `rl` use himloco (himloco can stand from the
-    # normal down pose, but it is a fast locomotion policy rather than a slow
-    # controlled stand-up, and cannot recover from arbitrary tipped-over poses).
-    # `down` is intentionally not configured yet: there is no trained lie-down
-    # policy; FixedDown keeps the legacy PD trajectory until one is supplied.
+    # Default: `stand` uses the trained IsaacLab self-righting (翻身站立) policy
+    # (stand_up, Go2-GetUp-Mixed); after it holds upright for the configured hold
+    # time, the STAND state auto-switches to RL (`rl` -> himloco). `rl` stays
+    # himloco for walking; `down` is intentionally not configured yet (no trained
+    # lie-down policy; FixedDown keeps the legacy PD trajectory).
     policy_models:
       rl:
         folder: "himloco"
         # inference_backend: "pytorch"  # optional per-slot override (onnx/pytorch/mnn)
         # inference_model: ""
       stand:
-        folder: "himloco"
+        folder: "stand_up"
     # Legacy single-model field is still accepted for old configs (gazebo.yaml),
     # but policy_models.rl.folder takes precedence and is what new configs use.
     # model_folder: "himloco"

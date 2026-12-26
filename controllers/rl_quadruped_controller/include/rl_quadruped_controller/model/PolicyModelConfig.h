@@ -36,7 +36,12 @@ struct PolicyModelConfig
   // Observation layout (per frame; history concatenates the selected frames)
   int num_observations = 0;
   std::vector<std::string> observations;
+  std::vector<int> observation_widths;  // per-term width, same order as observations
   std::vector<int> observations_history;
+  // "time" = legacy whole-frame history (himloco); "term" = IsaacLab
+  // history_order=term layout (getup: each term's history contiguous, ids as
+  // listed; 0 = newest, so [4,3,2,1,0] emits oldest -> newest).
+  std::string history_order = "time";
   int decimation = 1;
   int num_of_dofs = 0;
   double clip_obs = 100.0;
@@ -48,6 +53,9 @@ struct PolicyModelConfig
 
   // Model-order joint layout: joint names/mapping, action post-processing and
   // per-joint gains/limits. `default_dof_pos` is always populated in model order.
+  // `controller_joint_order` is the optional explicit controller/default order
+  // (e.g. Go2 FL, FR, RL, RR per leg); `joint_order` is the training-side order.
+  std::vector<std::string> controller_joint_order;
   std::vector<std::string> joint_order;
   std::array<int, kPolicyJointCount> model_to_robot{};
   std::array<int, kPolicyJointCount> robot_to_model{};
@@ -58,8 +66,22 @@ struct PolicyModelConfig
   std::vector<float> clip_actions_upper;
   std::vector<float> torque_limits;
   double action_scale = 1.0;
+  // First-order action-target EMA (SmoothJointPositionAction). 1.0 disables it.
+  // At state entry the filter starts from the current joint positions.
+  double action_ema_alpha = 1.0;
   double hip_scale_reduction = 1.0;
   std::vector<int> hip_scale_reduction_indices;
+
+  // Optional stand_up skill handoff: after the policy has held a stable upright
+  // orientation for stand_complete_hold_seconds, the STAND state may enter RL
+  // (himloco) automatically. Disabled by default; only the trained getup policy
+  // sets it. The training-side success gate also checks height/contacts, which
+  // the current controller does not observe, so upright gravity is the
+  // deployable subset of that gate.
+  bool auto_stand_to_rl = false;
+  double stand_complete_gravity_z = -0.90;
+  double stand_complete_joint_error = 0.35;  // mean |q - default pose| in robot order
+  double stand_complete_hold_seconds = 0.30;
 
   /// Parse and validate <model_dir>/config.yaml. `fallback_default_joint_position`
   /// is the controller's canonical-order stand pose, used when the model does not

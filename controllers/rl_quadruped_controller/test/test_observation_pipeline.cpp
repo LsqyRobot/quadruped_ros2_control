@@ -125,4 +125,27 @@ TEST(ObservationHistory, EmitsNewestToOldestLikeLegacyBuffer)
   EXPECT_THROW(history.insert({1}), std::invalid_argument);
 }
 
+TEST(ObservationHistory, TermMajorEmitsEachTermOldestToNewest)
+{
+  // Simulate getup actor layout: terms [A=2, B=1], history 4, ids oldest->newest.
+  ObservationHistory history(3, 4);
+  history.insert({10, 11, 100});
+  history.insert({20, 21, 200});
+  history.insert({30, 31, 300});
+  history.insert({40, 41, 400});
+  const auto out = history.getTermMajor({3, 2, 1, 0}, {0, 2}, {2, 1});
+  EXPECT_EQ(out, (std::vector<float>{
+    10, 11, 20, 21, 30, 31, 40, 41,
+    100, 200, 300, 400,
+  }));
+  // 0 = newest: a plain newest-first term layout is also expressible.
+  const auto newest = history.getTermMajor({0, 1, 2, 3}, {0, 2}, {2, 1});
+  EXPECT_EQ(newest, (std::vector<float>{
+    40, 41, 30, 31, 20, 21, 10, 11,
+    400, 300, 200, 100,
+  }));
+  EXPECT_THROW(history.getTermMajor({4}, {0, 2}, {2, 1}), std::out_of_range);
+  EXPECT_THROW(history.getTermMajor({0}, {2}, {2}), std::invalid_argument);
+}
+
 }  // namespace

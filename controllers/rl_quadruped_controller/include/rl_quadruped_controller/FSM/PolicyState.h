@@ -112,6 +112,16 @@ protected:
   CommandState command_;
   std::array<float, rl_quadruped_controller::kProprioceptiveJointCount> last_action_{};
 
+  // Optional first-order action-target EMA (0 < alpha < 1; getup uses 0.6).
+  // The filter is re-initialized from the current joint positions on state entry,
+  // matching IsaacLab SmoothJointPositionAction's per-episode reset behavior.
+  bool action_ema_initialized_{false};
+  std::array<float, rl_quadruped_controller::kProprioceptiveJointCount> action_ema_position_robot_{};
+
+  // Stand-up completion detector (only used when model config enables
+  // auto_stand_to_rl): continuous ticks with projected gravity z <= threshold.
+  std::size_t upright_ticks_{0};
+
   // Worker lifecycle
   std::atomic<bool> running_{false};
   std::thread sampler_thread_;

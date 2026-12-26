@@ -165,7 +165,7 @@ def test_controller_manager_configuration(control_cfg):
     assert rl['inference_backend'] == 'onnx'
     assert rl['inference_model'] == ''
     assert rl['policy_models']['rl']['folder'] == 'himloco'
-    assert rl['policy_models']['stand']['folder'] == 'himloco'
+    assert rl['policy_models']['stand']['folder'] == 'stand_up'
     assert 'model_request_topic' not in rl
 
     # v0.0.4 model manifests: every shipped model declares a 12-joint order that
@@ -174,7 +174,7 @@ def test_controller_manager_configuration(control_cfg):
     config_root = GO2_DIR / 'config'
     for backend_dir in ('onnx', 'pytorch', 'mnn'):
         assert (config_root / backend_dir).is_dir(), backend_dir
-    for model_id in ('himloco', 'legged_gym', 'robot_lab'):
+    for model_id in ('himloco', 'legged_gym', 'robot_lab', 'stand_up'):
         manifest = yaml.safe_load(
             (config_root / 'onnx' / model_id / 'config.yaml').read_text())
         assert len(manifest['joint_order']) == 12, model_id
@@ -185,6 +185,23 @@ def test_controller_manager_configuration(control_cfg):
         assert list((config_root / 'pytorch' / model_id).glob('*.pt')), model_id
     # Only himloco is converted to MNN for now.
     assert (config_root / 'mnn' / 'himloco' / 'himloco.mnn').is_file()
+
+    # v0.0.5 getup stand_up deployment manifest: training-side type-major order,
+    # controller per-leg FL,FR,RL,RR order, term-major 5x42 history and EMA.
+    stand_up = yaml.safe_load(
+        (config_root / 'onnx' / 'stand_up' / 'config.yaml').read_text())
+    assert stand_up['controller_joint_order'] == rl['joints']
+    assert stand_up['joint_order'] == [
+        'FL_hip_joint', 'FR_hip_joint', 'RL_hip_joint', 'RR_hip_joint',
+        'FL_thigh_joint', 'FR_thigh_joint', 'RL_thigh_joint', 'RR_thigh_joint',
+        'FL_calf_joint', 'FR_calf_joint', 'RL_calf_joint', 'RR_calf_joint',
+    ]
+    assert stand_up['num_observations'] == 42
+    assert stand_up['history_order'] == 'term'
+    assert stand_up['observations_history'] == [4, 3, 2, 1, 0]
+    assert stand_up['action_scale'] == 0.5
+    assert stand_up['action_ema_alpha'] == 0.6
+    assert stand_up['auto_stand_to_rl'] is True
 
     # RL package layout contract (v0.0.3 refactor): all headers belong under
     # include/rl_quadruped_controller (none under src/).

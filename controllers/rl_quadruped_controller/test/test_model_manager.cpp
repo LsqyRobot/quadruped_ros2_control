@@ -274,4 +274,49 @@ TEST(RLModelManager, LoadsHimlocoWithEveryCompiledBackend)
   }
 }
 
+TEST(PolicyModelConfig, GetUpUsesTypeMajorTrainingOrderAndTermHistory)
+{
+  const auto config = PolicyModelConfig::load(
+    (modelRoot() / "onnx" / "stand_up").string(), kRobotJoints, kStandPos);
+  EXPECT_EQ(config.id, "stand_up");
+  EXPECT_EQ(config.history_order, "term");
+  EXPECT_EQ(config.historySteps(), 5u);
+  EXPECT_EQ(config.modelInputSize(), 210u);
+  EXPECT_EQ(config.observation_widths, std::vector<int>({3, 3, 12, 12, 12}));
+  EXPECT_EQ(config.input_name, "observations");
+  EXPECT_EQ(config.output_name, "actions");
+  EXPECT_EQ(config.controller_joint_order, kRobotJoints);
+  const std::vector<std::string> expected_order = {
+    "FL_hip_joint", "FR_hip_joint", "RL_hip_joint", "RR_hip_joint",
+    "FL_thigh_joint", "FR_thigh_joint", "RL_thigh_joint", "RR_thigh_joint",
+    "FL_calf_joint", "FR_calf_joint", "RL_calf_joint", "RR_calf_joint",
+  };
+  EXPECT_EQ(config.joint_order, expected_order);
+  EXPECT_EQ(config.model_to_robot[0], 0);   // FL hip
+  EXPECT_EQ(config.model_to_robot[1], 3);   // FR hip
+  EXPECT_EQ(config.model_to_robot[2], 6);   // RL hip
+  EXPECT_EQ(config.model_to_robot[3], 9);   // RR hip
+  EXPECT_EQ(config.model_to_robot[4], 1);   // FL thigh
+  EXPECT_EQ(config.model_to_robot[8], 2);   // FL calf
+  EXPECT_EQ(config.model_to_robot[11], 11); // RR calf
+  EXPECT_NEAR(config.action_scale, 0.5, 1e-12);
+  EXPECT_NEAR(config.action_ema_alpha, 0.6, 1e-12);
+  EXPECT_NEAR(config.rl_kp[0], 25.0, 1e-12);
+  EXPECT_NEAR(config.rl_kd[0], 0.5, 1e-12);
+  EXPECT_TRUE(config.auto_stand_to_rl);
+  EXPECT_NEAR(config.stand_complete_gravity_z, -0.90, 1e-12);
+  EXPECT_NEAR(config.stand_complete_joint_error, 0.35, 1e-12);
+  EXPECT_NEAR(config.stand_complete_hold_seconds, 0.30, 1e-12);
+
+  const auto robot_default = config.defaultPositionRobotOrder();
+  const std::vector<float> expected_robot_default = {
+    0.1f, 0.8f, -1.5f, -0.1f, 0.8f, -1.5f,
+    0.1f, 1.0f, -1.5f, -0.1f, 1.0f, -1.5f,
+  };
+  for (std::size_t r = 0; r < expected_robot_default.size(); ++r)
+  {
+    EXPECT_NEAR(robot_default[r], expected_robot_default[r], 1e-6f);
+  }
+}
+
 }  // namespace
