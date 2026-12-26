@@ -23,7 +23,6 @@ set(dependencies
         controller_interface
         realtime_tools
         control_input_msgs
-        kdl_parser
         ament_index_cpp
         controller_common
 )
@@ -37,16 +36,13 @@ add_library(${PROJECT_NAME} SHARED
         src/RlQuadrupedController.cpp
 
         src/FSM/StateFixedStand.cpp
-        src/FSM/StateRL.cpp
+        src/FSM/PolicyState.cpp
 
         src/observation/ObservationHistory.cpp
         src/observation/ProprioceptiveObservation.cpp
 
-        src/control/LowPassFilter.cpp
-        src/control/Estimator.cpp
-
-        src/robot/QuadrupedRobot.cpp
-        src/robot/RobotLeg.cpp
+        src/model/PolicyModelConfig.cpp
+        src/model/RLModelManager.cpp
 
 )
 target_include_directories(${PROJECT_NAME}
@@ -91,6 +87,12 @@ if (BUILD_TESTING)
     find_package(ament_cmake_gtest REQUIRED)
     ament_add_gtest(test_observation_pipeline test/test_observation_pipeline.cpp)
     target_link_libraries(test_observation_pipeline ${PROJECT_NAME})
+
+    ament_add_gtest(test_model_manager test/test_model_manager.cpp)
+    target_link_libraries(test_model_manager ${PROJECT_NAME})
+
+    ament_add_gtest(test_policy_state test/test_policy_state.cpp)
+    target_link_libraries(test_policy_state ${PROJECT_NAME})
 
     # The RL package carries legacy upstream sources that predate the ament
     # linters; keep its test target focused on the observation pipeline gtest.

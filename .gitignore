@@ -11,3 +11,9 @@ __pycache__/
 *.py[cod]
 *.swp
 *~
+
+# Generated logs and terminal recordings are local artifacts, not source.
+# Keep only curated summaries (README, *.json, stats.txt, measurements.jsonl)
+# under docs/validation/. Scripts recreate raw logs in build/ when run.
+*.log
+*.typescript

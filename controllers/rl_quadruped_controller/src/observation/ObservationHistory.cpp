@@ -7,55 +7,37 @@
 #include <stdexcept>
 #include <string>
 
-namespace rl_quadruped_controller
-{
-ObservationHistory::ObservationHistory(
-  const std::size_t num_observations, const std::size_t history_steps)
-  : num_observations_(num_observations),
-    history_steps_(history_steps == 0 ? std::size_t{1} : history_steps),
-    frames_(history_steps_ == 0 ? std::size_t{1} : history_steps_,
-            std::vector<float>(num_observations, 0.0f))
-{
-  if (num_observations == 0)
-  {
-    throw std::invalid_argument("ObservationHistory: num_observations must be > 0");
-  }
-}
-
-void ObservationHistory::clear()
-{
-  frames_.assign(history_steps_, std::vector<float>(num_observations_, 0.0f));
-}
-
-void ObservationHistory::insert(const std::vector<float>& observation)
-{
-  if (observation.size() != num_observations_)
-  {
-    throw std::invalid_argument(
-      "ObservationHistory: expected " + std::to_string(num_observations_) +
-      " values, got " + std::to_string(observation.size()));
-  }
-  frames_.pop_front();
-  frames_.push_back(observation);
-}
-
-std::vector<float> ObservationHistory::get(const std::vector<int>& obs_ids) const
-{
-  std::vector<float> result;
-  result.reserve(obs_ids.size() * num_observations_);
-  for (auto it = obs_ids.rbegin(); it != obs_ids.rend(); ++it)
-  {
-    const int obs_id = *it;
-    if (obs_id < 0 || static_cast<std::size_t>(obs_id) >= history_steps_)
-    {
-      throw std::out_of_range(
-        "ObservationHistory: history id " + std::to_string(obs_id) +
-        " outside [0, " + std::to_string(history_steps_) + ")");
+namespace rl_quadruped_controller {
+ObservationHistory::ObservationHistory(const std::size_t num_observations, const std::size_t history_steps)
+    : num_observations_(num_observations), history_steps_(history_steps == 0 ? std::size_t{1} : history_steps),
+      frames_(history_steps_ == 0 ? std::size_t{1} : history_steps_, std::vector<float>(num_observations, 0.0f)) {
+    if (num_observations == 0) {
+        throw std::invalid_argument("ObservationHistory: num_observations must be > 0");
     }
-    const std::size_t slice = history_steps_ - 1 - static_cast<std::size_t>(obs_id);
-    result.insert(result.end(), frames_[slice].begin(), frames_[slice].end());
-  }
-  return result;
+}
+
+void ObservationHistory::clear() { frames_.assign(history_steps_, std::vector<float>(num_observations_, 0.0f)); }
+
+void ObservationHistory::insert(const std::vector<float>& observation) {
+    if (observation.size() != num_observations_) {
+        throw std::invalid_argument("ObservationHistory: expected " + std::to_string(num_observations_) + " values, got " + std::to_string(observation.size()));
+    }
+    frames_.pop_front();
+    frames_.push_back(observation);
+}
+
+std::vector<float> ObservationHistory::get(const std::vector<int>& obs_ids) const {
+    std::vector<float> result;
+    result.reserve(obs_ids.size() * num_observations_);
+    for (auto it = obs_ids.rbegin(); it != obs_ids.rend(); ++it) {
+        const int obs_id = *it;
+        if (obs_id < 0 || static_cast<std::size_t>(obs_id) >= history_steps_) {
+            throw std::out_of_range("ObservationHistory: history id " + std::to_string(obs_id) + " outside [0, " + std::to_string(history_steps_) + ")");
+        }
+        const std::size_t slice = history_steps_ - 1 - static_cast<std::size_t>(obs_id);
+        result.insert(result.end(), frames_[slice].begin(), frames_[slice].end());
+    }
+    return result;
 }
 
 }  // namespace rl_quadruped_controller

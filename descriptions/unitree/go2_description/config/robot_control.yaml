@@ -158,19 +158,41 @@ rl_quadruped_controller:
     update_rate: 500  # Hz; primary/proprioceptive observation update rate
     robot_pkg: "go2_description"
 #    use_rl_thread: false  # default true: fixed-rate sampler + inference worker threads
-    model_folder: "himloco"
+    # Policy models are loaded ONCE at controller startup. Each key is an FSM
+    # policy slot; `folder` is a model folder under <robot_pkg>/config/ whose
+    # config.yaml selects the backend/file (.pt TorchScript / .onnx / .mnn).
+    # Optional per-slot overrides take precedence over the manifest:
+    #   inference_backend: "torch" | "onnx" | "mnn"
+    #   inference_model: "himloco.onnx"   # empty = manifest / auto by backend
+    # FSM states bind a slot: StateRL owns "rl". If "stand" and/or "down" slots
+    # are configured, FixedStand/FixedDown become model-driven PolicyState;
+    # otherwise they keep the legacy PD implementation.
+    # Default: both `stand` and `rl` use himloco (himloco can stand from the
+    # normal down pose, but it is a fast locomotion policy rather than a slow
+    # controlled stand-up, and cannot recover from arbitrary tipped-over poses).
+    # `down` is intentionally not configured yet: there is no trained lie-down
+    # policy; FixedDown keeps the legacy PD trajectory until one is supplied.
+    policy_models:
+      rl:
+        folder: "himloco"
+        # inference_backend: "torch"   # e.g. "onnx"/"mnn" loads the converted file
+        # inference_model: ""
+      stand:
+        folder: "himloco"
+    # Legacy single-model field is still accepted for old configs (gazebo.yaml),
+    # but policy_models.rl.folder takes precedence and is what new configs use.
+    # model_folder: "himloco"
     # v0.0.3 observation pipeline: 500 Hz proprioceptive updates are sampled by
     # a locked fixed-rate 50 Hz thread into a 100-frame ring queue; inference is
     # also fixed at 50 Hz. These are the user-facing defaults.
     observation_rate_hz: 500.0
     inference_rate_hz: 50.0
     observation_queue_size: 100
-    # Inference backend selected from the descriptor (available backends are
-    # logged at startup; e.g. torch -> .pt TorchScript, onnx -> .onnx, mnn -> .mnn).
-    # For onnx/mnn with inference_model empty, StateRL automatically picks the
-    # same-stem converted policy next to model_name (himloco.onnx / himloco.mnn).
+    # Default backend/files for slots without a per-slot override (torch -> .pt
+    # TorchScript, onnx -> .onnx, mnn -> .mnn). For onnx/mnn with inference_model
+    # empty, the manager picks the same-stem converted policy next to model_name.
     inference_backend: "torch"
-    inference_model: ""  # empty: use model_folder/config.yaml model_name (or converted stem)
+    inference_model: ""  # fallback when manifest + slot override are both empty
     joints:
       - FL_hip_joint
       - FL_thigh_joint
@@ -225,21 +247,7 @@ rl_quadruped_controller:
       - position
       - velocity
 
-    feet_names:
-      - FL_foot
-      - FR_foot
-      - RL_foot
-      - RR_foot
-
-    foot_force_name: "foot_force"
-    foot_force_interfaces:
-      - FL
-      - FR
-      - RL
-      - RR
-
     imu_name: "imu_sensor"
-    base_name: "base"
 
     imu_interfaces:
       - orientation.w

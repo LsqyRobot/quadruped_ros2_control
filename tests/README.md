@@ -1,4 +1,4 @@
-# v0.0.3 测试套件
+# 测试套件（v0.0.4 RL 模型管理重构）
 
 基于 pytest 的自动回归/功能测试，全部从仓库根目录通过 `scripts/run_tests.sh` 运行。
 共 **29 项**：17 项静态/契约 + 12 项 MuJoCo 4.2.0 实机集成（需 WSLg）。
@@ -61,7 +61,10 @@ v0.0.3 单命令 launch 的自动仿真器重复）；验证的是用户实际�
 - `test_controller_manager_configuration`：`controller_manager.update_rate == 500`；
   RL 包无 `src/*.h|*.hpp`（头文件都在 `include/rl_quadruped_controller/`，含 `RlQuadrupedController.h`）；
   RL 描述默认 `observation_rate_hz == 500.0`、`inference_rate_hz == 50.0`、
-  `observation_queue_size == 100`、`inference_backend == "torch"`、`inference_model == ""`。
+  `observation_queue_size == 100`、`inference_backend == "torch"`、`inference_model == ""`；
+  v0.0.4 追加：`policy_models.rl.folder == "himloco"`、`policy_models.stand.folder == "himloco"`、三个模型 config 的 `joint_order`
+  是 `joints` 的排列、`PolicyModelConfig.h`/`RLModelManager.h`/`PolicyState.h`/
+  `PolicyTransition.h` 存在、旧 `Estimator.h` 已不存在。
 - `test_unitree_mujoco_go2_config`：external `simulate/config.yaml` 的
   `bridge_rate_hz == 500`，且等于 controller_manager.update_rate。
 - `test_unitree_mujoco_4_2_0_patch_is_applied`：同时验证 v0.0.3 bridge-rate patch
@@ -71,7 +74,7 @@ v0.0.3 单命令 launch 的自动仿真器重复）；验证的是用户实际�
 - `test_01` 仍断言 SingleThreadedExecutor 与 controller 接口顺序；`test_02..10`
   按名称验证姿态/腿行为，不依赖 `/joint_states.name` 数组顺序。
 
-## C++ 单元测试（v0.0.3，不在 pytest 内）
+## C++ 单元测试（v0.0.3–v0.0.4，不在 pytest 内）
 
 ```bash
 source scripts/env.sh
@@ -84,8 +87,14 @@ colcon test-result --verbose
 - `controllers/rl_quadruped_controller/test/test_observation_pipeline.cpp`：100 帧 ring
   容量/覆盖/latest-wins、ProprioceptiveObservation 元数据、ObservationHistory
   新旧顺序（标准 `{5..0}` 为 newest→oldest，与旧 Torch buffer 一致）；5 cases。
+- `controllers/rl_quadruped_controller/test/test_model_manager.cpp`（v0.0.4）：himloco 清单/
+  默认映射、旋转 `joint_order` 下的 action clip/hip-scale/target/kp/kd 与 dof 映射、
+  `lin_vel` 拒绝、robot_lab 的 FR/FL/RR/RL 顺序与默认姿态、eager 槽位加载/按槽绑定、
+  robot_control per-slot 后端 override（全部已编译 torch/onnx/mnn）；6 cases。
+- `controllers/rl_quadruped_controller/test/test_policy_state.cpp`：`PolicyTransition`
+  的 RL/STAND/DOWN command→FSM 映射；3 cases。
 - RL 端到端采样/推理（500/50/50 Hz）由 `docs/validation/v0.0.3/` 的 RL pipeline probe
-  与日志验证，尚未并入 pytest 自动门禁；本机 4 个 gtest 套件结果与 probe 日志已归档。
+  与日志验证，尚未并入 pytest 自动门禁；当前共 7 个 gtest 套件、33 cases（rl_inference 4/19、observation 1/5、model_manager 1/6、policy_state 1/3）。
 
 ## 产物与证据
 
@@ -96,8 +105,10 @@ colcon test-result --verbose
 - `keyboard.typescript`：PTY 会话输出
 - `sportmode_probe_build/probe_build.log`：只读里程计探针的构建日志
 - `../verify_v003/`：保留的 20 项 smoke 验收（`verify_mujoco_sim.sh`）输出
-- 归档：`docs/validation/v0.0.3/pytest.log`、`measurements.jsonl`、`verify_mujoco_sim.log`；
-  v0.0.2 的历史日志在 `docs/validation/v0.0.2/`。
+- 归档（仅摘要）：`docs/validation/v0.0.3/` 的 README、`measurements.jsonl`、`verify_summary.json`、
+  `rl_pipeline/stats.txt` 等；v0.0.2 的历史摘要/README 在 `docs/validation/v0.0.2/`。
+- 原始 `pytest.log`、`verify_mujoco_sim.log`、`control*.log`、`mujoco*.log` 等生成物自 v0.0.4 起
+  不入库（`.gitignore` 已忽略），运行时写入 `build/`。
 
 ## 已知限制
 

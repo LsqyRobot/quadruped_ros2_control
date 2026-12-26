@@ -1,5 +1,8 @@
 # v0.0.3 追加 — himloco.pt → ONNX / MNN 转换与三后端验证
 
+
+> **v0.0.4 归档清理**：本目录原始 `.log` / `.typescript` 已从 git 移除并被 `.gitignore` 忽略；下文以代码字体出现的日志文件名仅作历史引用，验证结论与摘要保留在 README 与 JSON/stats/measurements 中。
+
 - 日期：2026-12-26（Asia/Shanghai）
 - 源模型：[descriptions/unitree/go2_description/config/himloco/himloco.pt](../../../../descriptions/unitree/go2_description/config/himloco/himloco.pt)
   （TorchScript，969 KB；输入 `obs_history[1,270]`，输出 `[1,12]`）
@@ -26,7 +29,7 @@
 ```
 
 - ONNX 输入名 `observations`、输出名 `actions`（与 StateRL 推理请求名一致）；opset 17。
-- 日志：[convert_onnx.log](convert_onnx.log)、[convert_mnn.log](convert_mnn.log)。
+- 日志：`convert_onnx.log`、`convert_mnn.log`。
 - MNNConvert 对 ONNX `Clip` 打印过 `Clip_output_0 has empty input, the index is 2` 警告，
   但随后 `Converted Success!`，数值对比见下；MNNConvert 二进制未 commit（按需从源码构建），
   转换脚本支持 `--mnnconvert` 或 `$MNNCONVERT`。
@@ -53,8 +56,8 @@
 
 | backend | Loaded model | updates | sampled/inference | 推理次数 | 日志 |
 |---|---|---:|---:|---:|---|
-| onnx | `.../himloco.onnx` | 500.0 Hz | 50.0 / 50.0 Hz | 300 | [onnx/control.log](onnx/control.log)、[onnx/stats.txt](onnx/stats.txt) |
-| mnn | `.../himloco.mnn` | 500.0 Hz | 49.9–50.0 Hz | 300 | [mnn/control.log](mnn/control.log)、[mnn/stats.txt](mnn/stats.txt) |
+| onnx | `.../himloco.onnx` | 500.0 Hz | 50.0 / 50.0 Hz | 300 | `onnx/control.log`、[onnx/stats.txt](onnx/stats.txt) |
+| mnn | `.../himloco.mnn` | 500.0 Hz | 49.9–50.0 Hz | 300 | `mnn/control.log`、[mnn/stats.txt](mnn/stats.txt) |
 
 两个后端都完成 FSM `passive → fixed down → fixed stand → rl`，日志含
 `Loaded RL model ...`、`backend=onnx/mnn`，无推理错误；完整控制/MuJoCo 日志分别在

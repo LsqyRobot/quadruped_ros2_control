@@ -1,5 +1,8 @@
 # v0.0.1 验证记录（WSL2 / ROS2 Humble / MuJoCo）
 
+
+> **v0.0.4 归档清理**：本目录原始 `.log` / `.typescript` 已从 git 移除并被 `.gitignore` 忽略；下文以代码字体出现的日志文件名仅作历史引用，验证结论与摘要保留在 README 与 JSON/stats/measurements 中。
+
 本记录对应 `v0.0.1` 分支在 WSL2 上的首次 MuJoCo 闭环验收：**Unitree Go2 在
 `unitree_mujoco` 中，由 `ros2_control` + `unitree_guide_controller` 完成站立、慢速小跑
 前进、停止并回到站立**。所有数值均来自本仓库脚本或已保存的日志，不是示意值。
@@ -43,8 +46,8 @@ bash scripts/verify_mujoco_sim.sh
 脚本的完整输出与结果保存在：
 
 - [`summary.json`](summary.json)：20 项检查的逐项结果 + 所有观测指标
-- [`control.log`](control.log)：`ros2 launch ... use_rviz:=false` 的日志
-- [`mujoco.log`](mujoco.log)：`unitree_mujoco` 的启动日志
+- `control.log`：`ros2 launch ... use_rviz:=false` 的日志
+- `mujoco.log`：`unitree_mujoco` 的启动日志
 
 最近一次运行的摘要（2026-12-25 23:44 CST，耗时约 35 s）：
 
@@ -84,15 +87,15 @@ RViz、以及控制栈在测试结束时仍存活。全部检查均为 PASS（`s
 
 - `rviz2` 进程正常启动，OpenGL 版本 4.1；`robot_state_publisher` + 3 个控制器 active。
   截图为 [`docs/images/v0.0.1-04-rviz-fixed-stand.png`](../../images/v0.0.1-04-rviz-fixed-stand.png)，
-  可见 Go2 站立姿态（Fixed Frame = `base`）。日志见 [`manual_control_rviz.log`](manual_control_rviz.log)。
+  可见 Go2 站立姿态（Fixed Frame = `base`）。日志见 `manual_control_rviz.log`。
 - 用伪终端驱动**真实的 `keyboard_input` 节点**（不是直接伪造控制话题）发送按键：
   `2` → 3 s → `2` → 3 s → `4` → 1 s → `w × 10` → 2.5 s → 空格 → 0.8 s → `2` → 2.8 s。
   实际日志中 FSM 依次切换：
   `passive → fixed down → fixed stand → trotting → fixed stand`。
-  键盘节点类型记录见 [`manual_keyboard.typescript.log`](manual_keyboard.typescript.log)。
+  键盘节点类型记录见 `manual_keyboard.typescript.log`。
 - 键盘测试前后 `rt/sportmodestate` 读数：
-  - before：`[-0.080, 0.000, 0.117]` m（见 [`manual_odom_before.log`](manual_odom_before.log)）
-  - after：`[+0.620, +0.024, +0.390]` m（见 [`manual_odom_after.log`](manual_odom_after.log)）
+  - before：`[-0.080, 0.000, 0.117]` m（见 `manual_odom_before.log`）
+  - after：`[+0.620, +0.024, +0.390]` m（见 `manual_odom_after.log`）
   - 对应前进位移约 **0.700 m**，停止后高度 0.390 m。
 
 ## 4. 截屏

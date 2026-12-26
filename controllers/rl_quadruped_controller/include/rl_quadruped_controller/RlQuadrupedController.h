@@ -6,6 +6,7 @@
 #define RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -13,21 +14,21 @@
 
 #include <control_input_msgs/msg/inputs.hpp>
 #include <controller_interface/controller_interface.hpp>
-#include <std_msgs/msg/string.hpp>
 
 #include "controller_common/FSM/StateFixedDown.h"
 #include "controller_common/FSM/StatePassive.h"
 #include "rl_quadruped_controller/FSM/StateFixedStand.h"
 #include "rl_quadruped_controller/FSM/StateRL.h"
 #include "rl_quadruped_controller/control/CtrlComponent.h"
+#include "rl_quadruped_controller/model/RLModelManager.h"
 
 namespace rl_quadruped_controller {
 struct FSMStateList {
     std::shared_ptr<FSMState> invalid;
-    std::shared_ptr<StatePassive> passive;
-    std::shared_ptr<StateFixedDown> fixedDown;
-    std::shared_ptr<StateFixedStand> fixedStand;
-    std::shared_ptr<StateRL> rl;
+    std::shared_ptr<FSMState> passive;
+    std::shared_ptr<FSMState> fixedDown;
+    std::shared_ptr<FSMState> fixedStand;
+    std::shared_ptr<FSMState> rl;
 };
 
 class LeggedGymController final : public controller_interface::ControllerInterface {
@@ -60,8 +61,6 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     CtrlComponent ctrl_component_;
     CtrlInterfaces ctrl_interfaces_;
     std::vector<std::string> joint_names_;
-    std::string base_name_ = "base";
-    std::vector<std::string> feet_names_;
     std::vector<std::string> command_interface_types_;
     std::vector<std::string> state_interface_types_;
 
@@ -70,18 +69,21 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     // IMU Sensor
     std::string imu_name_;
     std::vector<std::string> imu_interface_types_;
-    // Foot Force Sensor
-    std::string foot_force_name_;
-    std::vector<std::string> foot_force_interface_types_;
 
-    // FL FR RL RR
+    // FL FR RL RR; canonical robot joint order
     std::vector<double> stand_pos_ = {0.0, 0.67, -1.3, 0.0, 0.67, -1.3, 0.0, 0.67, -1.3, 0.0, 0.67, -1.3};
 
     std::vector<double> down_pos_ = {0.0, 1.3, -2.4, 0.0, 1.3, -2.4, 0.0, 1.3, -2.4, 0.0, 1.3, -2.4};
 
     double stand_kp_ = 80.0;
     double stand_kd_ = 3.5;
-    double feet_force_threshold_ = 20.0;
+
+    // Eager policy loading: robot_control.yaml `policy_models.<slot>` -> model folder.
+    // Slots are FSM-owned policy bindings (current: rl; future: stand/down).
+    std::string robot_pkg_ = "go2_description";
+    std::map<std::string, rl_quadruped_controller::PolicyModelSlot> policy_model_slots_;
+    std::string default_inference_backend_ = "torch";
+    std::string default_inference_model_;
 
     std::unordered_map<std::string, std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface>>*> command_interface_map_ = {
         {"effort", &ctrl_interfaces_.joint_torque_command_interface_},
@@ -94,7 +96,6 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
         {"position", &ctrl_interfaces_.joint_position_state_interface_}, {"effort", &ctrl_interfaces_.joint_effort_state_interface_}, {"velocity", &ctrl_interfaces_.joint_velocity_state_interface_}};
 
     rclcpp::Subscription<control_input_msgs::msg::Inputs>::SharedPtr control_input_subscription_;
-    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr robot_description_subscription_;
 
     FSMMode mode_ = FSMMode::NORMAL;
     std::string state_name_;

@@ -1,5 +1,8 @@
 # Conan 2 for v0.0.2 external native dependencies (MuJoCo 4.2.0 + unitree_sdk2)
 
+
+> **v0.0.4 归档清理**：`conan/evidence/*.log` 已从 git 移除并被 `.gitignore` 忽略；保留的 `*.txt` / snapshot 及本 README 作为摘要证据，日志文件名仅作历史引用。
+
 Status: **implemented, integrated as the v0.0.2 default and verified end-to-end on
 WSL2 Ubuntu 22.04 x86_64** for the two external native dependencies listed below.
 `scripts/setup_env.sh` calls `conan_install.sh`, `scripts/build.sh` consumes
@@ -340,9 +343,9 @@ v0.0.2 flow from the repository root:
 | Check | Result |
 |---|---|
 | `bash scripts/setup_env.sh` → `bash scripts/build.sh` (after clearing `build/install/log`) | **PASS**: `conan create` + lock install + unitree_mujoco + 6 colcon packages built with the Conan toolchain |
-| `bash scripts/run_tests.sh` (full pytest) | **29 passed** (17 static/contract + 12 MuJoCo 4.2.0 integration; runtime ~4 min 06 s); see `docs/validation/v0.0.2/pytest.log` |
-| `bash scripts/verify_mujoco_sim.sh` | **20 / 20 PASS**, 33.4 s; see `docs/validation/v0.0.2/verify_mujoco_sim.log` |
-| `bash scripts/conan_verify.sh` | **PASS** (CMakeCache → `build/conan`, ldd → `~/.conan2`, runtime 4.2.0 + `ChannelFactory` on `lo`); see `docs/validation/v0.0.2/conan_verify.log` |
+| `bash scripts/run_tests.sh` (full pytest) | **29 passed** (17 static/contract + 12 MuJoCo 4.2.0 integration; runtime ~4 min 06 s); see `docs/validation/v0.0.2/README.md` |
+| `bash scripts/verify_mujoco_sim.sh` | **20 / 20 PASS**, 33.4 s; see `docs/validation/v0.0.2/verify_summary.json` |
+| `bash scripts/conan_verify.sh` | **PASS** (CMakeCache → `build/conan`, ldd → `~/.conan2`, runtime 4.2.0 + `ChannelFactory` on `lo`); see `docs/validation/v0.0.2/README.md` |
 | `source scripts/env.sh` in bash and zsh | **PASS**: `ctypes.CDLL('libmujoco.so').mj_versionString() == 4.2.0`, `/opt` entries removed from `LD_LIBRARY_PATH` |
 | Runtime linkage | `libmujoco.so.4.2.0`, `libddsc.so.0`, `libddscxx.so.0` resolve to `~/.conan2/p/b/...`; see `docs/validation/v0.0.2/runtime_linkage.txt` |
 

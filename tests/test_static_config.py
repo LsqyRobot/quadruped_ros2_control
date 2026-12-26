@@ -164,6 +164,17 @@ def test_controller_manager_configuration(control_cfg):
     assert rl['observation_queue_size'] == 100
     assert rl['inference_backend'] == 'torch'
     assert rl['inference_model'] == ''
+    assert rl['policy_models']['rl']['folder'] == 'himloco'
+    assert rl['policy_models']['stand']['folder'] == 'himloco'
+    assert 'model_request_topic' not in rl
+
+    # v0.0.4 model manifests: every shipped model declares a 12-joint order that
+    # is a permutation of the robot `joints` (so action/obs indices are explicit).
+    for model_id in ('himloco', 'legged_gym', 'robot_lab'):
+        manifest = yaml.safe_load(
+            (GO2_DIR / 'config' / model_id / 'config.yaml').read_text())
+        assert len(manifest['joint_order']) == 12, model_id
+        assert sorted(manifest['joint_order']) == sorted(rl['joints']), model_id
 
     # RL package layout contract (v0.0.3 refactor): all headers belong under
     # include/rl_quadruped_controller (none under src/).
@@ -174,11 +185,21 @@ def test_controller_manager_configuration(control_cfg):
     include_root = rl_root / 'include' / 'rl_quadruped_controller'
     for rel in (
         'RlQuadrupedController.h',
+        'FSM/PolicyState.h',
+        'FSM/PolicyTransition.h',
         'FSM/StateRL.h',
+        'model/PolicyModelConfig.h',
+        'model/RLModelManager.h',
         'observation/ProprioceptiveObservation.h',
         'observation/ObservationQueue.h',
     ):
         assert (include_root / rel).is_file(), f'missing public header: {rel}'
+    # v0.0.4 removed the legacy estimator/KDL stack.
+    for rel in (
+        'control/Estimator.h', 'control/LowPassFilter.h',
+        'robot/QuadrupedRobot.h', 'robot/RobotLeg.h',
+    ):
+        assert not (include_root / rel).exists(), f'legacy header still present: {rel}'
 
     himloco_dir = REPO_ROOT / 'descriptions/unitree/go2_description/config/himloco'
     for policy_file in ('himloco.pt', 'himloco.onnx', 'himloco.mnn'):

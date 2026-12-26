@@ -1,5 +1,8 @@
 # v0.0.3 实测记录 — 单命令 bringup / RL 观测与推理抽象 / 500 Hz 频率统一
 
+
+> **v0.0.4 归档清理**：本目录原始 `.log` / `.typescript` 已从 git 移除并被 `.gitignore` 忽略；下文以代码字体出现的日志文件名仅作历史引用，验证结论与摘要保留在 README 与 JSON/stats/measurements 中。
+
 - 日期：2026-12-26（Asia/Shanghai）
 - 分支：`v0.0.3`；基线 `main@5b95fd5`（v0.0.2 已合并）
 - 环境：WSL2 Ubuntu 22.04.5、ROS2 Humble、GCC 11.4、CMake 3.22.1、Python 3.10.12、
@@ -13,13 +16,13 @@
 
 | 验收项 | 结果 | 证据 |
 |---|---|---|
-| 完整 pytest 套件 | **29 passed, 1 warning**（256.25 s，4 分 16 秒；17 静态/契约 + 12 集成） | [pytest.log](pytest.log)、[measurements.jsonl](measurements.jsonl)、[session_logs/](session_logs/) |
-| 保留的 20 项 smoke 验收 | **20 / 20 PASS**（34.7 s；`/joint_states` 505.8 Hz、IMU 501.3 Hz，期望 500 ± 40） | [verify_mujoco_sim.log](verify_mujoco_sim.log)、[verify_summary.json](verify_summary.json) |
-| 单命令 launch（guide / RL） | 默认 `start_sim:=true` 一次拉起仿真器 + 控制栈，controller active，SIGINT 后无残留进程 | [launch/guide_single_command.log](launch/guide_single_command.log)、[launch/rl_single_command.log](launch/rl_single_command.log) |
-| RL 流水线（Torch + himloco） | updates **500.0 Hz**；sampled/inference **49.5–50.4 Hz（2 s 窗口统计，均值 ≈50）**；100 帧队列满载；300 次推理无错误 | [rl_pipeline/control.log](rl_pipeline/control.log)、[rl_pipeline/stats.txt](rl_pipeline/stats.txt) |
-| 观测/历史抽象 | gtest 5/5 通过（100 帧 ring、覆盖语义、latest-wins、history newest→oldest） | [colcon_test.log](colcon_test.log) |
-| 推理后端 `rl_inference` | **available: [torch, onnx, mnn]**；4 个 gtest 套件 19 cases 全通过；himloco 三后端数值等价；ONNX/MNN RL probe 各 300 次推理通过 | [colcon_test.log](colcon_test.log)、[rl_backends/README.md](rl_backends/README.md) |
-| 构建 | **9 packages finished**（新增 `quadruped_bringup`、`rl_inference`、`rl_quadruped_controller`） | [build.log](build.log) |
+| 完整 pytest 套件 | **29 passed, 1 warning**（256.25 s，4 分 16 秒；17 静态/契约 + 12 集成） | `pytest.log`、[measurements.jsonl](measurements.jsonl)、`session_logs/` |
+| 保留的 20 项 smoke 验收 | **20 / 20 PASS**（34.7 s；`/joint_states` 505.8 Hz、IMU 501.3 Hz，期望 500 ± 40） | `verify_mujoco_sim.log`、[verify_summary.json](verify_summary.json) |
+| 单命令 launch（guide / RL） | 默认 `start_sim:=true` 一次拉起仿真器 + 控制栈，controller active，SIGINT 后无残留进程 | `launch/guide_single_command.log`、`launch/rl_single_command.log` |
+| RL 流水线（Torch + himloco） | updates **500.0 Hz**；sampled/inference **49.5–50.4 Hz（2 s 窗口统计，均值 ≈50）**；100 帧队列满载；300 次推理无错误 | `rl_pipeline/control.log`、[rl_pipeline/stats.txt](rl_pipeline/stats.txt) |
+| 观测/历史抽象 | gtest 5/5 通过（100 帧 ring、覆盖语义、latest-wins、history newest→oldest） | `colcon_test.log` |
+| 推理后端 `rl_inference` | **available: [torch, onnx, mnn]**；4 个 gtest 套件 19 cases 全通过；himloco 三后端数值等价；ONNX/MNN RL probe 各 300 次推理通过 | `colcon_test.log`、[rl_backends/README.md](rl_backends/README.md) |
+| 构建 | **9 packages finished**（新增 `quadruped_bringup`、`rl_inference`、`rl_quadruped_controller`） | `build.log` |
 | IMU 频率核查 | v0.0.2 实测 1000.2 Hz（IMU）/ 1000.0 Hz（joint_states）；v0.0.3 实测均约 501 Hz | [imu_rate_evidence.txt](imu_rate_evidence.txt)、[verify_summary.json](verify_summary.json) |
 
 `colcon test-result`：0 errors, 0 failures, 0 skipped；gtest XML 计数
@@ -49,11 +52,11 @@ OCS2/RL 为 stock `controller_manager/ros2_control_node`）→ `joint_state_broa
 - 实测：
   - guide：`ros2 launch unitree_guide_controller mujoco.launch.py ... use_rviz:=false`
     一次启动 sim + `quadruped_control_node`（500 Hz）+ 三个 active controller；
-    `Ctrl+C` 后无残留 sim/controller；见 [launch/guide_single_command.log](launch/guide_single_command.log)。
+    `Ctrl+C` 后无残留 sim/controller；见 `launch/guide_single_command.log`。
   - RL：`ros2 launch rl_quadruped_controller mujoco.launch.py ... use_rviz:=false`
     一次启动 sim + stock `ros2_control_node` + RL；日志显示 `available: [torch, onnx, mnn]`、
     `Loaded RL model ...himloco.pt (1 inputs, 1 outputs)`、`Configured and activated rl_quadruped_controller`；
-    见 [launch/rl_single_command.log](launch/rl_single_command.log)。
+    见 `launch/rl_single_command.log`。
   - 注：launch 测试用 `timeout --signal=INT 24/30s` 自动收尾，所以日志尾部有
     `process has died ... exit code -2`（SIGINT 的正常结果）；随后无残留进程。
   - OCS2 的 wrapper 已切到同一 bringup，但本机缺 OCS2/qpOASES 等依赖、未构建/未实跑，
@@ -106,7 +109,7 @@ newest→oldest）。未来视觉（如 10/50 Hz 深度图）可实现 `Observat
 启动日志警告；推理输出必须为唯一 `[1,12]` 张量（多输出时要求名字含 `action`），否则报错。
 
 实测（`scripts/run_rl_pipeline_probe.sh`，himloco.pt + torch；日志
-[rl_pipeline/control.log](rl_pipeline/control.log)）：
+`rl_pipeline/control.log`）：
 
 ```
 RL inference: requested backend 'torch'; available: [torch, onnx, mnn]
@@ -242,17 +245,17 @@ bash scripts/run_rl_pipeline_probe.sh # RL 500 Hz 观测/50 Hz 推理；build/rl
 
 | 文件 | 内容 |
 |---|---|
-| [pytest.log](pytest.log) | v0.0.3 全量 pytest 原始输出（29 passed，256.25 s） |
+| `pytest.log` | v0.0.3 全量 pytest 原始输出（29 passed，256.25 s） |
 | [measurements.jsonl](measurements.jsonl) | 6 个 trot 方向原始测量（v0.0.3，500 Hz） |
-| [session_logs/](session_logs/) | 7 组 mujoco/control 会话日志 + keyboard.typescript + probe_build.log |
-| [verify_mujoco_sim.log](verify_mujoco_sim.log) / [verify_summary.json](verify_summary.json) | 20 项 smoke 原始输出 / 指标（joint_states 505.8 Hz、IMU 501.3 Hz） |
-| [rl_pipeline/control.log](rl_pipeline/control.log) / [stats.txt](rl_pipeline/stats.txt) | RL 观测/推理流水线 probe 原始日志与统计行（Torch） |
+| `session_logs/` | 7 组 mujoco/control 会话日志 + keyboard.typescript + probe_build.log |
+| `verify_mujoco_sim.log` / [verify_summary.json](verify_summary.json) | 20 项 smoke 原始输出 / 指标（joint_states 505.8 Hz、IMU 501.3 Hz） |
+| `rl_pipeline/control.log` / [stats.txt](rl_pipeline/stats.txt) | RL 观测/推理流水线 probe 原始日志与统计行（Torch） |
 | [rl_backends/README.md](rl_backends/README.md) | himloco.pt→ONNX/MNN 转换、三后端数值等价（max diff）与 ONNX/MNN RL probe 记录 |
 | [rl_backends/onnx/](rl_backends/onnx/)、[rl_backends/mnn/](rl_backends/mnn/) | ONNX/MNN 后端 RL probe 的 control/mujoco 与统计日志 |
 | [rl_backends/compare_backends.txt](rl_backends/compare_backends.txt) | 三后端同一随机输入的输出/最大误差比较 |
-| [launch/guide_single_command.log](launch/guide_single_command.log)、[launch/rl_single_command.log](launch/rl_single_command.log) | 单命令 launch（guide/RL）自动验证日志 |
-| [build.log](build.log) | `scripts/build.sh` 最终 9 包构建日志 |
-| [colcon_test.log](colcon_test.log)、[colcon_test_result.log](colcon_test_result.log)、[rl_inference_gtest.log](rl_inference_gtest.log) | C++/gtest 运行与结果（0 failures, 0 skipped） |
+| `launch/guide_single_command.log`、`launch/rl_single_command.log` | 单命令 launch（guide/RL）自动验证日志 |
+| `build.log` | `scripts/build.sh` 最终 9 包构建日志 |
+| `colcon_test.log`、`colcon_test_result.log`、`rl_inference_gtest.log` | C++/gtest 运行与结果（0 failures, 0 skipped） |
 | [imu_rate_evidence.txt](imu_rate_evidence.txt) | v0.0.2 1000 Hz 实测、根因、v0.0.3 500 Hz 配置/实测对照 |
 | [`libraries/rl_inference/README.md`](../../../libraries/rl_inference/README.md) | Tensor/纯虚接口/三后端/构建与 API 说明 |
 | [`libraries/quadruped_bringup/README.md`](../../../libraries/quadruped_bringup/README.md) | 共享单命令 launch 参数与用法 |

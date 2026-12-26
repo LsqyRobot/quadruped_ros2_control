@@ -1,5 +1,8 @@
 # v0.0.2 实测记录 — MuJoCo 4.2.0 + Conan 2 + 完整 pytest
 
+
+> **v0.0.4 归档清理**：本目录原始 `.log` / `.typescript` 已从 git 移除并被 `.gitignore` 忽略；下文以代码字体出现的日志文件名仅作历史引用，验证结论与摘要保留在 README 与 JSON/stats/measurements 中。
+
 - 日期：2026-12-26（Asia/Shanghai）
 - 分支：`v0.0.2`，基线 `main@36adc25`（`v0.0.1` 合并后）；上游基线 `main@5434c58`
 - 环境：WSL2 Ubuntu 22.04.5 LTS（内核 `6.6.87.2-microsoft-standard-WSL2`）、ROS2 Humble、
@@ -11,18 +14,18 @@
 
 | 验收项 | 结果 | 证据 |
 |---|---|---|
-| 完整 pytest 套件 `bash scripts/run_tests.sh` | **29 passed, 0 failed** — 17 静态/契约 + 12 MuJoCo 4.2.0 集成 | [pytest.log](pytest.log)、[measurements.jsonl](measurements.jsonl)、[session_logs/](session_logs/) |
+| 完整 pytest 套件 `bash scripts/run_tests.sh` | **29 passed, 0 failed** — 17 静态/契约 + 12 MuJoCo 4.2.0 集成 | `pytest.log`、[measurements.jsonl](measurements.jsonl)、`session_logs/` |
 | Executor CPU A/B（追加） | single 线程 45→22，CPU 基本持平（stand stack 76.96% vs 75.43%；trot 80.68% vs 80.83% 单核） | [executor_cpu_comparison.md](executor_cpu_comparison.md)、[executor_cpu/](executor_cpu/) |
-| 默认关节顺序 FL, FR, RL, RR（追加） | **29 passed**；xacro/ros2_control/guide YAML/feet_names/foot_force/controller 内部与硬件名称映射一致；controller 接口序日志通过 | [joint_order_evidence.txt](joint_order_evidence.txt)、[pytest.log](pytest.log) |
-| 保留的 smoke 验收 `bash scripts/verify_mujoco_sim.sh` | **20 / 20 PASS**，33.4 s | [verify_mujoco_sim.log](verify_mujoco_sim.log)、[verify_summary.json](verify_summary.json) |
-| Conan 最小消费者 `bash scripts/conan_verify.sh` | **PASS** | [conan_verify.log](conan_verify.log) |
+| 默认关节顺序 FL, FR, RL, RR（追加） | **29 passed**；xacro/ros2_control/guide YAML/feet_names/foot_force/controller 内部与硬件名称映射一致；controller 接口序日志通过 | [joint_order_evidence.txt](joint_order_evidence.txt)、`pytest.log` |
+| 保留的 smoke 验收 `bash scripts/verify_mujoco_sim.sh` | **20 / 20 PASS**，33.4 s | `verify_mujoco_sim.log`、[verify_summary.json](verify_summary.json) |
+| Conan 最小消费者 `bash scripts/conan_verify.sh` | **PASS** | `conan_verify.log` |
 | 运行时链接 / CMake cache | `libmujoco.so.4.2.0`、`libddsc*` 全部来自 `~/.conan2/p/b/...`；`*_DIR=build/conan` | [runtime_linkage.txt](runtime_linkage.txt) |
 | MuJoCo 4.2.0 构建 / 模型 / GUI / E2E | 适配补丁构建成功；模型统计一致；窗口可见；E2E 通过 | [mujoco_4_2_0_upgrade.md](mujoco_4_2_0_upgrade.md) 及原始日志 |
 | `source scripts/env.sh`（bash 与 zsh） | `mj_versionString=4.2.0`，`/opt` 旧路径已从 `LD_LIBRARY_PATH` 移除 | [runtime_linkage.txt](runtime_linkage.txt)（bash）；zsh 见下文 |
 
 最终 pytest 汇总：`29 passed, 1 warning`（246.78 s，约 4 分 06 秒；唯一 warning 是 ROS2 xacro
 在 Python 3.11 上的私有变量提示，非测试失败）。完整 29 行 PASS 列表见
-[pytest.log](pytest.log)。日志中 `PYTEST_RC=0`。
+`pytest.log`。日志中 `PYTEST_RC=0`。
 
 ## 1. 复现命令
 
@@ -169,7 +172,7 @@ bash scripts/run_tests.sh -m "not integration"
 
 `bash scripts/verify_mujoco_sim.sh` — **20 / 20 PASS**，2026-12-25T23:58:46Z 至
 23:59:19Z（33.4 s；本地时间 2026-12-26 07:58 CST），ROS domain 42。日志：
-[verify_mujoco_sim.log](verify_mujoco_sim.log)；机器可读结果：
+`verify_mujoco_sim.log`；机器可读结果：
 [verify_summary.json](verify_summary.json)。关键指标：
 
 | 指标 | 实测 |
@@ -195,7 +198,7 @@ bash scripts/run_tests.sh -m "not integration"
 - `conan_verify.sh` **PASS**：CMakeCache 的 `mujoco_DIR` / `unitree_sdk2_DIR` 均为
   `build/conan`；`ldd`/`dladdr` 指向 `~/.conan2`，无 `/opt` 或 `/usr/local`；
   运行 `mj_versionString()=4.2.0`、`mj_loadXML/mj_step` 与
-  `ChannelFactory::Init/Release("lo")` 成功。见 [conan_verify.log](conan_verify.log)。
+  `ChannelFactory::Init/Release("lo")` 成功。见 `conan_verify.log`。
 - 集成后运行时链接：`libhardware_unitree_sdk2.so` 与 `unitree_mujoco` 的
   `ldd` 中 `libmujoco.so.4.2.0`、`libddscxx.so.0`、`libddsc.so.0` 全部指向
   `~/.conan2/p/b/...`；`build/hardware_unitree_sdk2/CMakeCache.txt` 的
@@ -224,17 +227,17 @@ bash scripts/run_tests.sh -m "not integration"
 - 模型：`loadXML` 无警告，Go2 模型统计量（nq=19、nv=18、nu=12、nbody=18、ngeom=57、
   njnt=13、nsensor=45、nsensordata=56、nkey=1）与 3.3.3 一致；零控制 6 s 被动跌落
   轨迹一致到 `1e-6`、base z 0.077110、足端接触力差 ≤0.003 N（原始对比：
-  [mujoco_3_3_3_probe.log](mujoco_3_3_3_probe.log)、[mujoco_4_2_0_probe.log](mujoco_4_2_0_probe.log)）。
+  `mujoco_3_3_3_probe.log`、`mujoco_4_2_0_probe.log`）。
   唯一默认差异 `ccd_iterations` 50 → 35；未观察到 Go2 影响，未改回。
 - GUI：WSLg 窗口 `MuJoCo` 1706×960 可见（`xwininfo`：Map State IsViewable，
   [mujoco_4_2_0_window_xwininfo.txt](mujoco_4_2_0_window_xwininfo.txt)）；
   lowstate 探针 12 s 收 10664 条（~889 Hz），foot_force 稳定
-  （[mujoco_4_2_0_window_lowstate.log](mujoco_4_2_0_window_lowstate.log)）。
+  （`mujoco_4_2_0_window_lowstate.log`）。
 - 4.2.0 仿真器 + 已有控制栈 E2E：PASSIVE→FIXEDDOWN→FIXEDSTAND→TROTTING→FIXEDSTAND
   成功；FIXEDSTAND z=0.386 m，2.5 s `ly=0.20` 前进 +0.284 m，全程 sim 无
-  warning/error（[mujoco_4_2_0_fsm_test.log](mujoco_4_2_0_fsm_test.log)、
+  warning/error（`mujoco_4_2_0_fsm_test.log`、
   [mujoco_4_2_0_e2e_timeline.txt](mujoco_4_2_0_e2e_timeline.txt)、
-  [mujoco_4_2_0_transitions.log](mujoco_4_2_0_transitions.log)）。
+  `mujoco_4_2_0_transitions.log`）。
 - 集成后（Conan + 4.2.0 + 本仓库 6 包）完整 pytest/verify 即本轮主结果（第 1–3 节）。
 
 ## 6. 已知限制与说明
@@ -276,22 +279,22 @@ bash scripts/run_tests.sh -m "not integration"
 
 | 文件 | 内容 |
 |---|---|
-| [setup_env.log](setup_env.log) | 清空 build/install/log 后 `setup_env.sh` 的输出（Conan 安装、unitree_mujoco 4.2.0 构建、环境完成） |
-| [pytest.log](pytest.log) | 最终全量 `scripts/run_tests.sh` 原始输出（29 passed） |
-| [session_logs/](session_logs/) | 最终 pytest 的 7 组仿真/控制会话日志（初始 + 6 次重启：`mujoco*.log`、`control*.log`）、`keyboard.typescript` |
+| `setup_env.log` | 清空 build/install/log 后 `setup_env.sh` 的输出（Conan 安装、unitree_mujoco 4.2.0 构建、环境完成） |
+| `pytest.log` | 最终全量 `scripts/run_tests.sh` 原始输出（29 passed） |
+| `session_logs/` | 最终 pytest 的 7 组仿真/控制会话日志（初始 + 6 次重启：`mujoco*.log`、`control*.log`）、`keyboard.typescript` |
 | [measurements.jsonl](measurements.jsonl) | 6 个 trot 方向的原始测量；§2.1 表的数据源 |
 | [joint_order_evidence.txt](joint_order_evidence.txt) | 默认 FL, FR, RL, RR：xacro/config/feet_names/foot_force 顺序与 controller 实际接口序日志 |
 | [executor_cpu_comparison.md](executor_cpu_comparison.md) | SingleThreadedExecutor vs MultiThreadedExecutor CPU 对比方法与解释 |
 | [executor_cpu/](executor_cpu/) | A/B 基准的 `benchmark.log`、逐秒/逐 trial 日志、`summary.md`、`summary.json` |
-| [verify_mujoco_sim.log](verify_mujoco_sim.log) / [verify_summary.json](verify_summary.json) | 20 项 smoke 日志 / 机器可读结果与详细指标 |
-| [conan_verify.log](conan_verify.log) | Conan 最小消费者检查日志（PASS） |
+| `verify_mujoco_sim.log` / [verify_summary.json](verify_summary.json) | 20 项 smoke 日志 / 机器可读结果与详细指标 |
+| `conan_verify.log` | Conan 最小消费者检查日志（PASS） |
 | [runtime_linkage.txt](runtime_linkage.txt) | `env.sh` 后 `LD_LIBRARY_PATH`、`ctypes` 4.2.0、`ldd`、RUNPATH、CMakeCache、Conan 包列表 |
 | [conan_environment.txt](conan_environment.txt) | Conan/系统/固定版本环境快照 |
 | [mujoco_4_2_0_upgrade.md](mujoco_4_2_0_upgrade.md) | MuJoCo 4.2.0 升级报告（兼容补丁、模型对比、GUI/E2E、风险） |
-| [mujoco_4_2_0_fsm_test.log](mujoco_4_2_0_fsm_test.log)、[mujoco_4_2_0_e2e_timeline.txt](mujoco_4_2_0_e2e_timeline.txt)、[mujoco_4_2_0_e2e_sim.log](mujoco_4_2_0_e2e_sim.log) | 4.2.0 仿真器 + 控制栈 E2E 原始日志 |
-| [mujoco_4_2_0_transitions.log](mujoco_4_2_0_transitions.log) | 4.2.0 E2E FSM 日志 |
-| [mujoco_4_2_0_window_xwininfo.txt](mujoco_4_2_0_window_xwininfo.txt)、[mujoco_4_2_0_window_lowstate.log](mujoco_4_2_0_window_lowstate.log)、[mujoco_4_2_0_window_sim.log](mujoco_4_2_0_window_sim.log) | WSLg GUI、低状态探针与 sim 日志 |
-| [mujoco_3_3_3_probe.log](mujoco_3_3_3_probe.log)、[mujoco_4_2_0_probe.log](mujoco_4_2_0_probe.log) | 3.3.3 vs 4.2.0 模型/被动跌落对比原始探针输出 |
+| `mujoco_4_2_0_fsm_test.log`、[mujoco_4_2_0_e2e_timeline.txt](mujoco_4_2_0_e2e_timeline.txt)、`mujoco_4_2_0_e2e_sim.log` | 4.2.0 仿真器 + 控制栈 E2E 原始日志 |
+| `mujoco_4_2_0_transitions.log` | 4.2.0 E2E FSM 日志 |
+| [mujoco_4_2_0_window_xwininfo.txt](mujoco_4_2_0_window_xwininfo.txt)、`mujoco_4_2_0_window_lowstate.log`、`mujoco_4_2_0_window_sim.log` | WSLg GUI、低状态探针与 sim 日志 |
+| `mujoco_3_3_3_probe.log`、`mujoco_4_2_0_probe.log` | 3.3.3 vs 4.2.0 模型/被动跌落对比原始探针输出 |
 | `conan/evidence/`（仓库） | 37 个 Conan 原始证据（clean CONAN_HOME、lock、colcon、RPATH、recipes 等） |
 | `docs/validation/v0.0.1/` | v0.0.1（MuJoCo 3.3.3）历史验收，保留不改 |
 

@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""RL observation/inference pipeline probe for v0.0.3.
+"""RL observation/inference pipeline probe for v0.0.3–v0.0.4.
 
 Starts the external unitree_mujoco simulator + rl_quadruped_controller
 (headless) and drives the FSM PASSIVE -> FIXEDDOWN -> FIXEDSTAND -> RL using
 /control_input.  Captures the controller's periodic RL observation pipeline
 stats (500 Hz updates, ~50 Hz sampled/inference, 100-frame queues).
+
+Policy models are loaded once at controller startup from
+robot_control.yaml's `policy_models` slots; the FSM state binds the `rl` slot.
+Use robot_control.yaml's per-slot `inference_backend` (or a model manifest's
+`inference_backend`) to load .pt/.onnx/.mnn.
 
 Run through scripts/run_rl_pipeline_probe.sh (sources env.sh and sets ROS
 domain 43).  Artifacts/logs land in build/rl_pipeline_probe/.
@@ -80,7 +85,7 @@ def main():
             cwd=str(REPO), stdout=ctrl_log, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL, start_new_session=True)
         wait_log(OUT / 'control.log',
-                 ['Loaded RL model', 'Configured and activated', 'RL observation pipeline configured'],
+                 ['Loaded policy model', 'Configured and activated', 'Policy observation pipeline configured'],
                  30, ctrl)
 
         node = Node('rl_pipeline_probe')
@@ -128,9 +133,10 @@ def main():
         send_for(6.0, 0, ly=0.15)
         text = (OUT / 'control.log').read_text(errors='replace')
         lines = [line for line in text.splitlines()
-                 if ('RL observation pipeline' in line or 'Switched from' in line
-                     or 'RL inference failed' in line or 'Loaded RL model' in line
-                     or "requested backend" in line)]
+                 if ('Policy observation pipeline' in line or 'Switched from' in line
+                     or 'Policy inference failed' in line or 'Loaded policy model' in line
+                     or 'configured slots' in line or 'policy models at startup' in line
+                     or 'FSM fixed' in line)]
         print('--- RL pipeline log lines ---')
         for line in lines:
             print(line)

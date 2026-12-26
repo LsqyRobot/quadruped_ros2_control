@@ -37,3 +37,20 @@ torque_limits: [33.5, 33.5, 33.5,
                 33.5, 33.5, 33.5,
                 33.5, 33.5, 33.5,
                 33.5, 33.5, 33.5]
+
+# Policy per-joint tensor order (actions, dof_pos, dof_vel, last-action history).
+# Must be a permutation of robot_control.yaml's `joints`. Change this list when a
+# policy comes from a training project with a different action/joint index order.
+joint_order:
+  - FL_hip_joint
+  - FL_thigh_joint
+  - FL_calf_joint
+  - FR_hip_joint
+  - FR_thigh_joint
+  - FR_calf_joint
+  - RL_hip_joint
+  - RL_thigh_joint
+  - RL_calf_joint
+  - RR_hip_joint
+  - RR_thigh_joint
+  - RR_calf_joint

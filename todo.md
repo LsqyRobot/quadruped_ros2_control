@@ -1,8 +1,31 @@
-# TODO — v0.0.3 未完成 / 未解决问题
+# TODO — v0.0.4 未完成 / 未解决问题
 
-- 对应版本：`v0.0.3`（2026-12-26，基于 main@5b95fd5 / v0.0.2 已合并）
+- 对应版本：`v0.0.4`（2026-12-26，基于 main@44b1ad6 / v0.0.3 已合并）
 - 已完成事项摘要：[version.txt](version.txt)
-- 本次实测记录：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)
+- v0.0.3 实测记录：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)
+- 当前 RL 架构/槽位/验证边界：[controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)
+
+## 下一轮（v0.0.5）重点待办：翻身站立（stand_up / recovery）模型 + himloco 接管
+
+> 用户已明确：下一轮专门处理这个问题，并提供训练好的“翻身站立”模型。当前 v0.0.4 的
+> `policy_models.stand=himloco` 只是临时占位（快、非慢速受控，不能从倾倒状态翻身站起），
+> 下一轮要把它替换为专门的 stand_up/recovery 策略，并在站立结束后调用 himloco。
+
+- [ ] **接入 stand_up / recovery 模型**：提供 `config/<stand_up>/config.yaml`（`.pt`/`.onnx`/`.mnn`
+  均可，backend 可 per-slot 覆盖；按 `PolicyModelConfig` 写 `joint_order`、`default_dof_pos`、
+  观测布局/history、`rl_kp/kd`、clip 等）。`policy_models.stand`（或新增 `stand_up`/`recovery` 槽）
+  指向该模型；初始启动时与其他槽一起 eager-load。
+- [ ] **站立状态机调用该模型**：进入 `FixedStand`（PolicyState, `PolicyTransition::STAND`）后
+  调用翻身站立模型；模型应能从倾倒/侧翻等初始姿态恢复；确认 dwell/command 语义和所需观测
+  （当前 `lin_vel` 无来源，若 stand_up 策略需要需一并接入状态源）。
+- [ ] **“站立结束 → 调用 himloco”**：明确站立完成判据（姿态/基座高度/时间/策略完成信号等）；
+  当前 FixedStand→RL 仍需 command 3；下一轮要定义站起完成后如何进入 RL 状态并调用
+  `policy_models.rl=himloco`，以及未完成/失败/超时时的回退，避免无检测直接切 RL。
+- [ ] **验收**：从多种倾倒/趴下初始姿态启动 stand_up：站立成功率、耗时、站起后稳定性；
+  站立结束后 himloco 接管正常；模型/backend/槽位切换无错误；记录验证数据。
+- [ ] **保留 fallback**：stand_up 模型未配置/加载失败时仍能回退到当前 `stand=himloco` 或旧 PD，
+  不破坏现有 RL probe / 测试；明确默认策略。
+- 依赖：等待用户训练并提供 stand_up/recovery 策略资产（模型文件 + manifest/训练观测约定）。
 
 ## 0. v0.0.3 本轮已完成 / 新遗留
 
@@ -16,9 +39,31 @@
   （默认 500、可配置、patch/setup_env/launch 已接）；实测 IMU≈500 Hz、joint_states≈500 Hz。
 - 构建 9 包；RL pipeline probe 500/50/50；rl_inference gtest 4/4 suites、RL observation gtest 5/5。
 
-新遗留 / 待下一轮：
-- [ ] **OCS2 单命令未实跑**：OCS2 launch 已接入共享 bringup，但 OCS2 / qpOASES 等依赖本机未装、
-  未构建/未验收；OCS2 的静态 URDF/config 旧关节顺序也未统一。
+v0.0.4 新遗留 / 待下一轮：
+- [x] **模型驱动的 FixedStand（默认）**：新增通用 `PolicyState`/`PolicyTransition`；默认
+  robot_control.yaml 配 `rl=himloco`、`stand=himloco`，FixedStand 直接调用 himloco；dwell≈1.8s。
+  **注意**：himloco 是快速 locomotion 策略，非慢速受控起立，不能从倾倒状态翻身站起；
+  未做稳定站位验收。
+- [x] **模型驱动 FixedDown（可选路径）**：配置 `policy_models.down` 后 FixedDown 由 PolicyState
+  驱动，未配置回退旧 PD；已用临时 stand=legged_gym、down=robot_lab 验证链路。
+- [ ] **专属 stand_up / 趴下 / 倾倒恢复策略**：当前 `down` 未配置，FixedDown 仍用旧 PD；
+  默认 stand 复用 himloco（快、非慢速受控，不能从倾倒状态翻身站起）。需要训练/提供策略后
+  做慢速受控起立、稳定站位、趴下与恢复能力验收。
+- [ ] **`lin_vel` 观测源**：旧 Estimator 删除后没有 base linear velocity；`PolicyModelConfig`
+  拒绝 `lin_vel/base_lin_vel`。若后续训练工程需要，需独立 odometry/状态源接入。
+- [ ] **多策略切换验收**：已验证 `rl` 槽（himloco 三后端/后端 override）及临时 stand/down
+  槽位的 FSM 全流程；尚未验证真实 stand/down 策略的姿态/时序/切换恢复。模型只在启动时
+  一次性加载，无运行时 unload/reload；如需在状态内切换同一槽的模型，需要扩展 FSM 槽位。
+- [ ] **模型 action/dof 顺序分离**：当前一个 `joint_order` 同时用于 action 输出与 dof 观测；
+  若某训练工程两者索引不同，需要拆成两个 manifest 字段。
+- [ ] **其它模型 ONNX/MNN 转换**：只有 himloco 有 `.onnx`/`.mnn` 资产；legged_gym/robot_lab
+  目前仅 Torch 可加载。
+- [ ] **策略质量/长时稳定性**：各模型均未完成类似 guide 的步态/姿态/耐久验收。
+
+- [ ] **OCS2 可选模块（保留但不当前验证）**：OCS2 controller 注册、参数、共享 bringup 选项
+  与旧资源均保留；当前 29 项 pytest/smoke 与 RL probe **不运行 OCS2**。本机仍缺 OCS2 依赖、
+  未构建/未实跑；如后续要启用 OCS2 单命令，再单独装依赖验收。
+
 - [x] **ONNX/MNN 的 Go2 策略资产**：已把 `himloco.pt` 转为 `himloco.onnx` / `himloco.mnn`，
   三后端数值等价（max diff 9.7e-7 / 2.5e-6 vs Torch）且 ONNX/MNN RL probe 各 300 次推理通过；
   默认仍 torch。**仍未验证策略质量、长时稳定性**，其它 model_folder 尚未转换；
@@ -81,9 +126,8 @@
   `read()`/`write()` 无锁访问 `low_state_`、`high_state_`；`CtrlInterfaces::control_inputs_`
   也由订阅回调写入、控制器更新线程读取。需要锁 / 原子快照 / 双缓冲。
   本次 pytest 7 个控制会话中有 1 次在测试全部 PASS 后的 SIGINT 停栈阶段出现
-  CycloneDDS-C++ `EntityDelegate::prevent_callbacks()` 断言/backtrace
-  （`docs/validation/v0.0.2/session_logs/control_run2.log`），进一步说明回调/析构
-  生命周期需要整理；该次不影响测试结果，未修复。
+  CycloneDDS-C++ `EntityDelegate::prevent_callbacks()` 断言/backtrace，进一步说明回调/析构
+  生命周期需要整理；该次不影响测试结果，未修复（原始会话日志未入库，见 v0.0.2 摘要）。
 - [ ] **断连、过期数据与健康状态**：无“仿真器未启动 / 状态超时 / 连接断开”处理；
   `read()` 始终返回 OK，可能使用旧状态或零值。需要超时检测与安全行为。
 - [ ] **Go2 写死假设**：12 电机、4 足力、IMU 字段、关节顺序写死在硬件接口、FSM 与
@@ -94,8 +138,8 @@
 - [ ] **FSM 时序/命令语义**：下蹲/站立过渡依赖 `frequency_ * 1.2`、`percent_ < 1.5`、
   200 Hz 等常量；模式切换依赖重复按键和约 2 秒等待。应参数化时长，改用显式状态/
   命令边沿接口；本次 pytest 也需按这些时序等待。
-- [ ] **遗留调试输出**：`Estimator.cpp` 的 `dt:` 与 `QuadrupedRobot.cpp` 的
-  `robot_legs_.size(): 4` 仍为 stdout 打印，应移除或降级。
+- [x] **遗留调试输出**：v0.0.4 已删除 `Estimator.cpp`、`QuadrupedRobot.cpp` 等旧估计器栈，
+  相应 stdout 调试输出随之移除。
 - [ ] **键盘遥控体验**：松键后速度保留（须按空格归零）；`keyboard_input` 使用 10 kHz
   定时器 + 字符轮询，`reset_count_` 较脆；需要按键释放归零/平滑限速并降低轮询开销。
 - [ ] **控制参数与建模质量**：`robot_control.yaml` 未显式给出经充分验证的站立/步态
@@ -111,7 +155,8 @@
   旧静态 URDF）、`xacro/gazebo.xacro`、`config/gazebo.yaml` 等未验收路线仍可能为
   旧顺序，OCS2/RL/Gazebo 未适配。`/joint_states.name` 顺序由官方
   `joint_state_broadcaster` 的 `unordered_map` 决定，不保证；需要严格有序时需
-  替换/包装 broadcaster。Estimator 的 RInit_ 协方差块已按块置换以保留调参。
+  替换/包装 broadcaster。（v0.0.4 已删除旧 Estimator；RL 联合顺序改由模型 manifest 的
+  `joint_order` 适配。）
 
 - [ ] **补丁维护**：`scripts/patches/unitree_mujoco_mujoco_4.2.0.patch` 是本仓库维护的
   兼容补丁（simulate.cc / simulate.h，/opt/mujoco-4.2.0 已安装验证）；上游

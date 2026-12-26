@@ -1,3 +1,0 @@
-/home/lsqy_robot/miniconda3/envs/env_isaaclab/lib/python3.11/site-packages/torch/onnx/utils.py:814: UserWarning: no signature found for builtin <built-in method __call__ of PyCapsule object at 0x7202b5ddc600>, skipping _decide_input_format
-  warnings.warn(f"{e}, skipping _decide_input_format")
-wrote descriptions/unitree/go2_description/config/himloco/himloco.onnx (978197 bytes), input=observations[1, 270], output=actions, reference first values=[-0.39740055799484253, -0.03773871064186096, 0.2941904664039612, 0.08764012157917023]
