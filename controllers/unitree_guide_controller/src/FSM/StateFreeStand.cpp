@@ -34,7 +34,7 @@ void StateFreeStand::enter() {
     init_foot_pos_ = robot_model_->getFeet2BPositions();
 
 
-    fr_init_pos_ = init_foot_pos_[0];
+    fr_init_pos_ = init_foot_pos_[1];  // FR is leg index 1 in FL, FR, RL, RR
     for (auto &foot_pos: init_foot_pos_) {
         foot_pos.p -= fr_init_pos_.p;
         foot_pos.M = KDL::Rotation::RPY(0, 0, 0);

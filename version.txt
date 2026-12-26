@@ -47,6 +47,14 @@ Quadruped ROS2 Control — Version Notes
   实测 **CPU 没有大幅降低**：FIXEDSTAND 整栈 76.96% vs 75.43%、TROTTING 80.68% vs
   80.83%（占单核，n=24，差异在噪声内）；明确收益是 controller 线程数 **45→22**。
   方法与日志：docs/validation/v0.0.2/executor_cpu_comparison.md、executor_cpu/。
+- 默认 Go2 关节/腿顺序由 FR, FL, RR, RL 改为 **FL, FR, RL, RR**：同步
+  xacro/robot.xacro、xacro/ros2_control.xacro（关节与 foot_force）、guide YAML
+  （joints/down_pos/feet_names）、控制器内部（QuadrupedRobot、StateSwingTest FR、
+  StateFreeStand 锚点、StateTrotting FR 脚高、Estimator RInit_ 协方差块、
+  WaveGenerator bias）、HardwareUnitree 的 joint/sensor 名称→SDK 线序映射。
+  pytest 29/29 与 smoke 20/20 在改动后复测通过。注意官方 joint_state_broadcaster
+  的 /joint_states.name 顺序仍不保证（unordered_map）；controller 实际接口顺序
+  已由日志/pytest 验证为 FL, FR, RL, RR。
 
 下一版本待解决
 --------------
@@ -54,6 +62,9 @@ Quadruped ROS2 Control — Version Notes
 - 补充 CI（干净 Ubuntu/WSL 安装、pytest 自动门禁）、故障注入、长时间稳定性与性能验收。
 - 如要显著降低 CPU：单独评估 controller_manager.update_rate（当前 1000 Hz）、
   robot_state_publisher 发布频率、MuJoCo 渲染设置；executor 切换仅减少线程数，CPU 基本持平。
+- 如需 `/joint_states.name` 固定为 FL, FR, RL, RR：替换/包装官方 broadcaster（其使用 unordered_map）；
+  当前已验证的是 controller interface 顺序与配置/xacro 默认顺序。
+- 未验收路线（OCS2 静态 urdf/robot.urdf、Gazebo xacro/config 等）的旧关节顺序未统一迁移。
 - 适配并验收其他机型、OCS2 / RL 控制器、Gazebo / Isaac 等仿真器，以及真实 Go2 部署。
 - 硬件接口健壮性（DDS 线程安全、断连/超时）、参数化 FSM 时序、键盘体验等 v0.0.1 遗留项。
 - 清理旧 /opt、/usr/local 遗留依赖；持续跟进 unitree_mujoco 新版本与 MuJoCo 4.2 补丁维护。

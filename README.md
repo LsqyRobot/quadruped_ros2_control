@@ -12,11 +12,15 @@
 - **controller_manager 默认改用 SingleThreadedExecutor**：仓库内 `quadruped_control_node`
   （基于 controller_manager 2.54.4 官方 `ros2_control_node`），`control_executor:=multi`
   可回退；新增 1 行/秒 CPU 监控与 single/multi A/B 基准；
+- **默认关节顺序统一为 FL, FR, RL, RR**（原 guide 为 FR, FL, RR, RL）：
+  Go2 xacro / `ros2_control` 接口 / guide `joints`、`down_pos`、`feet_names` /
+  `foot_force` 与控制器内部数组全部对齐；硬件按 joint 名映射 Unitree SDK 线序。详见 §1.4；
 - 修复集成测试暴露的 TROTTING 步态相位/yaw 指令状态残留问题，并更新文档与验证记录。
 
-> **v0.0.2 状态（2026-12-26，含 executor 追加）**：`bash scripts/run_tests.sh` **29 passed**；
+> **v0.0.2 状态（2026-12-26，含 executor / joint-order 追加）**：`bash scripts/run_tests.sh` **29 passed**；
 > `bash scripts/verify_mujoco_sim.sh` **20 / 20 PASS**；`bash scripts/conan_verify.sh` **PASS**。
 > 默认 SingleThreadedExecutor 的 CPU 实测见 §1.3：线程数 45→22，但 CPU 基本持平。
+> 默认关节/腿顺序为 **FL, FR, RL, RR**（§1.4）。
 > 验证环境：WSL2 Ubuntu 22.04.5 + ROS2 Humble + MuJoCo 4.2.0 + Conan 2.36.0。
 >
 > 本次仍只验收 **Go2 + unitree_mujoco + unitree_guide_controller**。
@@ -44,6 +48,7 @@
 | 自动验收 | `verify_mujoco_sim.sh` 20 项 | 保持 20 项并更新到 4.2.0 + Conan；**新增 pytest 29 项** |
 | controller_manager executor | `ros2_control_node` 默认 `MultiThreadedExecutor` | 仓库自建 `quadruped_control_node` 默认 **`SingleThreadedExecutor`**；`control_executor:=multi` 回退 |
 | CPU 观测 | 无逐秒统计 | 1 s CPU monitor + single/multi A/B（3 trials/arm）；**CPU 基本持平，线程数 45→22** |
+| 默认关节/腿顺序 | guide: FR, FL, RR, RL；xacro 同为 FR 序 | **FL, FR, RL, RR**（xacro / ros2_control / guide 参数 / 控制器内部）；硬件按名称映射 SDK 线序 |
 | 控制器 | — | TROTTING 进入/重新起步重置步态相位与 yaw 滤波；WaveGenerator 成员初始化修复 |
 | 测试覆盖 | 站立、前进、键盘 | + FREE STAND、SWING TEST、BALANCE TEST、后退、左右侧移、左右转向、真实 PTY 键盘 |
 | 文档 | `docs/validation/v0.0.1/` | + `docs/validation/v0.0.2/`、`tests/README.md`、`conan/README.md` |
@@ -101,6 +106,37 @@
   复跑：`bash scripts/run_executor_cpu_benchmark.sh --runs 3`；对运行中的栈也可用
   `python3 scripts/cpu_monitor.py --duration 30` 输出同样的 1 行/秒统计。
 
+### 1.4 默认关节顺序 FL, FR, RL, RR（追加）
+
+- 用户默认偏好统一为 **FL, FR, RL, RR**（front-left, front-right, rear-left,
+  rear-right），替代原 guide 路径的 `FR, FL, RR, RL`。改动覆盖已验证的 Go2 路径：
+  - `xacro/robot.xacro` 的 leg include 顺序、`xacro/ros2_control.xacro` 的 12 个
+    `<joint>` 块与 `foot_force` 传感器接口顺序；
+  - `robot_control.yaml` 中 `unitree_guide_controller` 的 `joints`、`down_pos`
+    数值、`feet_names`（RL 的 `joints` 原本已是 FL, FR, RL, RR；OCS2 的静态
+    URDF/配置未统一，未验收、未改）；
+  - 控制器内部：`QuadrupedRobot` 的链/腿顺序、`StateSwingTest` 的 FR 腿（现为
+    index 1，低增益/力矩槽 3..5）、`StateFreeStand` 的 FR 锚点、`StateTrotting`
+    的 FR 脚高索引、`Estimator` 的 28×28 `RInit_` 协方差腿块（按块置换，
+    保持原调参）、`WaveGenerator` bias 重排为 `(0.5, 0, 0, 0.5)`（保持原物理
+    FR+RL 对角先迈）；
+  - `HardwareUnitree` 按 **joint/sensor 名称** 映射 Unitree SDK 线序
+    `FR(0..2), FL(3..5), RR(6..8), RL(9..11)` 与 `foot_force [FR,FL,RR,RL]`；
+    `read()/write()` 内部数组仍是 SDK 线序，导出接口按新默认顺序；
+  - 测试 `JOINT_ORDER`/`FEET`/`foot_force` 预期更新；`test_01` 断言 controller
+    日志中的 `Joint state interface order` / `Joint command interface order` 严格
+    为 FL, FR, RL, RR；`test_02/04/...` 按名称验证姿态与腿行为。
+- **`/joint_states.name` 顺序注意**：ROS2 Humble 的官方 `joint_state_broadcaster`
+  2.54.1 用 `std::unordered_map` 构建 `joint_names_`，因此 **该话题里的 name 数组
+  顺序不保证**（值按 name 对应正确）；这不是本仓库可配置的。若需要 `/joint_states`
+  也严格有序，需替换 broadcaster 或增加排序转发层（未在本次加入）。controller
+  实际收到的 state/command 接口顺序已被日志和 pytest 验证为 FL, FR, RL, RR。
+- 验证：完整 29 项 pytest、20 项 smoke 均在新顺序下通过（[validation](docs/validation/v0.0.2/README.md)、
+  [pytest.log](docs/validation/v0.0.2/pytest.log)）。
+- **未改的旧序遗留**：`descriptions/unitree/go2_description/urdf/robot.urdf`
+  （OCS2 的旧静态 URDF）、`xacro/gazebo.xacro`、`config/gazebo.yaml` 等未验收
+  路线仍可能保留旧顺序；OCS2/RL/Gazebo 未适配、未验收，详见 `todo.md` §6/§7。
+
 ## 2. 能力与边界
 
 | 能力 | 状态 |
@@ -110,6 +146,7 @@
 | `hardware_unitree_sdk2` + `ros2_control`（controller_manager 1000 Hz，FSM 控制器 200 Hz） | ✅ 已验证 |
 | FSM：PASSIVE / FIXEDDOWN / FIXEDSTAND / FREE STAND / SWING TEST / BALANCE TEST / TROTTING | ✅ 功能回归已覆盖（中等输入/短时） |
 | TROTTING 前进 / 后退 / 左右侧移 / 左右转向 | ✅ 回归通过（安全输入包络，见 §5.3） |
+| 默认关节/腿顺序 | FL, FR, RL, RR（xacro、ros2_control、guide 参数、foot_force、控制器内部一致；硬件按名称映射 SDK 线序） |
 | `keyboard_input` 真实键盘节点（PTY 自动化） | ✅ 已验证 |
 | RViz2 默认启动 + `use_rviz:=false` 无头 | ✅ 已验证（无头流程在 pytest 中） |
 | 一键环境安装 / 构建 / 运行 / 验证 / 测试脚本 | ✅ 已提供 |
@@ -127,6 +164,7 @@
 | ROS2 | Humble，`/opt/ros/humble`（原生安装，`ros-humble-desktop`） |
 | ros2_control | `controller_manager` 2.54.4，`controller_interface` / `hardware_interface` 2.52.0 |
 | controller_manager executor | 仓库自建 `quadruped_control_node`（controller_manager 2.54.4 runner），默认 `SingleThreadedExecutor`；`control_executor:=multi` 回退 |
+| 默认关节/腿顺序 | **FL, FR, RL, RR**；Unitree SDK 线序 FR, FL, RR, RL 由 `HardwareUnitree` 按名称映射 |
 | 广播器 | `joint_state_broadcaster` 2.54.1，`imu_sensor_broadcaster` 2.54.1 |
 | 其他 | `xacro` 2.1.1，`rviz2` 11.2.30，GCC 11.4，CMake 3.22.1，Python 3.10.12，pytest 6.2.5 |
 | MuJoCo C++ SDK | **4.2.0** ← Conan `mujoco/4.2.0#5e62413f…`（官方 4.2.0 Linux x86_64 tar，sha256 `dcee29be…`） |
@@ -321,14 +359,16 @@ bash scripts/run_tests.sh -k trotting -vv       # 按关键字选测
   `control_runN.log` 保存在 `build/test_v002/`，`measurements.jsonl` 记录每次
   前进/后退/侧移/转向的位移、yaw、倾角、qdot、gyro。
 - 全套 29 项（17 静态 + 12 集成）：
-  - **静态/契约 17**：Go2 xacro/URDF 关节与 link、`<ros2_control>` 硬件的 12 关节
-    命令/状态接口与 IMU/足力/里程计传感器接口、控制器管理器与
-    `unitree_guide_controller` 参数契约、`imu_sensor_broadcaster`、两个 plugin XML、
-    `mujoco.launch.py` 的 `pkg_description`/`use_rviz`/`control_executor` 默认值及
-    `USE_RVIZ=false` 系列、`CONTROL_EXECUTOR=multi` 覆盖、已加载 MuJoCo 4.2.0
-    （`ctypes`）、外部 Go2 配置、4.2.0 patch 已干净应用。
+  - **静态/契约 17**：Go2 xacro/URDF 关节与 link（默认顺序 FL, FR, RL, RR）、
+    `<ros2_control>` 硬件的 12 关节命令/状态接口与 IMU/足力/里程计传感器接口、
+    控制器管理器与 `unitree_guide_controller` 参数契约（`joints`/`down_pos`/
+    `feet_names` 顺序与 `foot_force` 传感器顺序）、`imu_sensor_broadcaster`、
+    两个 plugin XML、`mujoco.launch.py` 的 `pkg_description`/`use_rviz`/
+    `control_executor` 默认值及 `USE_RVIZ=false` 系列、`CONTROL_EXECUTOR=multi`
+    覆盖、已加载 MuJoCo 4.2.0（`ctypes`）、外部 Go2 配置、4.2.0 patch 已干净应用。
   - **集成 12**：启动/版本/ROS 图/话题频率（`test_01` 还断言默认 SingleThreadedExecutor
-    日志）；PASSIVE→FIXEDDOWN→FIXEDSTAND；
+    日志及 controller 实际 state/command interface 顺序为 FL, FR, RL, RR）；
+    PASSIVE→FIXEDDOWN→FIXEDSTAND；
     FREE STAND 高度/俯仰/横滚/yaw 输入；SWING TEST 右前腿；BALANCE TEST 身体控制；
     TROTTING 前进、后退、左右侧移、左右转向；真实 `keyboard_input` 节点经 PTY
     输入 `2,2,4,W×10,Space,2` 并验证 FSM 与位移。
@@ -347,21 +387,21 @@ bash scripts/verify_mujoco_sim.sh
 日志与 `summary.json` 写入 `build/verify_v002/`（`ROS_DOMAIN_ID=42` 或
 `QUADRUPED_VERIFY_ROS_DOMAIN_ID`）。
 
-本次实测（2026-12-26 07:34 CST，20/20 PASS，约 34.5 s）：
+本次实测（2026-12-26 07:58 CST，20/20 PASS，约 33.4 s）：
 
 | 指标 | 实测 |
 |---|---|
 | `/joint_states` → 24.8 Hz，IMU → 23.8 Hz | 通过（阈值 > 20 Hz） |
 | 初始俯卧基座高度 → FIXEDSTAND 高度 | `z 0.117 → 0.386 m`；pitch `−0.030 rad` |
 | 12 关节 FIXEDSTAND 姿态 | 全部在 `stand_pos` 容差内；平均 \|q̇\| = 0.086 rad/s |
-| TROTTING 步态运动 | 平均 \|关节速度\| = 1.189 rad/s（阈值 > 0.5） |
-| 小跑前进位移 | **+0.371 m**（dx `+0.370`, dy `+0.020`）；trot 后 `z = 0.401 m` |
+| TROTTING 步态运动 | 平均 \|关节速度\| = 1.170 rad/s（阈值 > 0.5） |
+| 小跑前进位移 | **+0.362 m**（dx `+0.362`, dy `+0.016`）；trot 后 `z = 0.397 m` |
 | 回 FIXEDSTAND | 12 关节再次满足站立姿态；`z = 0.390 m` |
 | 控制器/日志 | 三个控制器 active；无 FATAL；FSM 五段顺序正确；进程存活 |
 
 ### 5.3 本次 pytest 结果与已知限制
 
-- 最终全量运行：**29 passed, 1 warning**（241.22 s，约 4 分 01 秒）；warning 来自 ROS2 xacro
+- 最终全量运行：**29 passed, 1 warning**（246.78 s，约 4 分 06 秒）；warning 来自 ROS2 xacro
   自身（Python 3.11 私有变量提示），不影响测试。原始输出、逐次运动测量与各会话
   日志见 [`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)。
 - **TROTTING 稳定性**：完整套件多次运行中，较大/较长输入（如 `lx=±0.45 × 2.0 s`、
@@ -375,6 +415,9 @@ bash scripts/verify_mujoco_sim.sh
 - **executor / CPU**：默认改为 SingleThreadedExecutor 后 29 项测试通过；A/B 对比
   显示 CPU 基本持平，收益是线程数 45→22；详见 §1.3、§5.5 与
   [`executor_cpu_comparison.md`](docs/validation/v0.0.2/executor_cpu_comparison.md)。
+- **关节顺序**：默认统一为 FL, FR, RL, RR；已同步 xacro、`ros2_control`、guide 参数、
+  foot_force、控制器内部（含 Estimator 协方差块、WaveGenerator bias）与硬件名称映射；
+  完整 29 项通过。`/joint_states.name` 顺序限制见 §1.4。
 
 ### 5.4 Conan 最小验证
 
@@ -531,6 +574,13 @@ Unitree DDS 固定 `domain_id=1`、`lo`。同一 domain 同时开两个 `unitree
 抢话题；验收/测试脚本会主动拒绝。只保留一个仿真器，或同时修改
 `simulate/config.yaml` 与 `go2_description/xacro/ros2_control.xacro` 的 domain/interface。
 
+**`/joint_states` 的 name 顺序和 FL, FR, RL, RR 不一致**
+controller 收到的 state/command 接口与配置/xacro 默认顺序是 FL, FR, RL, RR（pytest
+日志 `Joint state interface order...` 可查）；但上游 `joint_state_broadcaster`
+2.54.1 用 `unordered_map` 生成 `/joint_states` 的 `joint_names_`，**该话题的 name
+数组顺序不保证**（请按 name 取值）。需要严格固定 `/joint_states` 顺序时需替换/包装
+broadcaster；本次未做。详见 §1.4。
+
 **想切回多线程 executor / 对比 CPU**
 默认 `bash scripts/run_control.sh` 使用 SingleThreadedExecutor；用
 `bash scripts/run_control.sh control_executor:=multi` 或 `CONTROL_EXECUTOR=multi`
@@ -567,4 +617,5 @@ Unitree DDS 固定 `domain_id=1`、`lo`。同一 domain 同时开两个 `unitree
 **验证日期**：2026-12-26 · **分支**：`v0.0.2`（基于 `v0.0.1` 合并后的 main@36adc25）
 · **自动验收**：pytest **29/29 PASS** · smoke **20/20 PASS** · Conan verify **PASS**
 · **Executor A/B**：single 线程 45→22，CPU 与 multi 基本持平（见 §1.3）
+· **默认关节顺序**：**FL, FR, RL, RR**（xacro / ros2_control / guide / 内部一致；见 §1.4）
 · **验收详情**：[`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)

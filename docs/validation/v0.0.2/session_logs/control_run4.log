@@ -1,90 +1,92 @@
 ==> Starting ROS2 control (Go2 / unitree_guide_controller)
-[INFO] [launch]: All log files can be found below /home/lsqy_robot/.ros/log/2026-12-26-07-32-03-420153-zhangxiaolong-118421
+[INFO] [launch]: All log files can be found below /home/lsqy_robot/.ros/log/2026-12-26-07-57-02-056974-zhangxiaolong-153971
 [INFO] [launch]: Default logging verbosity is set to INFO
-[INFO] [robot_state_publisher-1]: process started with pid [118459]
-[INFO] [quadruped_control_node-2]: process started with pid [118461]
-[INFO] [spawner-3]: process started with pid [118463]
-[robot_state_publisher-1] [INFO] [1798241523.981010610] [robot_state_publisher]: got segment FL_calf
-[robot_state_publisher-1] [INFO] [1798241523.981112567] [robot_state_publisher]: got segment FL_foot
-[robot_state_publisher-1] [INFO] [1798241523.981118324] [robot_state_publisher]: got segment FL_hip
-[robot_state_publisher-1] [INFO] [1798241523.981120807] [robot_state_publisher]: got segment FL_thigh
-[robot_state_publisher-1] [INFO] [1798241523.981123004] [robot_state_publisher]: got segment FR_calf
-[robot_state_publisher-1] [INFO] [1798241523.981125096] [robot_state_publisher]: got segment FR_foot
-[robot_state_publisher-1] [INFO] [1798241523.981127136] [robot_state_publisher]: got segment FR_hip
-[robot_state_publisher-1] [INFO] [1798241523.981129128] [robot_state_publisher]: got segment FR_thigh
-[robot_state_publisher-1] [INFO] [1798241523.981131093] [robot_state_publisher]: got segment RL_calf
-[robot_state_publisher-1] [INFO] [1798241523.981133052] [robot_state_publisher]: got segment RL_foot
-[robot_state_publisher-1] [INFO] [1798241523.981135084] [robot_state_publisher]: got segment RL_hip
-[robot_state_publisher-1] [INFO] [1798241523.981137011] [robot_state_publisher]: got segment RL_thigh
-[robot_state_publisher-1] [INFO] [1798241523.981138993] [robot_state_publisher]: got segment RR_calf
-[robot_state_publisher-1] [INFO] [1798241523.981140901] [robot_state_publisher]: got segment RR_foot
-[robot_state_publisher-1] [INFO] [1798241523.981142768] [robot_state_publisher]: got segment RR_hip
-[robot_state_publisher-1] [INFO] [1798241523.981144656] [robot_state_publisher]: got segment RR_thigh
-[robot_state_publisher-1] [INFO] [1798241523.981146579] [robot_state_publisher]: got segment base
-[robot_state_publisher-1] [INFO] [1798241523.981148482] [robot_state_publisher]: got segment front_camera
-[robot_state_publisher-1] [INFO] [1798241523.981150567] [robot_state_publisher]: got segment imu_link
-[robot_state_publisher-1] [INFO] [1798241523.981152444] [robot_state_publisher]: got segment lidar
-[robot_state_publisher-1] [INFO] [1798241523.981154333] [robot_state_publisher]: got segment trunk
-[quadruped_control_node-2] [INFO] [1798241524.249201455] [controller_manager]: Subscribing to '~/robot_description' topic for robot description file.
-[quadruped_control_node-2] [INFO] [1798241524.249695936] [controller_manager]: Controller manager executor: single (SingleThreadedExecutor)
-[quadruped_control_node-2] [INFO] [1798241524.249741206] [controller_manager]: update rate is 1000 Hz
-[quadruped_control_node-2] [INFO] [1798241524.249745587] [controller_manager]: Spawning controller_manager RT thread with scheduler priority: 50
-[quadruped_control_node-2] [WARN] [1798241524.249856290] [controller_manager]: Could not enable FIFO RT scheduling policy: with error number <1>(Operation not permitted). See [https://control.ros.org/master/doc/ros2_control/controller_manager/doc/userdoc.html] for details on how to enable realtime scheduling.
-[spawner-3] [INFO] [1798241524.460807982] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
-[quadruped_control_node-2] [INFO] [1798241524.585208337] [controller_manager]: Received robot description file.
-[quadruped_control_node-2] [INFO] [1798241524.585556934] [resource_manager]: Loading hardware 'UnitreeSystem' 
-[quadruped_control_node-2] [INFO] [1798241524.587860232] [resource_manager]: Initialize hardware 'UnitreeSystem' 
-[quadruped_control_node-2] [INFO] [1798241524.587907330] [hardware_unitree_sdk2]:  network_interface: lo, domain: 1
-[quadruped_control_node-2] 1798241524.589354 [1] quadruped_: selected interface "lo" is not multicast-capable: disabling multicast
-[quadruped_control_node-2] [INFO] [1798241524.735183675] [resource_manager]: Successful initialization of hardware 'UnitreeSystem'
-[quadruped_control_node-2] [INFO] [1798241524.735317273] [resource_manager]: 'configure' hardware 'UnitreeSystem' 
-[quadruped_control_node-2] [INFO] [1798241524.735324674] [resource_manager]: Successful 'configure' of hardware 'UnitreeSystem'
-[quadruped_control_node-2] [INFO] [1798241524.735335233] [resource_manager]: 'activate' hardware 'UnitreeSystem' 
-[quadruped_control_node-2] [INFO] [1798241524.735337744] [resource_manager]: Successful 'activate' of hardware 'UnitreeSystem'
-[quadruped_control_node-2] [INFO] [1798241525.043284627] [controller_manager]: Loading controller 'joint_state_broadcaster'
-[spawner-3] [INFO] [1798241525.049782382] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
-[quadruped_control_node-2] [INFO] [1798241525.050483643] [controller_manager]: Configuring controller 'joint_state_broadcaster'
-[quadruped_control_node-2] [INFO] [1798241525.050547638] [joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
-[spawner-3] [INFO] [1798241525.057676785] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mjoint_state_broadcaster[0m
-[INFO] [spawner-3]: process has finished cleanly [pid 118463]
-[INFO] [spawner-4]: process started with pid [118512]
-[quadruped_control_node-2] [INFO] [1798241525.742745267] [controller_manager]: Loading controller 'imu_sensor_broadcaster'
-[spawner-4] [INFO] [1798241525.753468788] [spawner_imu_sensor_broadcaster]: [94mLoaded [1mimu_sensor_broadcaster[0m
-[quadruped_control_node-2] [INFO] [1798241525.754243041] [controller_manager]: Configuring controller 'imu_sensor_broadcaster'
-[spawner-4] [INFO] [1798241525.758459759] [spawner_imu_sensor_broadcaster]: [92mConfigured and activated [1mimu_sensor_broadcaster[0m
-[INFO] [spawner-4]: process has finished cleanly [pid 118512]
-[INFO] [spawner-5]: process started with pid [118524]
-[quadruped_control_node-2] [INFO] [1798241526.378917490] [controller_manager]: Loading controller 'unitree_guide_controller'
-[quadruped_control_node-2] [INFO] [1798241526.384184905] [unitree_guide_controller]: Controller Manager Update Rate: 200 Hz
+[INFO] [robot_state_publisher-1]: process started with pid [154002]
+[INFO] [quadruped_control_node-2]: process started with pid [154004]
+[INFO] [spawner-3]: process started with pid [154006]
+[quadruped_control_node-2] [INFO] [1798243022.611334660] [controller_manager]: Subscribing to '~/robot_description' topic for robot description file.
+[quadruped_control_node-2] [INFO] [1798243022.611857038] [controller_manager]: Controller manager executor: single (SingleThreadedExecutor)
+[quadruped_control_node-2] [INFO] [1798243022.611951430] [controller_manager]: update rate is 1000 Hz
+[quadruped_control_node-2] [INFO] [1798243022.611957054] [controller_manager]: Spawning controller_manager RT thread with scheduler priority: 50
+[quadruped_control_node-2] [WARN] [1798243022.612056812] [controller_manager]: Could not enable FIFO RT scheduling policy: with error number <1>(Operation not permitted). See [https://control.ros.org/master/doc/ros2_control/controller_manager/doc/userdoc.html] for details on how to enable realtime scheduling.
+[robot_state_publisher-1] [INFO] [1798243022.883495620] [robot_state_publisher]: got segment FL_calf
+[robot_state_publisher-1] [INFO] [1798243022.883602481] [robot_state_publisher]: got segment FL_foot
+[robot_state_publisher-1] [INFO] [1798243022.883608710] [robot_state_publisher]: got segment FL_hip
+[robot_state_publisher-1] [INFO] [1798243022.883611295] [robot_state_publisher]: got segment FL_thigh
+[robot_state_publisher-1] [INFO] [1798243022.883613441] [robot_state_publisher]: got segment FR_calf
+[robot_state_publisher-1] [INFO] [1798243022.883615448] [robot_state_publisher]: got segment FR_foot
+[robot_state_publisher-1] [INFO] [1798243022.883617429] [robot_state_publisher]: got segment FR_hip
+[robot_state_publisher-1] [INFO] [1798243022.883619545] [robot_state_publisher]: got segment FR_thigh
+[robot_state_publisher-1] [INFO] [1798243022.883621509] [robot_state_publisher]: got segment RL_calf
+[robot_state_publisher-1] [INFO] [1798243022.883623447] [robot_state_publisher]: got segment RL_foot
+[robot_state_publisher-1] [INFO] [1798243022.883625383] [robot_state_publisher]: got segment RL_hip
+[robot_state_publisher-1] [INFO] [1798243022.883627383] [robot_state_publisher]: got segment RL_thigh
+[robot_state_publisher-1] [INFO] [1798243022.883629419] [robot_state_publisher]: got segment RR_calf
+[robot_state_publisher-1] [INFO] [1798243022.883631305] [robot_state_publisher]: got segment RR_foot
+[robot_state_publisher-1] [INFO] [1798243022.883633177] [robot_state_publisher]: got segment RR_hip
+[robot_state_publisher-1] [INFO] [1798243022.883635150] [robot_state_publisher]: got segment RR_thigh
+[robot_state_publisher-1] [INFO] [1798243022.883637012] [robot_state_publisher]: got segment base
+[robot_state_publisher-1] [INFO] [1798243022.883638983] [robot_state_publisher]: got segment front_camera
+[robot_state_publisher-1] [INFO] [1798243022.883641074] [robot_state_publisher]: got segment imu_link
+[robot_state_publisher-1] [INFO] [1798243022.883642985] [robot_state_publisher]: got segment lidar
+[robot_state_publisher-1] [INFO] [1798243022.883644842] [robot_state_publisher]: got segment trunk
+[quadruped_control_node-2] [INFO] [1798243023.069861757] [controller_manager]: Received robot description file.
+[quadruped_control_node-2] [INFO] [1798243023.070198240] [resource_manager]: Loading hardware 'UnitreeSystem' 
+[quadruped_control_node-2] [INFO] [1798243023.072319303] [resource_manager]: Initialize hardware 'UnitreeSystem' 
+[quadruped_control_node-2] [INFO] [1798243023.072387554] [hardware_unitree_sdk2]:  network_interface: lo, domain: 1
+[quadruped_control_node-2] 1798243023.085111 [1] quadruped_: selected interface "lo" is not multicast-capable: disabling multicast
+[spawner-3] [INFO] [1798243023.085192186] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[quadruped_control_node-2] [INFO] [1798243023.273565716] [resource_manager]: Successful initialization of hardware 'UnitreeSystem'
+[quadruped_control_node-2] [INFO] [1798243023.273779646] [resource_manager]: 'configure' hardware 'UnitreeSystem' 
+[quadruped_control_node-2] [INFO] [1798243023.273789630] [resource_manager]: Successful 'configure' of hardware 'UnitreeSystem'
+[quadruped_control_node-2] [INFO] [1798243023.273800531] [resource_manager]: 'activate' hardware 'UnitreeSystem' 
+[quadruped_control_node-2] [INFO] [1798243023.273803306] [resource_manager]: Successful 'activate' of hardware 'UnitreeSystem'
+[quadruped_control_node-2] [INFO] [1798243023.918630458] [controller_manager]: Loading controller 'joint_state_broadcaster'
+[spawner-3] [INFO] [1798243023.924877480] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
+[quadruped_control_node-2] [INFO] [1798243023.925573434] [controller_manager]: Configuring controller 'joint_state_broadcaster'
+[quadruped_control_node-2] [INFO] [1798243023.925644400] [joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[spawner-3] [INFO] [1798243024.012920796] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mjoint_state_broadcaster[0m
+[INFO] [spawner-3]: process has finished cleanly [pid 154006]
+[INFO] [spawner-4]: process started with pid [154055]
+[spawner-4] [INFO] [1798243024.797697833] [spawner_imu_sensor_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[quadruped_control_node-2] [INFO] [1798243025.049307345] [controller_manager]: Loading controller 'imu_sensor_broadcaster'
+[spawner-4] [INFO] [1798243025.053854270] [spawner_imu_sensor_broadcaster]: [94mLoaded [1mimu_sensor_broadcaster[0m
+[quadruped_control_node-2] [INFO] [1798243025.054660291] [controller_manager]: Configuring controller 'imu_sensor_broadcaster'
+[spawner-4] [INFO] [1798243025.059737465] [spawner_imu_sensor_broadcaster]: [92mConfigured and activated [1mimu_sensor_broadcaster[0m
+[INFO] [spawner-4]: process has finished cleanly [pid 154055]
+[INFO] [spawner-5]: process started with pid [154067]
+[quadruped_control_node-2] [INFO] [1798243025.948548151] [controller_manager]: Loading controller 'unitree_guide_controller'
+[quadruped_control_node-2] [INFO] [1798243025.954132307] [unitree_guide_controller]: Controller Manager Update Rate: 200 Hz
 [quadruped_control_node-2] dt: 0.005
-[spawner-5] [INFO] [1798241526.392532398] [spawner_unitree_guide_controller]: [94mLoaded [1munitree_guide_controller[0m
-[quadruped_control_node-2] [INFO] [1798241526.473952489] [controller_manager]: Configuring controller 'unitree_guide_controller'
-[spawner-5] [INFO] [1798241526.479623476] [spawner_unitree_guide_controller]: [92mConfigured and activated [1munitree_guide_controller[0m
+[spawner-5] [INFO] [1798243025.962592250] [spawner_unitree_guide_controller]: [94mLoaded [1munitree_guide_controller[0m
+[quadruped_control_node-2] [INFO] [1798243025.963490352] [controller_manager]: Configuring controller 'unitree_guide_controller'
+[quadruped_control_node-2] [INFO] [1798243025.967292351] [unitree_guide_controller]: Joint state interface order: FL_hip_joint FL_thigh_joint FL_calf_joint FR_hip_joint FR_thigh_joint FR_calf_joint RL_hip_joint RL_thigh_joint RL_calf_joint RR_hip_joint RR_thigh_joint RR_calf_joint
+[quadruped_control_node-2] [INFO] [1798243025.967361399] [unitree_guide_controller]: Joint command interface order: FL_hip_joint FL_thigh_joint FL_calf_joint FR_hip_joint FR_thigh_joint FR_calf_joint RL_hip_joint RL_thigh_joint RL_calf_joint RR_hip_joint RR_thigh_joint RR_calf_joint
+[spawner-5] [INFO] [1798243025.968664788] [spawner_unitree_guide_controller]: [92mConfigured and activated [1munitree_guide_controller[0m
 [quadruped_control_node-2] robot_legs_.size(): 4
-[INFO] [spawner-5]: process has finished cleanly [pid 118524]
-[quadruped_control_node-2] [INFO] [1798241530.734086982] [unitree_guide_controller]: Switched from passive to fixed down
-[quadruped_control_node-2] [INFO] [1798241533.424053988] [unitree_guide_controller]: Switched from fixed down to fixed stand
-[quadruped_control_node-2] [INFO] [1798241537.684061794] [unitree_guide_controller]: Switched from fixed stand to trotting
-[quadruped_control_node-2] [INFO] [1798241541.539346040] [unitree_guide_controller]: Switched from trotting to fixed stand
+[INFO] [spawner-5]: process has finished cleanly [pid 154067]
+[quadruped_control_node-2] [INFO] [1798243029.901264646] [unitree_guide_controller]: Switched from passive to fixed down
+[quadruped_control_node-2] [INFO] [1798243032.586270410] [unitree_guide_controller]: Switched from fixed down to fixed stand
+[quadruped_control_node-2] [INFO] [1798243036.846274288] [unitree_guide_controller]: Switched from fixed stand to trotting
+[quadruped_control_node-2] [INFO] [1798243040.711713918] [unitree_guide_controller]: Switched from trotting to fixed stand
 [WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
-[quadruped_control_node-2] [INFO] [1798241545.808391430] [rclcpp]: signal_handler(signum=2)
-[quadruped_control_node-2] [INFO] [1798241545.808469168] [controller_manager]: Shutdown request received....
-[robot_state_publisher-1] [INFO] [1798241545.808394499] [rclcpp]: signal_handler(signum=2)
+[quadruped_control_node-2] [INFO] [1798243044.961687622] [rclcpp]: signal_handler(signum=2)
+[quadruped_control_node-2] [INFO] [1798243044.961766487] [controller_manager]: Shutdown request received....
+[robot_state_publisher-1] [INFO] [1798243044.961688958] [rclcpp]: signal_handler(signum=2)
 [INFO] [quadruped_control_node-2]: sending signal 'SIGINT' to process[quadruped_control_node-2]
 [INFO] [robot_state_publisher-1]: sending signal 'SIGINT' to process[robot_state_publisher-1]
-[quadruped_control_node-2] [INFO] [1798241545.808526379] [controller_manager]: Shutting down all controllers in the controller manager.
-[quadruped_control_node-2] [INFO] [1798241545.808549177] [controller_manager]: Deactivating controller 'joint_state_broadcaster'
-[quadruped_control_node-2] [INFO] [1798241545.808568852] [controller_manager]: Shutting down controller 'joint_state_broadcaster'
-[quadruped_control_node-2] [INFO] [1798241545.808579170] [controller_manager]: Deactivating controller 'imu_sensor_broadcaster'
-[quadruped_control_node-2] [INFO] [1798241545.808585487] [controller_manager]: Shutting down controller 'imu_sensor_broadcaster'
-[quadruped_control_node-2] [INFO] [1798241545.808620796] [controller_manager]: Deactivating controller 'unitree_guide_controller'
-[quadruped_control_node-2] [INFO] [1798241545.808642118] [controller_manager]: Shutting down controller 'unitree_guide_controller'
-[quadruped_control_node-2] [INFO] [1798241545.808653858] [resource_manager]: 'deactivate' hardware 'UnitreeSystem' 
-[quadruped_control_node-2] [INFO] [1798241545.808658734] [resource_manager]: Successful 'deactivate' of hardware 'UnitreeSystem'
-[quadruped_control_node-2] [INFO] [1798241545.808660890] [resource_manager]: 'shutdown' hardware 'UnitreeSystem' 
-[quadruped_control_node-2] [INFO] [1798241545.808663273] [resource_manager]: Successful 'shutdown' of hardware 'UnitreeSystem'
-[quadruped_control_node-2] [INFO] [1798241545.808665077] [controller_manager]: Shutting down the controller manager.
-[quadruped_control_node-2] [INFO] [1798241545.809702002] [rclcpp]: signal_handler(signum=2)
-[robot_state_publisher-1] [INFO] [1798241545.809939916] [rclcpp]: signal_handler(signum=2)
-[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 118459]
-[INFO] [quadruped_control_node-2]: process has finished cleanly [pid 118461]
+[quadruped_control_node-2] [INFO] [1798243044.961820390] [controller_manager]: Shutting down all controllers in the controller manager.
+[quadruped_control_node-2] [INFO] [1798243044.961834860] [controller_manager]: Deactivating controller 'joint_state_broadcaster'
+[quadruped_control_node-2] [INFO] [1798243044.961851031] [controller_manager]: Shutting down controller 'joint_state_broadcaster'
+[quadruped_control_node-2] [INFO] [1798243044.961860464] [controller_manager]: Deactivating controller 'imu_sensor_broadcaster'
+[quadruped_control_node-2] [INFO] [1798243044.961867096] [controller_manager]: Shutting down controller 'imu_sensor_broadcaster'
+[quadruped_control_node-2] [INFO] [1798243044.961872572] [controller_manager]: Deactivating controller 'unitree_guide_controller'
+[quadruped_control_node-2] [INFO] [1798243044.961888135] [controller_manager]: Shutting down controller 'unitree_guide_controller'
+[quadruped_control_node-2] [INFO] [1798243044.961917908] [resource_manager]: 'deactivate' hardware 'UnitreeSystem' 
+[quadruped_control_node-2] [INFO] [1798243044.961922264] [resource_manager]: Successful 'deactivate' of hardware 'UnitreeSystem'
+[quadruped_control_node-2] [INFO] [1798243044.961924061] [resource_manager]: 'shutdown' hardware 'UnitreeSystem' 
+[quadruped_control_node-2] [INFO] [1798243044.961926250] [resource_manager]: Successful 'shutdown' of hardware 'UnitreeSystem'
+[quadruped_control_node-2] [INFO] [1798243044.961927947] [controller_manager]: Shutting down the controller manager.
+[robot_state_publisher-1] [INFO] [1798243044.963636979] [rclcpp]: signal_handler(signum=2)
+[ERROR] [quadruped_control_node-2]: process has died [pid 154004, exit code -2, cmd '/home/lsqy_robot/quadruped_ros2_control/install/unitree_guide_controller/lib/unitree_guide_controller/quadruped_control_node --executor single --ros-args --params-file /home/lsqy_robot/quadruped_ros2_control/install/go2_description/share/go2_description/config/robot_control.yaml -r ~/robot_description:=/robot_description'].
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 154002]

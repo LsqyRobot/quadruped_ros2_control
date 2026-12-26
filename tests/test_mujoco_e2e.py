@@ -117,6 +117,12 @@ def test_01_startup_mujoco_4_2_0_and_ros_graph(stack: MujocoStack):
                ('joint_state_broadcaster', 'imu_sensor_broadcaster',
                 'unitree_guide_controller'))
     assert stack.initial_state == 'passive'
+    # The controller must receive joint interfaces in FL, FR, RL, RR order.
+    # (stock joint_state_broadcaster publishes /joint_states from an
+    # unordered_map, so message name order is not guaranteed; values are by name.)
+    expected_order = ' '.join(JOINT_ORDER)
+    assert f'Joint state interface order: {expected_order}' in ctrl_log
+    assert f'Joint command interface order: {expected_order}' in ctrl_log
 
     # The live executable must actually be linked against libmujoco 4.2.0.
     deps = Path(os.environ.get('QUADRUPED_DEPS_ROOT', Path.home() / 'quadruped_deps'))

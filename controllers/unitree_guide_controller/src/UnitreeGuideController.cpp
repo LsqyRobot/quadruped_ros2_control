@@ -159,7 +159,10 @@ namespace unitree_guide_controller
                 ctrl_component_.balance_ctrl_ = std::make_shared<BalanceCtrl>(ctrl_component_.robot_model_);
             });
 
-        ctrl_component_.wave_generator_ = std::make_shared<WaveGenerator>(0.45, 0.5, Vec4(0, 0.5, 0.5, 0));
+        // Internal leg order FL(0), FR(1), RL(2), RR(3). Reordering the old
+        // FR,FL,RR,RL bias (0,.5,.5,0) gives (.5,0,0,.5): the same physical
+        // FR+RL diagonal leads the trot as before the joint-order migration.
+        ctrl_component_.wave_generator_ = std::make_shared<WaveGenerator>(0.45, 0.5, Vec4(0.5, 0, 0, 0.5));
 
         return CallbackReturn::SUCCESS;
     }
@@ -196,6 +199,23 @@ namespace unitree_guide_controller
                 state_interface_map_[interface.get_interface_name()]->push_back(interface);
             }
         }
+
+        // Log the actual joint interface order once per activation. This is
+        // useful when the public joint order changes (v0.0.2: FL, FR, RL, RR).
+        auto join_names = [](const auto& interfaces) {
+            std::string names;
+            for (const auto& interface : interfaces) {
+                if (!names.empty()) names += " ";
+                names += interface.get().get_prefix_name();
+            }
+            return names;
+        };
+        RCLCPP_INFO(
+            get_node()->get_logger(), "Joint state interface order: %s",
+            join_names(ctrl_interfaces_.joint_position_state_interface_).c_str());
+        RCLCPP_INFO(
+            get_node()->get_logger(), "Joint command interface order: %s",
+            join_names(ctrl_interfaces_.joint_position_command_interface_).c_str());
 
         // Create FSM List
         state_list_.passive = std::make_shared<StatePassive>(ctrl_interfaces_);

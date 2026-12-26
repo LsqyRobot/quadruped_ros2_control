@@ -8,12 +8,48 @@
 #include <rclcpp/logger.hpp>
 #include <rclcpp/logging.hpp>
 
+#include <stdexcept>
+#include <string>
+
 #define TOPIC_LOWCMD "rt/lowcmd"
 #define TOPIC_LOWSTATE "rt/lowstate"
 #define TOPIC_HIGHSTATE "rt/sportmodestate"
 
 using namespace unitree::robot;
 using hardware_interface::return_type;
+
+namespace {
+// Unitree Go2 lowstate/lowcmd wire order is FR (0..2), FL (3..5), RR (6..8),
+// RL (9..11). v0.0.2's public/interface joint order is FL, FR, RL, RR, so map
+// interface names to the SDK wire index instead of relying on list order.
+int unitreeMotorIndex(const std::string& joint_name)
+{
+    int leg = -1;
+    if (joint_name.rfind("FR_", 0) == 0) leg = 0;
+    else if (joint_name.rfind("FL_", 0) == 0) leg = 1;
+    else if (joint_name.rfind("RR_", 0) == 0) leg = 2;
+    else if (joint_name.rfind("RL_", 0) == 0) leg = 3;
+
+    int part = -1;
+    if (joint_name.find("_hip_joint") != std::string::npos) part = 0;
+    else if (joint_name.find("_thigh_joint") != std::string::npos) part = 1;
+    else if (joint_name.find("_calf_joint") != std::string::npos) part = 2;
+
+    if (leg < 0 || part < 0)
+        throw std::invalid_argument("Unsupported Go2 joint name: " + joint_name);
+    return leg * 3 + part;
+}
+
+// Unitree Go2 lowstate foot_force order is FR, FL, RR, RL.
+int unitreeFootForceIndex(const std::string& name)
+{
+    if (name == "FR") return 0;
+    if (name == "FL") return 1;
+    if (name == "RR") return 2;
+    if (name == "RL") return 3;
+    throw std::invalid_argument("Unsupported Go2 foot force name: " + name);
+}
+}  // namespace
 
 hardware_interface::CallbackReturn HardwareUnitree::on_init(
     const hardware_interface::HardwareInfo& info)
@@ -99,22 +135,22 @@ std::vector<hardware_interface::StateInterface> HardwareUnitree::export_state_in
 {
     std::vector<hardware_interface::StateInterface> state_interfaces;
 
-    int ind = 0;
     for (const auto& joint_name : joint_interfaces["position"])
     {
-        state_interfaces.emplace_back(joint_name, "position", &joint_position_[ind++]);
+        state_interfaces.emplace_back(
+            joint_name, "position", &joint_position_[unitreeMotorIndex(joint_name)]);
     }
 
-    ind = 0;
     for (const auto& joint_name : joint_interfaces["velocity"])
     {
-        state_interfaces.emplace_back(joint_name, "velocity", &joint_velocities_[ind++]);
+        state_interfaces.emplace_back(
+            joint_name, "velocity", &joint_velocities_[unitreeMotorIndex(joint_name)]);
     }
 
-    ind = 0;
     for (const auto& joint_name : joint_interfaces["effort"])
     {
-        state_interfaces.emplace_back(joint_name, "effort", &joint_effort_[ind++]);
+        state_interfaces.emplace_back(
+            joint_name, "effort", &joint_effort_[unitreeMotorIndex(joint_name)]);
     }
 
     // export imu sensor state interface
@@ -129,8 +165,10 @@ std::vector<hardware_interface::StateInterface> HardwareUnitree::export_state_in
     {
         for (uint i = 0; i < info_.sensors[1].state_interfaces.size(); i++)
         {
+            const auto& interface_name = info_.sensors[1].state_interfaces[i].name;
             state_interfaces.emplace_back(
-                info_.sensors[1].name, info_.sensors[1].state_interfaces[i].name, &foot_force_[i]);
+                info_.sensors[1].name, interface_name,
+                &foot_force_[unitreeFootForceIndex(interface_name)]);
         }
     }
 
@@ -154,25 +192,26 @@ std::vector<hardware_interface::CommandInterface> HardwareUnitree::export_comman
 {
     std::vector<hardware_interface::CommandInterface> command_interfaces;
 
-    int ind = 0;
     for (const auto& joint_name : joint_interfaces["position"])
     {
-        command_interfaces.emplace_back(joint_name, "position", &joint_position_command_[ind++]);
+        command_interfaces.emplace_back(
+            joint_name, "position",
+            &joint_position_command_[unitreeMotorIndex(joint_name)]);
     }
 
-    ind = 0;
     for (const auto& joint_name : joint_interfaces["velocity"])
     {
-        command_interfaces.emplace_back(joint_name, "velocity", &joint_velocities_command_[ind++]);
+        command_interfaces.emplace_back(
+            joint_name, "velocity",
+            &joint_velocities_command_[unitreeMotorIndex(joint_name)]);
     }
 
-    ind = 0;
     for (const auto& joint_name : joint_interfaces["effort"])
     {
-        command_interfaces.emplace_back(joint_name, "effort", &joint_torque_command_[ind]);
-        command_interfaces.emplace_back(joint_name, "kp", &joint_kp_command_[ind]);
-        command_interfaces.emplace_back(joint_name, "kd", &joint_kd_command_[ind]);
-        ind++;
+        const int index = unitreeMotorIndex(joint_name);
+        command_interfaces.emplace_back(joint_name, "effort", &joint_torque_command_[index]);
+        command_interfaces.emplace_back(joint_name, "kp", &joint_kp_command_[index]);
+        command_interfaces.emplace_back(joint_name, "kd", &joint_kd_command_[index]);
     }
     return command_interfaces;
 }

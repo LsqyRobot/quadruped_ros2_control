@@ -7,6 +7,8 @@
   `ros2_control_node.cpp` 的副本，只增加 `--executor single|multi`）；两个 arm 使用
   **同一个二进制**，仅 executor 参数不同。
 - 运行方式：`bash scripts/run_executor_cpu_benchmark.sh --runs 3`
+  （注：该 CPU 基准在后续“关节顺序统一为 FL, FR, RL, RR”之前完成；executor 对比不依赖关节顺序，
+  顺序变更后的功能由 29 项 pytest / 20 项 smoke 重新验证。）
   （8 s FIXEDSTAND + 8 s TROTTING 前进 `ly=0.25`；每 1 s 采样一行）
 - 原始日志：[executor_cpu/](executor_cpu/)（`benchmark.log`、`single_run*.log`、
   `multi_run*.log`、`summary.md`、`summary.json`、每 trial 的完整 sim/control 日志）

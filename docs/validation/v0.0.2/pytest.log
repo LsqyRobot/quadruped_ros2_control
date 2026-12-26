@@ -42,5 +42,5 @@ tests/test_static_config.py::test_unitree_mujoco_4_2_0_patch_is_applied PASSED [
   Warning: private variables, such as '_ConstructUnits__ConstructUnitsValue', will be normal attributes in 3.11
 
 -- Docs: https://docs.pytest.org/en/stable/warnings.html
-================== 29 passed, 1 warning in 241.22s (0:04:01) ===================
+================== 29 passed, 1 warning in 246.78s (0:04:06) ===================
 PYTEST_RC=0

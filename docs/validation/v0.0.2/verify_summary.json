@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-25T23:34:24.891883+00:00",
+  "started_at": "2026-12-25T23:58:46.191844+00:00",
   "repo": "/home/lsqy_robot/quadruped_ros2_control",
   "ros_distro": "humble",
   "ros_domain_id": "42",
@@ -23,7 +23,7 @@
     },
     "ROS2 state topics publishing": {
       "ok": true,
-      "detail": "joint_states messages=1, imu messages=1"
+      "detail": "joint_states messages=2, imu messages=1"
     },
     "joint_states rate": {
       "ok": true,
@@ -43,7 +43,7 @@
     },
     "Go2 upright in stand": {
       "ok": true,
-      "detail": "roll=-0.000 rad pitch=-0.030 rad (|.| < 0.20)"
+      "detail": "roll=+0.000 rad pitch=-0.030 rad (|.| < 0.20)"
     },
     "stand raises the base": {
       "ok": true,
@@ -59,15 +59,15 @@
     },
     "trotting gait is moving": {
       "ok": true,
-      "detail": "mean |joint velocity| during forward trot = 1.189 rad/s (threshold > 0.5)"
+      "detail": "mean |joint velocity| during forward trot = 1.170 rad/s (threshold > 0.5)"
     },
     "Go2 moved forward": {
       "ok": true,
-      "detail": "base displacement 0.371 m (dx=+0.370, dy=+0.020; threshold > 0.12 m, forward dx > 0.08 m)"
+      "detail": "base displacement 0.362 m (dx=+0.362, dy=+0.016; threshold > 0.12 m, forward dx > 0.08 m)"
     },
     "trot height stable": {
       "ok": true,
-      "detail": "base z after trot = 0.401 m"
+      "detail": "base z after trot = 0.397 m"
     },
     "FSM transition sequence": {
       "ok": true,
@@ -83,7 +83,7 @@
     },
     "controller stack still alive": {
       "ok": true,
-      "detail": "ros2 launch pid=119762, unitree_mujoco pid=119709"
+      "detail": "ros2 launch pid=155078, unitree_mujoco pid=155025"
     }
   },
   "metrics": {
@@ -99,24 +99,24 @@
       -0.0,
       0.386
     ],
-    "stand_qdot_mean": 0.0858,
-    "trot_qdot_mean": 1.189,
+    "stand_qdot_mean": 0.0855,
+    "trot_qdot_mean": 1.17,
     "trot_joint_state_messages": 322,
     "post_trot_odom_xyz_m": [
-      0.298,
-      0.02,
-      0.401
+      0.29,
+      0.016,
+      0.397
     ],
-    "trot_displacement_m": 0.371,
-    "trot_forward_dx_m": 0.37,
-    "trot_lateral_dy_m": 0.02,
+    "trot_displacement_m": 0.362,
+    "trot_forward_dx_m": 0.362,
+    "trot_lateral_dy_m": 0.016,
     "final_stand_odom_xyz_m": [
-      0.284,
-      0.021,
+      0.295,
+      0.014,
       0.39
     ]
   },
-  "finished_at": "2026-12-25T23:34:59.384245+00:00",
+  "finished_at": "2026-12-25T23:59:19.623550+00:00",
   "ok": true,
   "failures": [],
   "log_files": {

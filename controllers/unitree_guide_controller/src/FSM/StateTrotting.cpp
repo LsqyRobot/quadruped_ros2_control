@@ -33,7 +33,8 @@ StateTrotting::StateTrotting(CtrlInterfaces &ctrl_interfaces,
 
 void StateTrotting::enter() {
     pcd_ = estimator_->getPosition();
-    pcd_(2) = -estimator_->getFeetPos2Body()(2, 0);
+    // Use the FR foot height (leg index 1 in FL, FR, RL, RR).
+    pcd_(2) = -estimator_->getFeetPos2Body()(2, 1);
     v_cmd_body_.setZero();
     yaw_cmd_ = estimator_->getYaw();
     Rd = rotz(yaw_cmd_);

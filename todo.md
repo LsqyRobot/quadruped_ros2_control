@@ -74,6 +74,13 @@
 
 ## 3. MuJoCo 4.2.0 升级的未完成项
 
+- [ ] **默认关节顺序切换后的遗留**：已验证的 Go2 guide 路径（xacro/ros2_control/
+  YAML/内部/hardware 映射）已统一为 FL, FR, RL, RR；`urdf/robot.urdf`（OCS2 用的
+  旧静态 URDF）、`xacro/gazebo.xacro`、`config/gazebo.yaml` 等未验收路线仍可能为
+  旧顺序，OCS2/RL/Gazebo 未适配。`/joint_states.name` 顺序由官方
+  `joint_state_broadcaster` 的 `unordered_map` 决定，不保证；需要严格有序时需
+  替换/包装 broadcaster。Estimator 的 RInit_ 协方差块已按块置换以保留调参。
+
 - [ ] **补丁维护**：`scripts/patches/unitree_mujoco_mujoco_4.2.0.patch` 是本仓库维护的
   兼容补丁（simulate.cc / simulate.h，/opt/mujoco-4.2.0 已安装验证）；上游
   unitree_mujoco@ace9423 不包含它，后续升级 MuJoCo/unitree_mujoco 需重新评估。

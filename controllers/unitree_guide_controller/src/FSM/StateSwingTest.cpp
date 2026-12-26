@@ -24,13 +24,15 @@ StateSwingTest::StateSwingTest(CtrlInterfaces &ctrl_interfaces,
 }
 
 void StateSwingTest::enter() {
-    for (int i = 0; i < 3; i++) {
-        ctrl_interfaces_.joint_kp_command_interface_[i].get().set_value(3.0);
-        ctrl_interfaces_.joint_kd_command_interface_[i].get().set_value(2.0);
-    }
-    for (int i = 3; i < 12; i++) {
+    // The swing-test leg stays FR = leg index 1 in the FL, FR, RL, RR order,
+    // i.e. joint slots 3, 4, 5.
+    for (int i = 0; i < 12; i++) {
         ctrl_interfaces_.joint_kp_command_interface_[i].get().set_value(180.0);
         ctrl_interfaces_.joint_kd_command_interface_[i].get().set_value(5.0);
+    }
+    for (int i = 3; i < 6; i++) {
+        ctrl_interfaces_.joint_kp_command_interface_[i].get().set_value(3.0);
+        ctrl_interfaces_.joint_kd_command_interface_[i].get().set_value(2.0);
     }
 
     Kp = KDL::Vector(20, 20, 50);
@@ -40,7 +42,7 @@ void StateSwingTest::enter() {
     init_foot_pos_ = robot_model_->getFeet2BPositions();
 
     target_foot_pos_ = init_foot_pos_;
-    fr_init_pos_ = init_foot_pos_[0];
+    fr_init_pos_ = init_foot_pos_[1];
     fr_goal_pos_ = fr_init_pos_;
 }
 
@@ -86,7 +88,7 @@ FSMStateName StateSwingTest::checkChange() {
 }
 
 void StateSwingTest::positionCtrl() {
-    target_foot_pos_[0] = fr_goal_pos_;
+    target_foot_pos_[1] = fr_goal_pos_;
     target_joint_pos_ = robot_model_->getQ(target_foot_pos_);
     for (int i = 0; i < 4; i++) {
         ctrl_interfaces_.joint_position_command_interface_[i * 3].get().set_value(target_joint_pos_[i](0));
@@ -96,16 +98,16 @@ void StateSwingTest::positionCtrl() {
 }
 
 void StateSwingTest::torqueCtrl() const {
-    const KDL::Frame fr_current_pos = robot_model_->getFeet2BPositions(0);
+    const KDL::Frame fr_current_pos = robot_model_->getFeet2BPositions(1);
 
     const KDL::Vector pos_goal = fr_goal_pos_.p;
     const KDL::Vector pos0 = fr_current_pos.p;
-    const KDL::Vector vel0 = robot_model_->getFeet2BVelocities(0);
+    const KDL::Vector vel0 = robot_model_->getFeet2BVelocities(1);
 
     const KDL::Vector force0 = Kp * (pos_goal - pos0) + Kd * -vel0;
-    KDL::JntArray torque0 = robot_model_->getTorque(force0, 0);
+    KDL::JntArray torque0 = robot_model_->getTorque(force0, 1);
 
     for (int i = 0; i < 3; i++) {
-        ctrl_interfaces_.joint_torque_command_interface_[i].get().set_value(torque0(i));
+        ctrl_interfaces_.joint_torque_command_interface_[3 + i].get().set_value(torque0(i));
     }
 }

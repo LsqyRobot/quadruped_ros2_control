@@ -25,11 +25,13 @@ CONTROL_YAML = GO2_DIR / 'config' / 'robot_control.yaml'
 HARDWARE_XML = REPO_ROOT / 'hardwares' / 'hardware_unitree_sdk2' / 'HardwareUnitree.xml'
 CONTROLLER_XML = REPO_ROOT / 'controllers' / 'unitree_guide_controller' / 'unitree_guide_controller.xml'
 
-JOINT_ORDER = ['FR_hip_joint', 'FR_thigh_joint', 'FR_calf_joint',
-               'FL_hip_joint', 'FL_thigh_joint', 'FL_calf_joint',
-               'RR_hip_joint', 'RR_thigh_joint', 'RR_calf_joint',
-               'RL_hip_joint', 'RL_thigh_joint', 'RL_calf_joint']
-FEET = ['FR_foot', 'FL_foot', 'RR_foot', 'RL_foot']
+# v0.0.2 default joint/leg order: FL, FR, RL, RR (config/xacro/controller
+# interface order; stock joint_state_broadcaster message order is not ordered).
+JOINT_ORDER = ['FL_hip_joint', 'FL_thigh_joint', 'FL_calf_joint',
+               'FR_hip_joint', 'FR_thigh_joint', 'FR_calf_joint',
+               'RL_hip_joint', 'RL_thigh_joint', 'RL_calf_joint',
+               'RR_hip_joint', 'RR_thigh_joint', 'RR_calf_joint']
+FEET = ['FL_foot', 'FR_foot', 'RL_foot', 'RR_foot']
 COMMAND_TYPES = ['effort', 'position', 'velocity', 'kp', 'kd']
 STATE_TYPES = ['effort', 'position', 'velocity']
 IMU_INTERFACES = ['orientation.w', 'orientation.x', 'orientation.y', 'orientation.z',
@@ -117,7 +119,7 @@ def test_xacro_expands_to_go2_model(urdf_root):
     assert set(FEET) <= links
     assert {'base', 'trunk', 'imu_link'} <= links
     # Every foot is attached with a fixed joint (the xacro names it *_foot_fixed).
-    for leg in ('FR', 'FL', 'RR', 'RL'):
+    for leg in ('FL', 'FR', 'RL', 'RR'):
         assert joints[f'{leg}_foot_fixed'].attrib['type'] == 'fixed'
 
 
@@ -139,7 +141,7 @@ def test_urdf_hardware_joint_and_sensor_interfaces(ros2_control_block):
 
     sensors = hardware_sensor_interfaces(ros2_control_block)
     assert sensors['imu_sensor'] == IMU_INTERFACES
-    assert sensors['foot_force'] == ['FR', 'FL', 'RR', 'RL']
+    assert sensors['foot_force'] == ['FL', 'FR', 'RL', 'RR']
     assert sensors['odometer'] == ['position.x', 'position.y', 'position.z',
                                    'velocity.x', 'velocity.y', 'velocity.z']
 

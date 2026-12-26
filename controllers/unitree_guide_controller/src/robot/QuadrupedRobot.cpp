@@ -12,17 +12,18 @@ QuadrupedRobot::QuadrupedRobot(CtrlInterfaces &ctrl_interfaces, const std::strin
     KDL::Tree robot_tree;
     kdl_parser::treeFromString(robot_description, robot_tree);
 
-    robot_tree.getChain(base_name, feet_names[0], fr_chain_);
-    robot_tree.getChain(base_name, feet_names[1], fl_chain_);
-    robot_tree.getChain(base_name, feet_names[2], rr_chain_);
-    robot_tree.getChain(base_name, feet_names[3], rl_chain_);
-
+    // v0.0.2 internal and public leg order: 0 FL, 1 FR, 2 RL, 3 RR.
+    // (feet_names uses the same FL, FR, RL, RR order.)
+    robot_tree.getChain(base_name, feet_names[0], fl_chain_);
+    robot_tree.getChain(base_name, feet_names[1], fr_chain_);
+    robot_tree.getChain(base_name, feet_names[2], rl_chain_);
+    robot_tree.getChain(base_name, feet_names[3], rr_chain_);
 
     robot_legs_.resize(4);
-    robot_legs_[0] = std::make_shared<RobotLeg>(fr_chain_);
-    robot_legs_[1] = std::make_shared<RobotLeg>(fl_chain_);
-    robot_legs_[2] = std::make_shared<RobotLeg>(rr_chain_);
-    robot_legs_[3] = std::make_shared<RobotLeg>(rl_chain_);
+    robot_legs_[0] = std::make_shared<RobotLeg>(fl_chain_);
+    robot_legs_[1] = std::make_shared<RobotLeg>(fr_chain_);
+    robot_legs_[2] = std::make_shared<RobotLeg>(rl_chain_);
+    robot_legs_[3] = std::make_shared<RobotLeg>(rr_chain_);
 
     current_joint_pos_.resize(4);
     current_joint_vel_.resize(4);
@@ -34,8 +35,9 @@ QuadrupedRobot::QuadrupedRobot(CtrlInterfaces &ctrl_interfaces, const std::strin
     for (const auto &[fst, snd]: robot_tree.getSegments()) {
         mass_ += snd.segment.getInertia().getMass();
     }
-    feet_pos_normal_stand_ << 0.1881, 0.1881, -0.1881, -0.1881, -0.1300, 0.1300,
-            -0.1300, 0.1300, -0.3200, -0.3200, -0.3200, -0.3200;
+    // Columns follow the FL, FR, RL, RR leg order.
+    feet_pos_normal_stand_ << 0.1881, 0.1881, -0.1881, -0.1881, 0.1300, -0.1300,
+            0.1300, -0.1300, -0.3200, -0.3200, -0.3200, -0.3200;
 }
 
 std::vector<KDL::JntArray> QuadrupedRobot::getQ(const std::vector<KDL::Frame> &pEe_list) const {
