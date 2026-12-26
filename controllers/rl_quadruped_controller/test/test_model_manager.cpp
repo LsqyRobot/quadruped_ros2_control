@@ -54,7 +54,7 @@ std::filesystem::path makeTempModelDir(const std::string& name, const std::strin
 TEST(PolicyModelConfig, LoadsHimlocoDefaults)
 {
   const auto config = PolicyModelConfig::load(
-    (modelRoot() / "himloco").string(), kRobotJoints, kStandPos);
+    (modelRoot() / "onnx" / "himloco").string(), kRobotJoints, kStandPos);
   EXPECT_EQ(config.id, "himloco");
   EXPECT_EQ(config.model_name, "himloco.pt");
   EXPECT_EQ(config.inference_backend, "onnx");
@@ -159,7 +159,7 @@ TEST(PolicyModelConfig, RobotLabUsesIsaacSimJointOrderAndDefaultPose)
   // robot_lab was trained with FR, FL, RR, RL joint order (the old gazebo.yaml
   // RL block set controller joints to the same order). Its hip default is 0.0.
   const auto config = PolicyModelConfig::load(
-    (modelRoot() / "robot_lab").string(), kRobotJoints, kStandPos);
+    (modelRoot() / "onnx" / "robot_lab").string(), kRobotJoints, kStandPos);
   const std::vector<std::string> expected_order = {
     "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
     "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
@@ -225,6 +225,7 @@ TEST(RLModelManager, EagerlyLoadsConfiguredSlotsAndBindsBySlot)
   ASSERT_TRUE(rl);
   EXPECT_EQ(rl->config.id, "himloco");
   EXPECT_EQ(rl->backend_name, "onnx");
+  EXPECT_NE(rl->model_file.find("/onnx/himloco/"), std::string::npos);
   const auto stand = manager.modelForSlot("stand");
   ASSERT_TRUE(stand);
   EXPECT_EQ(stand->config.id, "robot_lab");
@@ -260,15 +261,15 @@ TEST(RLModelManager, LoadsHimlocoWithEveryCompiledBackend)
     EXPECT_EQ(model->backend_name, backends[i]);
     if (backends[i] == "torch")
     {
-      EXPECT_NE(model->model_file.find("himloco.pt"), std::string::npos);
+      EXPECT_NE(model->model_file.find("/pytorch/himloco/himloco.pt"), std::string::npos);
     }
     else if (backends[i] == "onnx")
     {
-      EXPECT_NE(model->model_file.find("himloco.onnx"), std::string::npos);
+      EXPECT_NE(model->model_file.find("/onnx/himloco/himloco.onnx"), std::string::npos);
     }
     else if (backends[i] == "mnn")
     {
-      EXPECT_NE(model->model_file.find("himloco.mnn"), std::string::npos);
+      EXPECT_NE(model->model_file.find("/mnn/himloco/himloco.mnn"), std::string::npos);
     }
   }
 }

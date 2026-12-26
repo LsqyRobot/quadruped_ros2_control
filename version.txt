@@ -15,10 +15,15 @@ v0.0.5 本轮新增
 - 动态策略槽位：`on_init` 从参数 overrides 发现所有 `policy_models.<slot>.*`（不再只读
   固定 rl/stand/down），启动时 eager-load；训练结果放 `<pkg_description>/config/<folder>/`，
   启动命令不变。
+- **按推理类型分目录（仅初始化时选择）**：`config/onnx/<model>/`、`config/pytorch/<model>/`、
+  `config/mnn/<model>/` 各自放 config.yaml + 对应权重；`robot_control.yaml` 的
+  `inference_backend`（默认 `onnx`，可 per-slot 覆盖 `onnx`/`pytorch`(=`torch`)/`mnn`）
+  选择目录；运行时不切换/不重载。
 - **默认 ONNX 推理**：`robot_control.yaml` 和代码默认 backend 改为 `onnx`；
-  `himloco` / `legged_gym` / `robot_lab` 的 `.pt` 全部转换为同目录 `.onnx`
-  （opset 17，`observations`→`actions`）；数值等价 vs Torch max diff 1.3e-6/2.4e-6/7.6e-6；
-  默认 RL probe backend=onnx、500 Hz updates、≈50 Hz inference、300 次推理通过。
+  `himloco` / `legged_gym` / `robot_lab` 的 `.pt` 全部转换为 `config/onnx/<model>/` 下的
+  `.onnx`（opset 17，`observations`→`actions`），原 `.pt` 在 `config/pytorch/`；数值等价
+  vs Torch max diff 1.3e-6/2.4e-6/7.6e-6；默认 RL probe backend=onnx、500 Hz updates、
+  ≈50 Hz inference、300 次推理通过；临时切换全局 `pytorch`/`mnn` 也实跑通过。
 
 v0.0.4 本轮新增（RL 控制器）
 ----------------

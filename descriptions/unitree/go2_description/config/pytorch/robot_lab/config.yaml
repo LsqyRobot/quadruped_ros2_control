@@ -1,0 +1,72 @@
+model_name: "policy.pt"
+framework: "isaacsim"
+decimation: 4
+num_observations: 45
+observations: [ "ang_vel", "gravity_vec", "commands", "dof_pos", "dof_vel", "actions" ]
+#observations_history: [ ]  # 0 is the latest observation
+clip_obs: 100.0
+clip_actions_lower: [ -100.0, -100.0, -100.0,
+                      -100.0, -100.0, -100.0,
+                      -100.0, -100.0, -100.0,
+                      -100.0, -100.0, -100.0 ]
+clip_actions_upper: [ 100.0, 100.0, 100.0,
+                      100.0, 100.0, 100.0,
+                      100.0, 100.0, 100.0,
+                      100.0, 100.0, 100.0 ]
+rl_kp: [ 20.0, 20.0, 20.0,
+         20.0, 20.0, 20.0,
+         20.0, 20.0, 20.0,
+         20.0, 20.0, 20.0 ]
+rl_kd: [ 0.5, 0.5, 0.5,
+         0.5, 0.5, 0.5,
+         0.5, 0.5, 0.5,
+         0.5, 0.5, 0.5 ]
+hip_scale_reduction: 1.0
+hip_scale_reduction_indices: [ 0, 3, 6, 9 ]
+num_of_dofs: 12
+action_scale: 0.25
+
+lin_vel_scale: 2.0
+ang_vel_scale: 0.25
+dof_pos_scale: 1.0
+dof_vel_scale: 0.05
+commands_scale: [ 1.0, 1.0, 1.0 ]
+
+torque_limits: [ 23.5, 23.5, 23.5,
+                 23.5, 23.5, 23.5,
+                 23.5, 23.5, 23.5,
+                 23.5, 23.5, 23.5 ]
+
+# robot_lab (Isaac Sim) was trained with FR, FL, RR, RL joint order; the old
+# gazebo.yaml RL block set controller `joints` to this order for the same policy.
+# Keep both action output and dof observations in this model order; StateRL maps
+# them to the controller's robot order.
+joint_order:
+  - FR_hip_joint
+  - FR_thigh_joint
+  - FR_calf_joint
+  - FL_hip_joint
+  - FL_thigh_joint
+  - FL_calf_joint
+  - RR_hip_joint
+  - RR_thigh_joint
+  - RR_calf_joint
+  - RL_hip_joint
+  - RL_thigh_joint
+  - RL_calf_joint
+
+# Old robot_lab stand pose (gazebo.yaml) uses 0.0 hip pitch/roll; its model-order
+# default pose is (0.0, 0.8, -1.5) for each of FR, FL, RR, RL.
+default_dof_pos:
+  - 0.0
+  - 0.8
+  - -1.5
+  - 0.0
+  - 0.8
+  - -1.5
+  - 0.0
+  - 0.8
+  - -1.5
+  - 0.0
+  - 0.8
+  - -1.5

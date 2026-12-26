@@ -78,18 +78,33 @@ controller_manager update @ 500 Hz
 ```text
 descriptions/unitree/<robot>_description/
   config/
-    robot_control.yaml          # 该机器人的 controller 参数；声明 policy_models.<slot>
-    <model_folder>/             # 训练结果：可多个，每个一个目录
+    robot_control.yaml              # controller 参数；选择 inference type + policy slots
+    onnx/<model_folder>/            # inference type = onnx（默认）
       config.yaml
-      <weights>.pt / .onnx / .mnn
+      <weights>.onnx
+    pytorch/<model_folder>/         # inference type = pytorch（backend 名为 torch）
+      config.yaml
+      <weights>.pt
+    mnn/<model_folder>/             # inference type = mnn
+      config.yaml
+      <weights>.mnn
 ```
 
 - 启动：仍是 `ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=<robot>_description`
   （或对应描述包的薄包装），不需要为每个策略/技能新增 launch 参数。
-- 加一个训练结果：在 `<pkg_description>/config/<model_folder>/` 放模型和 `config.yaml`，
-  然后在该包的 `robot_control.yaml` 里加 `policy_models.<slot>.folder: "<model_folder>"`
-  （可选 per-slot backend/model override）。`RLModelManager` 以 `<robot_pkg>/config` 为
-  root，启动时 eager-load 所有配置槽位。
+- **推理类型在配置文件里选择，仅初始化时生效**：`robot_control.yaml` 的全局
+  `inference_backend: "onnx"`（默认），或某个槽的
+  `policy_models.<slot>.inference_backend: "onnx" | "pytorch" | "torch" | "mnn"`。
+  `pytorch` 目录对应 backend 名 `torch`（`torch` 是 `pytorch` 的别名）。manager 在启动时
+  解析 `<robot_pkg>/config/<type>/<folder>`，加载该目录里的 `config.yaml` 和权重文件；
+  运行期间不提供类型/模型切换或重载，改完配置需要重新启动/重配置 controller。
+  （兼容旧布局：`config/<folder>/` 扁平目录仍可作为 fallback。）
+- 加一个训练结果：按需要把模型和 `config.yaml` 放到 `config/onnx/<model_folder>/`（默认类型；
+  若要支持其它类型也放 `config/pytorch/<model_folder>/` / `config/mnn/<model_folder>/`），
+  然后在该包的 `robot_control.yaml` 里加 `policy_models.<slot>.folder: "<model_folder>"`。
+  同一个 folder 名在三个类型目录下可分别放不同格式权重；实际加载哪一个由
+  `inference_backend` 在初始化时决定。`RLModelManager` 以 `<robot_pkg>/config` 为 root，
+  启动时 eager-load 所有配置槽位。
 - `policy_models.<slot>.*` **不再硬编码** `rl`/`stand`/`down`：`on_init` 从节点的参数
   overrides 动态发现所有 `policy_models.<slot>.*` 键并逐个声明/加载（`rl`/`stand`/`down`
   仍作为兼容默认值）。因此新增任意槽位无需改 controller 代码或启动方式。
@@ -99,12 +114,13 @@ descriptions/unitree/<robot>_description/
 
 ## 模型清单 `config.yaml`
 
-模型目录 `descriptions/unitree/go2_description/config/<model_id>/config.yaml`。字段：
+模型目录 `descriptions/unitree/go2_description/config/<backend>/<model_id>/config.yaml`
+（`backend` = `onnx`/`pytorch`/`mnn`）。字段：
 
 | 字段 | 必填 | 语义 |
 |---|---|---|
 | `model_name` | 是 | 默认策略文件名（如 `himloco.pt`）；ONNX/MNN 且 `inference_model` 为空时自动用同 stem 的 `.onnx`/`.mnn` |
-| `inference_backend` | 否 | 该模型自己的后端（`torch`/`onnx`/`mnn`）；缺省用 slot/global 默认 |
+| `inference_backend` | 否 | 可选 manifest 覆盖（`torch`/`onnx`/`mnn`）；一般由 robot_control 的 slot/global 决定；优先顺序 slot > manifest > global |
 | `inference_model` | 否 | 该模型自己的策略文件；缺省用 slot/global 覆盖/自动转换文件 |
 | `input_name` / `output_name` | 否 | 张量 IO 名；默认 `observations` / `actions` |
 | `observations` | 是 | 观测段列表，支持 `commands`(3)、`ang_vel`(3)、`gravity_vec`(3)、`dof_pos`(12)、`dof_vel`(12)、`actions`(12) |
@@ -131,12 +147,12 @@ descriptions/unitree/<robot>_description/
 rl_quadruped_controller:
   ros__parameters:
     robot_pkg: "go2_description"
-    # 启动时一次性加载全部槽位；键=FSM 槽名，folder=<robot_pkg>/config/<folder>
+    # 启动时一次性加载全部槽位；folder=<robot_pkg>/config/<inference_type>/<folder>
     policy_models:
       rl:
         folder: "himloco"
-        # 可选 per-slot 覆盖（优先于模型 config.yaml）：
-        # inference_backend: "onnx"     # torch | onnx | mnn
+        # 可选 per-slot 覆盖（优先于模型 config.yaml / 全局默认）：
+        # inference_backend: "pytorch"  # onnx | pytorch(torch) | mnn；仅初始化时生效
         # inference_model: "himloco.onnx"
       # 默认 stand 也用 himloco（直接调用现有策略，无专属 stand_up 模型）：
       # 能快速站立/进入 RL，但不是慢速受控起立，也不能从倾倒状态翻身站起。
@@ -149,14 +165,16 @@ rl_quadruped_controller:
     observation_rate_hz: 500.0
     inference_rate_hz: 50.0
     observation_queue_size: 100
-    inference_backend: "onnx"    # 没有 per-slot/模型覆盖时的默认后端（v0.0.5 起）
+    inference_backend: "onnx"    # 全局推理类型（v0.0.5 起默认 onnx）；仅初始化时生效
     inference_model: ""          # 没有 per-slot/模型覆盖时的默认文件；空=自动
 ```
 
 - **初始化**：`RlQuadrupedController::on_init` 动态发现并读取所有
   `policy_models.<slot>.{folder,inference_backend,inference_model}`；`on_configure` 构造
-  `RLModelManager`，**一次性加载所有槽位**；任一模型失败则 `on_configure` 返回 ERROR。
-  **默认 backend 是 `onnx`**，选 `onnx`/`mnn` 时默认加载同 stem 的 `.onnx`/`.mnn`。
+  `RLModelManager`，按初始化时选定的推理类型解析 `config/<type>/<folder>/`，
+  **一次性加载所有槽位**；任一模型失败则 `on_configure` 返回 ERROR。**默认类型是 `onnx`**；
+  选 `onnx`/`mnn` 时默认加载同 stem 的 `.onnx`/`.mnn`，选 `pytorch`/`torch` 时加载 `.pt`。
+  backend/type 只在初始化和启动时读取一次，没有运行时切换。
 - **切换 / 模型驱动的 FixedStand、FixedDown（第一版）**：由 FSM 状态自己绑定槽位实现。
   `StateRL` 绑定 `rl` 槽；若 `policy_models.stand` 存在，`FixedStand` 状态构造为
   `PolicyState(FIXEDSTAND, slot="stand", PolicyTransition::STAND)`；若 `policy_models.down`
@@ -182,15 +200,15 @@ rl_quadruped_controller:
 - 没有运行时模型切换 topic / pending / preload 接口；所有需要的模型在启动时已加载到内存。
 - **默认 ONNX**：v0.0.5 起 `inference_backend: "onnx"` 为默认值（`robot_control.yaml` 与
   `RlQuadrupedController`/`PolicyModelConfig`/`RLModelManager` 的代码默认值均为 `onnx`）。
-  `himloco`/`legged_gym`/`robot_lab` 的当前 `.pt` 都已转换为同目录 `.onnx`（opset 17，
-  `observations` → `actions`），初始化时 eager-load；Torch vs ONNX 同 seed 最大绝对误差：
-  himloco 1.3e-6、legged_gym 2.4e-6、robot_lab 7.6e-6。`himloco.mnn` 仍保留，可按需
-  per-slot 覆盖为 `torch`/`mnn`。
-- 转换命令（isaaclab 环境）：
+  `himloco`/`legged_gym`/`robot_lab` 的当前 `.pt` 已转换到 `config/onnx/<model>/`（opset 17，
+  `observations` → `actions`），原 `.pt` 放在 `config/pytorch/<model>/`，`himloco.mnn` 在
+  `config/mnn/himloco/`；初始化时按所选类型 eager-load `config/onnx/`。Torch vs ONNX 同 seed
+  最大绝对误差：himloco 1.3e-6、legged_gym 2.4e-6、robot_lab 7.6e-6。
+- 转换命令（isaaclab 环境；输入来自 `config/pytorch/<model>/`，输出到 `config/onnx/<model>/`）：
   ```bash
   python3 scripts/tools/convert_rl_policy.py \
-    --input descriptions/unitree/go2_description/config/legged_gym/policy.pt \
-    --onnx  descriptions/unitree/go2_description/config/legged_gym/policy.onnx \
+    --input descriptions/unitree/go2_description/config/pytorch/legged_gym/policy.pt \
+    --onnx  descriptions/unitree/go2_description/config/onnx/legged_gym/policy.onnx \
     --obs-dim 45
   # robot_lab 同理；himloco 的 obs-dim 为 270（history 6 × 45）
   ```
@@ -202,7 +220,7 @@ rl_quadruped_controller:
 | 成员 | 说明 |
 |---|---|
 | `RLModelManager(root, joints, fallback_pos, slots, defaults...)` | 构造时 **eager load 全部 `slots`**；失败抛出带 slot/folder 的错误 |
-| `availableModels()` | 扫描 root 下含 `config.yaml` 的模型目录 |
+| `availableModels()` | 扫描 `config/{onnx,pytorch,mnn}/`（及旧扁平目录）下含 `config.yaml` 的模型目录 |
 | `slots()` | 已配置的 FSM 槽名（如 `["rl"]`） |
 | `loadedModels()` | 已加载的唯一模型 folder（启动后全部驻留） |
 | `hasSlot(slot)` | 是否配置/加载了某个 FSM 槽（controller 据此决定模型驱动或 PD fallback） |
@@ -229,12 +247,14 @@ bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契�
 当前验证：Build 9 packages 成功（无 warning）；静态 17 passed；`test_model_manager` 6 cases
 （manifest/旋转 joint_order/robot_lab 顺序/eager 槽位/全部已编译 backend，默认 ONNX）、
 `test_policy_state` 3 cases（command→FSM 映射）、observation 5 cases、`rl_inference` 19 cases；
-RL probe 默认 **ONNX** `rl=himloco, stand=himloco` 全流程通过（`.onnx` 加载，backend=onnx；
-FixedStand 模型驱动、down 为 PD；500 Hz updates / ≈50 Hz inference / 300 次推理）；
-三个模型 ONNX 数值等价已核对；完整 pytest 29 passed（guide 回归）。
+默认 RL probe 加载 `config/onnx/himloco/himloco.onnx` 全流程通过（backend=onnx；FixedStand
+模型驱动、down 为 PD；500 Hz updates / ≈50 Hz inference / 300 次推理）；临时把全局
+`inference_backend` 改为 `pytorch` / `mnn` 分别从 `config/pytorch/himloco/himloco.pt`、
+`config/mnn/himloco/himloco.mnn` 加载并实跑通过；三个模型 ONNX 数值等价已核对；
+完整 pytest 29 passed（guide 回归）。
 
 未验收/限制：默认 stand 用的是 himloco（不是专属 stand_up），**快、非慢速受控，不能从倾倒
 状态翻身站起**；`down` 仍为旧 PD，没有训练好的趴下策略；策略质量与长时稳定性未做完整验收；
 `lin_vel` 观测/Estimator safety 回退不提供；`joint_order` 同时覆盖 action 与 dof 观测；
-无运行时 unload/reload；`legged_gym`/`robot_lab` 仅转换为 ONNX（无 MNN）；其它 model_folder
-转换未验证。
+无运行时 unload/reload/backend 切换；`legged_gym`/`robot_lab` 仅转换为 ONNX（无 MNN）；
+其它 model_folder 转换未验证。

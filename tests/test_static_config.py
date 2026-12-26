@@ -170,13 +170,21 @@ def test_controller_manager_configuration(control_cfg):
 
     # v0.0.4 model manifests: every shipped model declares a 12-joint order that
     # is a permutation of the robot `joints` (so action/obs indices are explicit).
+    # v0.0.5: assets are grouped by inference type under config/{onnx,pytorch,mnn}.
+    config_root = GO2_DIR / 'config'
+    for backend_dir in ('onnx', 'pytorch', 'mnn'):
+        assert (config_root / backend_dir).is_dir(), backend_dir
     for model_id in ('himloco', 'legged_gym', 'robot_lab'):
         manifest = yaml.safe_load(
-            (GO2_DIR / 'config' / model_id / 'config.yaml').read_text())
+            (config_root / 'onnx' / model_id / 'config.yaml').read_text())
         assert len(manifest['joint_order']) == 12, model_id
         assert sorted(manifest['joint_order']) == sorted(rl['joints']), model_id
-        # v0.0.5: ONNX is the default backend; every shipped model has an .onnx file.
-        assert list((GO2_DIR / 'config' / model_id).glob('*.onnx')), model_id
+        # ONNX is the default backend; every shipped model has an .onnx file.
+        assert list((config_root / 'onnx' / model_id).glob('*.onnx')), model_id
+        # TorchScript assets live in a separate pytorch/ directory.
+        assert list((config_root / 'pytorch' / model_id).glob('*.pt')), model_id
+    # Only himloco is converted to MNN for now.
+    assert (config_root / 'mnn' / 'himloco' / 'himloco.mnn').is_file()
 
     # RL package layout contract (v0.0.3 refactor): all headers belong under
     # include/rl_quadruped_controller (none under src/).
@@ -203,9 +211,13 @@ def test_controller_manager_configuration(control_cfg):
     ):
         assert not (include_root / rel).exists(), f'legacy header still present: {rel}'
 
-    himloco_dir = REPO_ROOT / 'descriptions/unitree/go2_description/config/himloco'
-    for policy_file in ('himloco.pt', 'himloco.onnx', 'himloco.mnn'):
-        assert (himloco_dir / policy_file).is_file(), f'missing himloco policy asset: {policy_file}'
+    config_root = REPO_ROOT / 'descriptions/unitree/go2_description/config'
+    for policy_file in (
+        'onnx/himloco/himloco.onnx',
+        'pytorch/himloco/himloco.pt',
+        'mnn/himloco/himloco.mnn',
+    ):
+        assert (config_root / policy_file).is_file(), f'missing himloco policy asset: {policy_file}'
 
 
 def test_unitree_guide_controller_matches_the_hardware_contract(ros2_control_block, control_cfg):

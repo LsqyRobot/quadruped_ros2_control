@@ -13,6 +13,12 @@
   动态发现所有 `policy_models.<slot>.*`（不再硬编码 `rl/stand/down`），启动时统一 eager-load；
   新增训练结果只需在对应描述包内加目录+槽位配置。已用临时 `stairs=himloco` 槽实跑验证加载
   （`configured slots: [rl=himloco, stairs=himloco, stand=himloco]`）。
+- [x] **按推理类型分目录（v0.0.5）**：描述包内 `config/onnx/<model>/`、`config/pytorch/<model>/`、
+  `config/mnn/<model>/` 各放 config.yaml + 对应权重；`robot_control.yaml` 的
+  `inference_backend`（全局默认 `onnx`，或 per-slot 覆盖 `onnx`/`pytorch`(=`torch`)/`mnn`）
+  选择类型目录，**仅初始化时读取**，不做运行时切换；`RLModelManager` 按类型目录解析
+  `config/<type>/<folder>`。已实跑默认 onnx（`config/onnx/himloco/himloco.onnx`）以及改为
+  `pytorch`（`config/pytorch/himloco/himloco.pt`）/`mnn`（`config/mnn/himloco/himloco.mnn`）。
 - [ ] **多技能 FSM 映射**：额外槽位目前只被加载（`configured slots`），FSM 仍只绑定
   `rl`/`stand`/`down`；后续接入爬楼、跳高台、纯盲走等技能时，需要为它们定义 FSM 状态/
   command 映射/切换逻辑（以及在 AS2-W 上验证）。
@@ -112,10 +118,12 @@ v0.0.4 新遗留 / 待下一轮：
 
 - [x] **ONNX 默认 + 当前模型转换**：v0.0.5 起默认 backend = `onnx`
   （`robot_control.yaml` + 代码默认值）；`himloco` / `legged_gym` / `robot_lab` 的 `.pt` 均已
-  转为同目录 `.onnx`（opset 17，`observations`→`actions`），初始化时加载；Torch vs ONNX
-  最大绝对误差 1.3e-6 / 2.4e-6 / 7.6e-6；默认 RL probe 实测 `backend=onnx`、500/50 Hz、
-  300 次推理通过；静态测试断言默认 onnx 且三个模型均有 `.onnx`。
-- [ ] **MNN 转换补齐**：目前只有 `himloco` 有 `.mnn`；`legged_gym`/`robot_lab` 仅 ONNX + PT。
+  转为 `config/onnx/<model>/` 下的 `.onnx`（opset 17，`observations`→`actions`），原 `.pt` 放
+  `config/pytorch/<model>/`，`himloco.mnn` 放 `config/mnn/himloco/`；初始化时加载所选类型目录；
+  Torch vs ONNX 最大绝对误差 1.3e-6 / 2.4e-6 / 7.6e-6；默认 RL probe 实测 `backend=onnx`、
+  500/50 Hz、300 次推理通过；静态测试断言默认 onnx 及 config/{onnx,pytorch,mnn} 布局。
+- [ ] **MNN 转换补齐**：目前只有 `himloco` 有 `config/mnn/himloco/himloco.mnn`；
+  `legged_gym`/`robot_lab` 仅 ONNX + PyTorch。
   **仍未验证策略质量、长时稳定性**。
 - [ ] **视觉/深度观测量**：只保留 `ObservationSource` 纯接口 + 泛型 `ObservationQueue<T>`；
   尚未实现相机/深度源（10/50 Hz）、跨源时间对齐/融合、图像预处理；推理仍固定 50 Hz。

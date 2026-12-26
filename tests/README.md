@@ -61,7 +61,7 @@ v0.0.3 单命令 launch 的自动仿真器重复）；验证的是用户实际�
 - `test_controller_manager_configuration`：`controller_manager.update_rate == 500`；
   RL 包无 `src/*.h|*.hpp`（头文件都在 `include/rl_quadruped_controller/`，含 `RlQuadrupedController.h`）；
   RL 描述默认 `observation_rate_hz == 500.0`、`inference_rate_hz == 50.0`、
-  `observation_queue_size == 100`、`inference_backend == "onnx"`（v0.0.5 默认 ONNX）、`inference_model == ""`，且三个模型目录均存在 `.onnx`；
+  `observation_queue_size == 100`、`inference_backend == "onnx"`（v0.0.5 默认 ONNX）、`inference_model == ""`，且 `config/{onnx,pytorch,mnn}` 布局完整、三个模型在 onnx/pytorch 目录均有资产；
   v0.0.4 追加：`policy_models.rl.folder == "himloco"`、`policy_models.stand.folder == "himloco"`、三个模型 config 的 `joint_order`
   是 `joints` 的排列、`PolicyModelConfig.h`/`RLModelManager.h`/`PolicyState.h`/
   `PolicyTransition.h` 存在、旧 `Estimator.h` 已不存在。
@@ -90,7 +90,7 @@ colcon test-result --verbose
 - `controllers/rl_quadruped_controller/test/test_model_manager.cpp`（v0.0.4）：himloco 清单/
   默认映射、旋转 `joint_order` 下的 action clip/hip-scale/target/kp/kd 与 dof 映射、
   `lin_vel` 拒绝、robot_lab 的 FR/FL/RR/RL 顺序与默认姿态、eager 槽位加载/按槽绑定、
-  robot_control per-slot 后端 override（全部已编译 torch/onnx/mnn）；6 cases。
+  robot_control per-slot 后端 override（全部已编译 torch/onnx/mnn；torch 从 config/pytorch/、onnx 从 config/onnx/、mnn 从 config/mnn/ 解析）；6 cases。
 - `controllers/rl_quadruped_controller/test/test_policy_state.cpp`：`PolicyTransition`
   的 RL/STAND/DOWN command→FSM 映射；3 cases。
 - RL 端到端采样/推理（500/50/50 Hz）由 `docs/validation/v0.0.3/` 的 RL pipeline probe

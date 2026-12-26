@@ -64,15 +64,23 @@ package, so the launch command stays the same:
 descriptions/unitree/as2w_description/
   config/
     robot_control.yaml            # AS2-W controller params (to be added with integration)
-    <model_folder>/               # one directory per trained skill/model
+    onnx/<model_folder>/          # default inference type
       config.yaml
-      <weights>.pt / .onnx / .mnn
+      <weights>.onnx
+    pytorch/<model_folder>/       # optional TorchScript backend
+      config.yaml
+      <weights>.pt
+    mnn/<model_folder>/           # optional MNN backend
+      config.yaml
+      <weights>.mnn
 ```
 
-`RLModelManager` roots policy folders at `<robot_pkg>/config`; adding a model only requires
-a new folder plus a `policy_models.<slot>.folder` entry in this package's
-`robot_control.yaml`. Slots are discovered dynamically from `policy_models.<slot>.*`
-parameter overrides (no hardcoded slot list), and the launch command is unchanged.
+`inference_backend` in this package's `robot_control.yaml` (global, default `onnx`; or
+`policy_models.<slot>.inference_backend` = `onnx`/`pytorch`/`torch`/`mnn`) selects the type
+directory **at initialization only**; there is no runtime backend switch or reload.
+Adding a model means adding `<model_folder>` under the selected type directory and a
+`policy_models.<slot>.folder` entry in `robot_control.yaml`. Slots are discovered dynamically
+from `policy_models.<slot>.*` parameter overrides, and the launch command is unchanged.
 
 ### Important integration gaps
 

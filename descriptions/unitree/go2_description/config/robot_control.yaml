@@ -158,12 +158,17 @@ rl_quadruped_controller:
     update_rate: 500  # Hz; primary/proprioceptive observation update rate
     robot_pkg: "go2_description"
 #    use_rl_thread: false  # default true: fixed-rate sampler + inference worker threads
-    # Policy models are loaded ONCE at controller startup. Each key is an FSM
-    # policy slot; `folder` is a model folder under <robot_pkg>/config/ whose
-    # config.yaml selects the backend/file (.pt TorchScript / .onnx / .mnn).
-    # Optional per-slot overrides take precedence over the manifest:
-    #   inference_backend: "onnx" | "torch" | "mnn"
-    #   inference_model: "himloco.onnx"   # empty = manifest / auto by backend
+    # Policy models are loaded ONCE at controller startup. Assets are grouped by
+    # inference type under <robot_pkg>/config/:
+    #   config/onnx/<folder>/     config.yaml + .onnx
+    #   config/pytorch/<folder>/  config.yaml + .pt (TorchScript)
+    #   config/mnn/<folder>/      config.yaml + .mnn
+    # `inference_backend` (global or per-slot) selects which type/folder to load
+    # at initialization: "onnx" (default) | "pytorch" (alias "torch") | "mnn".
+    # The choice is read only during on_init/on_configure; it does not switch
+    # at runtime. A per-slot override takes precedence over the global default:
+    #   inference_backend: "pytorch"
+    #   inference_model: "himloco.onnx"   # empty = auto by selected backend
     # FSM states bind a slot: StateRL owns "rl". If "stand" and/or "down" slots
     # are configured, FixedStand/FixedDown become model-driven PolicyState;
     # otherwise they keep the legacy PD implementation.
@@ -175,7 +180,7 @@ rl_quadruped_controller:
     policy_models:
       rl:
         folder: "himloco"
-        # inference_backend: "onnx"    # optional per-slot override (torch/mnn possible)
+        # inference_backend: "pytorch"  # optional per-slot override (onnx/pytorch/mnn)
         # inference_model: ""
       stand:
         folder: "himloco"
@@ -188,10 +193,11 @@ rl_quadruped_controller:
     observation_rate_hz: 500.0
     inference_rate_hz: 50.0
     observation_queue_size: 100
-    # Default backend/files for slots without a per-slot override (onnx -> .onnx,
-    # torch -> .pt TorchScript, mnn -> .mnn). ONNX is the default; for onnx/mnn
-    # with inference_model empty, the manager picks the same-stem converted policy
-    # next to model_name. Current himloco/legged_gym/robot_lab all ship .onnx.
+    # Default inference type selected at initialization: "onnx" (default),
+    # "pytorch" (alias "torch"; loads config/pytorch/<folder>/*.pt) or "mnn".
+    # With inference_model empty, onnx/mnn pick the same-stem converted policy
+    # in their backend directory. Changing this requires restarting/reconfiguring
+    # the controller; there is no runtime backend switch.
     inference_backend: "onnx"
     inference_model: ""  # fallback when manifest + slot override are both empty
     joints:

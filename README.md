@@ -145,9 +145,12 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   inference_model: ""          # 空 = 用 <model_folder>/config.yaml 的 model_name；可填 .onnx/.mnn 文件
   ```
 - **v0.0.5 起默认 `onnx` + `himloco.onnx`**（启动时一次性加载，50 Hz 推理）；不再默认 Torch。
-- `himloco` / `legged_gym` / `robot_lab` 三个当前模型的 `.pt` 都已转换为同目录 `.onnx`；
-  `himloco` 另有 `.mnn`。ONNX opset 17，输入 `observations`、输出 `actions`。Torch vs ONNX
-  数值等价（同 seed 最大绝对误差：himloco 1.3e-6、legged_gym 2.4e-6、robot_lab 7.6e-6）。
+  推理类型按描述包目录分组：`config/onnx/`、`config/pytorch/`、`config/mnn/`；
+  `inference_backend` 在初始化时选择目录，运行时不切换。
+- `himloco` / `legged_gym` / `robot_lab` 的 `.pt` 已转换为 `config/onnx/<model>/`，原 `.pt`
+  在 `config/pytorch/`，`himloco.mnn` 在 `config/mnn/`。ONNX opset 17，输入 `observations`、
+  输出 `actions`。Torch vs ONNX 数值等价（同 seed 最大绝对误差：himloco 1.3e-6、
+  legged_gym 2.4e-6、robot_lab 7.6e-6）。
 - **追加：`himloco.pt` 已转换为 `himloco.onnx` / `himloco.mnn` 并随仓库提供**（转换脚本
   `scripts/tools/convert_rl_policy.py`）。`inference_backend: "onnx"|"mnn"` 且
   `inference_model: ""` 时会自动选同 stem 的 `.onnx`/`.mnn`；三后端对同一输入的
@@ -264,13 +267,17 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 - **AS2-W 官方描述**：导入官方 `unitree_ros` `robots/as2w_description`（URDF + 18 STL，
   BSD-3-Clause）到 [`descriptions/unitree/as2w_description/`](descriptions/unitree/as2w_description/README.md)；
   16 驱动关节 = 12 腿 + 4 轮。官方无 AS2-W 的 MuJoCo MJCF / SDK 示例，集成缺口见 todo.md。
-- **训练结果放描述包，启动不变**：策略目录 root = `<robot_pkg>/config`；
-  `robot_control.yaml` 用 `policy_models.<slot>.folder` 声明；`on_init` 动态发现所有
-  `policy_models.<slot>.*`（不再只读固定的 rl/stand/down），启动时统一 eager-load。
+- **训练结果放描述包，按推理类型分目录**：
+  `<robot_pkg>/config/{onnx,pytorch,mnn}/<model_folder>/config.yaml + weights`；
+  `robot_control.yaml` 的 `inference_backend`（默认 `onnx`；可 per-slot 覆盖为
+  `pytorch`/`torch`/`mnn`）选择加载哪个类型目录，**仅初始化时生效**；`policy_models.<slot>.folder`
+  指定模型 folder。`on_init` 动态发现所有 `policy_models.<slot>.*`，启动时统一 eager-load。
 - **ONNX 作为默认推理后端**：`robot_control.yaml` `inference_backend: "onnx"`（代码默认值
-  同步改为 onnx）；当前 `himloco`/`legged_gym`/`robot_lab` 的 `.pt` 已全部转为同目录 `.onnx`
-  （opset 17，输入 `observations` → 输出 `actions`）；启动时加载 `.onnx`。默认 RL probe
-  实测 `backend=onnx`、500 Hz updates、≈50 Hz inference、300 次推理通过。
+  同步改为 onnx）；当前 `himloco`/`legged_gym`/`robot_lab` 的 `.onnx` 在
+  `config/onnx/<model>/`，`.pt` 在 `config/pytorch/<model>/`（opset 17，输入
+  `observations` → 输出 `actions`）；启动时加载 `config/onnx/`。默认 RL probe 实测
+  `backend=onnx`、500 Hz updates、≈50 Hz inference、300 次推理通过；改为 `pytorch`/`mnn`
+  的全局选择也已实跑。
 - 待办：AS2-W 16-DOF 轮足接口、MuJoCo 模型、AS2 `unitree_hg` 硬件接口、专属 stand_up/
   recovery 策略与多技能 FSM（详见 todo.md）。
 
