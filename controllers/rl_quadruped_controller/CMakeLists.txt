@@ -52,10 +52,9 @@ add_library(${PROJECT_NAME} SHARED
 target_include_directories(${PROJECT_NAME}
         PUBLIC
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
-        "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>"
+        "$<INSTALL_INTERFACE:include>"
         PRIVATE
-        ${YAML_CPP_INCLUDE_DIR}
-        src)
+        ${YAML_CPP_INCLUDE_DIR})
 target_link_libraries(${PROJECT_NAME} PUBLIC
         rl_inference::rl_inference
         yaml-cpp
@@ -69,7 +68,7 @@ pluginlib_export_plugin_description_file(controller_interface rl_quadruped_contr
 
 install(
         DIRECTORY include/
-        DESTINATION include/${PROJECT_NAME}
+        DESTINATION include
 )
 
 install(

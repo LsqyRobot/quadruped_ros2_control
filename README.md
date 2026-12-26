@@ -119,6 +119,9 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
     未来视觉/深度源（例如 10/50 Hz）可实现 `ObservationSource` 并使用自己的
     `ObservationQueue<T>`；推理仍保持 50 Hz，不随源频率变化。
   - `StateRL` 不再包含 Torch 类型；观测/历史/帧拼接/动作后处理对后端无关。
+  - 目录规范（RL 重构）：所有 `.h/.hpp` 位于 `include/rl_quadruped_controller/`，
+    `src/` 仅 `.cpp`；`RlQuadrupedController.h` 已从 `src/` 移入；CMake 安装头文件到
+    标准 `include/rl_quadruped_controller/...`。静态测试断言 `src/` 无头文件。
 - 实测（himloco.pt，Torch，进入 RL 后连续 6 s；[rl_pipeline/control.log](docs/validation/v0.0.3/rl_pipeline/control.log)）：
   `updates=500.0 Hz, sampled=49.5–50.4 Hz, inference=49.5–50.4 Hz, obs_queue=100/100`，
   推理无错误；进入 RL 的 FSM 序列为 `passive → fixed down → fixed stand → rl`。

@@ -165,6 +165,21 @@ def test_controller_manager_configuration(control_cfg):
     assert rl['inference_backend'] == 'torch'
     assert rl['inference_model'] == ''
 
+    # RL package layout contract (v0.0.3 refactor): all headers belong under
+    # include/rl_quadruped_controller (none under src/).
+    rl_root = REPO_ROOT / 'controllers' / 'rl_quadruped_controller'
+    src_headers = [str(p.relative_to(REPO_ROOT)) for p in (rl_root / 'src').rglob('*')
+                   if p.suffix in ('.h', '.hpp')]
+    assert not src_headers, f'headers must not live under src/: {src_headers}'
+    include_root = rl_root / 'include' / 'rl_quadruped_controller'
+    for rel in (
+        'RlQuadrupedController.h',
+        'FSM/StateRL.h',
+        'observation/ProprioceptiveObservation.h',
+        'observation/ObservationQueue.h',
+    ):
+        assert (include_root / rel).is_file(), f'missing public header: {rel}'
+
 
 def test_unitree_guide_controller_matches_the_hardware_contract(ros2_control_block, control_cfg):
     joints = hardware_joint_interfaces(ros2_control_block)

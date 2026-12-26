@@ -5,7 +5,7 @@
 #ifndef CtrlComponent_H
 #define CtrlComponent_H
 
-#include "Estimator.h"
+#include "rl_quadruped_controller/control/Estimator.h"
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
 
 struct CtrlComponent {

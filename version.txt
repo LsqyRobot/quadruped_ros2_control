@@ -50,6 +50,11 @@ v0.0.3 本轮新增
   `--bridge_rate`；实测 IMU 501.3 Hz、joint_states 505.8 Hz（smoke，500±40 Hz 阈值）。
   静态测试断言 controller_manager.update_rate、RL observation_rate_hz、
   external bridge_rate_hz 与 launch bridge_rate_hz 一致。
+- RL 控制器目录重构（v0.0.3 后续提交）：所有 `.h` 头文件位于
+  `include/rl_quadruped_controller/`，`RlQuadrupedController.h` 从 `src/` 移入；
+  `src/` 只保留 `.cpp`；包内 include 统一为 `rl_quadruped_controller/...`；
+  CMake 移除 `src` include 并把 `include/` 安装到标准 `include` 路径；
+  静态测试新增 header 布局断言。行为不变（构建、静态测试、RL probe 通过）。
 - 验证：完整 pytest **29 passed, 1 warning**（256.25 s，约 4 分 16 秒）；
   smoke **20 / 20 PASS**（34.7 s）；单命令 launch guide + RL 各验证一次并干净退出；
   `rl_inference` gtest 4/4 suites、RL observation gtest 5/5；新增证据目录

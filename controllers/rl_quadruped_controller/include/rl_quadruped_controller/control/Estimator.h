@@ -9,7 +9,7 @@
 #include <controller_common/common/mathTypes.h>
 #include <rl_quadruped_controller/robot/QuadrupedRobot.h>
 
-#include "LowPassFilter.h"
+#include "rl_quadruped_controller/control/LowPassFilter.h"
 
 class QuadrupedRobot;
 struct CtrlComponent;

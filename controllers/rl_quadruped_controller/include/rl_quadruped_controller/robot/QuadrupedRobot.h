@@ -9,7 +9,7 @@
 #include <kdl_parser/kdl_parser.hpp>
 #include <controller_common/common/mathTypes.h>
 
-#include "RobotLeg.h"
+#include "rl_quadruped_controller/robot/RobotLeg.h"
 
 
 struct CtrlInterfaces;
