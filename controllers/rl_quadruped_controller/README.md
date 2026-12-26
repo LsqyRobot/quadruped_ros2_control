@@ -71,6 +71,32 @@ controller_manager update @ 500 Hz
   Estimator 原有的 `safety()` 自动回 PASSIVE 路径也一并移除；目前 FSM 切换仅由
   `/control_input` 的 command 驱动。需要时由独立状态源/监控模块提供，不塞回 FSM/Estimator。
 
+## 策略资产布局（启动方式不变）
+
+所有训练结果和参数都放在**对应机器人描述包**里，启动命令不随策略数量变化：
+
+```text
+descriptions/unitree/<robot>_description/
+  config/
+    robot_control.yaml          # 该机器人的 controller 参数；声明 policy_models.<slot>
+    <model_folder>/             # 训练结果：可多个，每个一个目录
+      config.yaml
+      <weights>.pt / .onnx / .mnn
+```
+
+- 启动：仍是 `ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=<robot>_description`
+  （或对应描述包的薄包装），不需要为每个策略/技能新增 launch 参数。
+- 加一个训练结果：在 `<pkg_description>/config/<model_folder>/` 放模型和 `config.yaml`，
+  然后在该包的 `robot_control.yaml` 里加 `policy_models.<slot>.folder: "<model_folder>"`
+  （可选 per-slot backend/model override）。`RLModelManager` 以 `<robot_pkg>/config` 为
+  root，启动时 eager-load 所有配置槽位。
+- `policy_models.<slot>.*` **不再硬编码** `rl`/`stand`/`down`：`on_init` 从节点的参数
+  overrides 动态发现所有 `policy_models.<slot>.*` 键并逐个声明/加载（`rl`/`stand`/`down`
+  仍作为兼容默认值）。因此新增任意槽位无需改 controller 代码或启动方式。
+- 当前 FSM 实际绑定的槽位仍是 `rl`（StateRL）、`stand`（模型驱动 FixedStand）和 `down`（可选
+  FixedDown）；额外槽位会被加载并出现在 `configured slots`，但需要后续增加对应 FSM 状态/
+  指令映射才会执行（多技能 FSM 属于后续待办）。
+
 ## 模型清单 `config.yaml`
 
 模型目录 `descriptions/unitree/go2_description/config/<model_id>/config.yaml`。字段：

@@ -6,6 +6,7 @@
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <filesystem>
+#include <set>
 #include <sstream>
 
 namespace rl_quadruped_controller {
@@ -90,7 +91,29 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
         default_inference_backend_ = auto_declare<std::string>("inference_backend", default_inference_backend_);
         default_inference_model_ = auto_declare<std::string>("inference_model", default_inference_model_);
 
-        for (const std::string slot : {"rl", "stand", "down"}) {
+        // Discover every `policy_models.<slot>.*` configured in the robot
+        // description package's robot_control.yaml. Slots are NOT a hardcoded
+        // list: adding another training result only means adding a folder under
+        // <robot_pkg>/config/ and a policy_models.<slot>.folder entry there; the
+        // launch command stays the same. Keep rl/stand/down as compatibility
+        // defaults when a parameter source does not expose overrides.
+        std::set<std::string> policy_slots = {"rl", "stand", "down"};
+        if (const auto parameters_interface = get_node()->get_node_parameters_interface()) {
+            static const std::string prefix = "policy_models.";
+            for (const auto& parameter : parameters_interface->get_parameter_overrides()) {
+                const auto& name = parameter.first;
+                if (name.rfind(prefix, 0) != 0) {
+                    continue;
+                }
+                const auto rest = name.substr(prefix.size());
+                const auto separator = rest.find('.');
+                if (separator == std::string::npos || separator == 0) {
+                    continue;
+                }
+                policy_slots.insert(rest.substr(0, separator));
+            }
+        }
+        for (const auto& slot : policy_slots) {
             const std::string prefix = "policy_models." + slot + ".";
             const auto folder = auto_declare<std::string>(prefix + "folder", "");
             const auto backend = auto_declare<std::string>(prefix + "inference_backend", "");

@@ -55,6 +55,25 @@ Official docs:
 - A2W quick start (wheeled flow): <https://support.unitree.com/home/zh/A2_SDK_Development_Guide/a2w_quick_start>
 - AS2-W product page: <https://www.unitree.com/cn/As2-W>
 
+## Future AS2-W training results layout
+
+Training outputs should live inside this description package, not in the controller
+package, so the launch command stays the same:
+
+```text
+descriptions/unitree/as2w_description/
+  config/
+    robot_control.yaml            # AS2-W controller params (to be added with integration)
+    <model_folder>/               # one directory per trained skill/model
+      config.yaml
+      <weights>.pt / .onnx / .mnn
+```
+
+`RLModelManager` roots policy folders at `<robot_pkg>/config`; adding a model only requires
+a new folder plus a `policy_models.<slot>.folder` entry in this package's
+`robot_control.yaml`. Slots are discovered dynamically from `policy_models.<slot>.*`
+parameter overrides (no hardcoded slot list), and the launch command is unchanged.
+
 ### Important integration gaps
 
 1. **No official AS2-W MuJoCo MJCF.** Official `unitree_mujoco` only ships the

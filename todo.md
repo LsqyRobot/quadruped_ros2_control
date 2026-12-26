@@ -6,6 +6,17 @@
 - 当前 RL 架构/槽位/验证边界：[controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)
 - AS2-W 官方描述（v0.0.5 已导入）：[descriptions/unitree/as2w_description/README.md](descriptions/unitree/as2w_description/README.md)
 
+## 策略布局 / 多技能 FSM 待办（v0.0.5）
+
+- [x] **训练结果/策略放描述包，启动方式不变**：模型目录 root = `<robot_pkg>/config`；
+  `robot_control.yaml` 用 `policy_models.<slot>.folder` 声明；`on_init` 从参数 overrides
+  动态发现所有 `policy_models.<slot>.*`（不再硬编码 `rl/stand/down`），启动时统一 eager-load；
+  新增训练结果只需在对应描述包内加目录+槽位配置。已用临时 `stairs=himloco` 槽实跑验证加载
+  （`configured slots: [rl=himloco, stairs=himloco, stand=himloco]`）。
+- [ ] **多技能 FSM 映射**：额外槽位目前只被加载（`configured slots`），FSM 仍只绑定
+  `rl`/`stand`/`down`；后续接入爬楼、跳高台、纯盲走等技能时，需要为它们定义 FSM 状态/
+  command 映射/切换逻辑（以及在 AS2-W 上验证）。
+
 ## AS2-W（轮足）接入待办（v0.0.5）
 
 > 用户已训练 AS2-W 的相关强化技能：**翻身站立、爬楼梯、跳高台、纯盲走**，希望集成进当前
