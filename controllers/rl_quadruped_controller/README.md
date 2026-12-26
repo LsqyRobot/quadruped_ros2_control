@@ -171,6 +171,12 @@ rl_quadruped_controller:
     observation_rate_hz: 500.0
     inference_rate_hz: 50.0
     observation_queue_size: 100
+    # RL 摔倒恢复：受阻 -> PASSIVE 阻尼 -> FIXEDSTAND(stand_up) -> RL
+    fall_recovery:
+      enabled: true
+      gravity_z_threshold: -0.5   # projected gravity z > 此值视为倒（直立=-1）
+      hold_seconds: 0.4
+      damping_seconds: 0.6
     inference_backend: "onnx"    # 全局推理类型（v0.0.5 起默认 onnx）；仅初始化时生效
     inference_model: ""          # 没有 per-slot/模型覆盖时的默认文件；空=自动
 ```
@@ -218,6 +224,18 @@ rl_quadruped_controller:
     的链路验证（站立阶段关节平均误差从 ~0.6 降到 ~0.09 rad，gravity z≈−1.0，1.8 s dwell 后
     自动切 RL）；未在 MuJoCo 复现任意倾倒/侧躺/楼梯等全部训练场景，也未做真机验证；
     `down` 仍无模型。`stand_up` 的 ONNX vs TorchScript max diff ≈4.8e-7。
+- **摔倒检测 → 阻尼 → stand_up 自动恢复（v0.0.5）**：`RL` 状态持续检测 IMU 投影重力
+  `projected_gravity_z`；若 `z > fall_recovery.gravity_z_threshold`（默认 −0.5，约倾斜 >60°）
+  连续 `hold_seconds`（默认 0.4 s，防跳跃/短暂倾斜误触），则：
+  1. 立即退出 RL，进入 **PASSIVE 阻尼模式**（`StatePassive`: kp=0、kd=1、command 清 0）；
+  2. 阻尼 `damping_seconds`（默认 0.6 s）后**自动调用 stand_up 模型**（`FIXEDSTAND`，PolicyState
+     `stand` 槽，`config/onnx/stand_up/policy.onnx`）；
+  3. stand_up 达到直立+默认姿态门限后按既有逻辑自动切回 `RL`（himloco）。
+  检测只在 `RL` 状态生效；`command 1`（主动 passive）/`command 2`（主动 down）仍可覆盖并取消
+  自动恢复。参数在 `robot_control.yaml` 的 `fall_recovery.{enabled,gravity_z_threshold,
+  hold_seconds,damping_seconds}`（均可调，`enabled: false` 关闭）。注意：当前没有 base height/
+  足端接触观测，只用姿态+持续时间检测；爬楼/跳高台等大幅姿态技能若误触，可降低阈值或关闭；
+  未做真实摔倒的 MuJoCo 物理验证（用阈值 −1.5 的强制触发测试验证了完整状态机环）。
 - 旧配置兼容：若没有 `policy_models.rl.folder` 而存在旧 `model_folder`，controller 会把它当作
   `rl` 槽并打 warning（gazebo.yaml 等旧文件适用）。新配置请用 `policy_models`。
 - 没有运行时模型切换 topic / pending / preload 接口；所有需要的模型在启动时已加载到内存。
@@ -269,12 +287,15 @@ bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契�
 
 当前验证：Build 9 packages 成功（无 warning）；静态 17 passed；`test_model_manager` 7 cases
 （含 getup 类型分组 joint_order/term 历史/EMA/自动交接配置断言）、`test_policy_state` 3 cases、
-observation 6 cases（含 term-major history）、`rl_inference` 19 cases（共 7 gtest 套件/35 cases）；
+observation 6 cases（含 term-major history）、`rl_inference` 20 cases（共 7 gtest 套件/36 cases）；
 默认 RL probe：`configured slots: [rl=himloco, stand=stand_up]`，加载
 `config/onnx/stand_up/policy.onnx` → fixed down（PD）→ fixed stand（getup）→ 自动 RL
 （himloco）；站立阶段 500/50 Hz 推理；getup ONNX vs TorchScript max diff 4.8e-7；
 `stand_up` 的 pytorch 版本也已验证；ONNX 默认、pytorch/mnn 类型选择实跑通过；
-完整 pytest 29 passed（guide 回归）。演示录屏：
+临时把 `fall_recovery.gravity_z_threshold` 设为 −1.5（强制“永远倒下”）实测状态机环通过：
+`RL → Fall detected → PASSIVE(0.6s) → FIXEDSTAND(stand_up) → 自动 RL → …`，恢复后 stand_up
+仍能正常起立并切 himloco；默认阈值实跑 himloco 前进未误触。完整 pytest 29 passed（guide 回归）。
+演示录屏：
 [`docs/validation/v0.0.5/go2_getup_standup_demo.mp4`](../../docs/validation/v0.0.5/go2_getup_standup_demo.mp4)
 （fixed down → stand_up 翻身起立 → 自动切 himloco → 前进）。
 

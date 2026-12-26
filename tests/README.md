@@ -66,7 +66,8 @@ v0.0.3 单命令 launch 的自动仿真器重复）；验证的是用户实际�
   是 `joints` 的排列、`PolicyModelConfig.h`/`RLModelManager.h`/`PolicyState.h`/
   `PolicyTransition.h` 存在、旧 `Estimator.h` 已不存在；stand_up manifest 额外断言
   `controller_joint_order == joints`、训练侧按类型分组 joint_order、42 维/term 历史、
-  action_scale=0.5、EMA 0.6、auto_stand_to_rl=true。
+  action_scale=0.5、EMA 0.6、auto_stand_to_rl=true；`fall_recovery` 默认 enabled=true、
+  gravity_z_threshold=-0.5、hold_seconds=0.4、damping_seconds=0.6。
 - `test_unitree_mujoco_go2_config`：external `simulate/config.yaml` 的
   `bridge_rate_hz == 500`，且等于 controller_manager.update_rate。
 - `test_unitree_mujoco_4_2_0_patch_is_applied`：同时验证 v0.0.3 bridge-rate patch
@@ -85,7 +86,7 @@ colcon test-result --verbose
 ```
 
 - `libraries/rl_inference/test/`：factory（未知/禁用后端、available 列表）、TorchScript
-  （himloco 与直接 Torch 对比）、ONNX Runtime、MNN；4 个 gtest 套件（19 cases）。
+  （himloco 与直接 Torch 对比）、ONNX Runtime、MNN；4 个 gtest 套件（20 cases）。
 - `controllers/rl_quadruped_controller/test/test_observation_pipeline.cpp`：100 帧 ring
   容量/覆盖/latest-wins、ProprioceptiveObservation 元数据、ObservationHistory
   新旧顺序（标准 `{5..0}` 为 newest→oldest，与旧 Torch buffer 一致）、v0.0.5 term-major
@@ -98,7 +99,7 @@ colcon test-result --verbose
 - `controllers/rl_quadruped_controller/test/test_policy_state.cpp`：`PolicyTransition`
   的 RL/STAND/DOWN command→FSM 映射；3 cases。
 - RL 端到端采样/推理（500/50/50 Hz）由 `docs/validation/v0.0.3/` 的 RL pipeline probe
-  与日志验证，尚未并入 pytest 自动门禁；当前共 7 个 gtest 套件、35 cases（rl_inference 4/19、observation 1/6、model_manager 1/7、policy_state 1/3）。
+  与日志验证，尚未并入 pytest 自动门禁；当前共 7 个 gtest 套件、36 cases（rl_inference 4/20、observation 1/6、model_manager 1/7、policy_state 1/3）。
 
 ## 产物与证据
 

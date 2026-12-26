@@ -81,9 +81,15 @@
 - [x] **链路实测**：默认 probe `configured slots: [rl=himloco, stand=stand_up]`；fixed down
   (PD) → fixed stand (stand_up ONNX) → 自动 RL (himloco)；getup 阶段 500/50 Hz 推理；监控
   关节平均误差 ~0.6→~0.09 rad、gz −0.996→−1.0；固定 down→站立→自动切换成功。
+- [x] **摔倒检测 → 阻尼 → stand_up 自动恢复**：RL 中 IMU projected gravity z > −0.5 连续
+  0.4 s → PASSIVE 阻尼 0.6 s → FIXEDSTAND（stand_up）→ 自动 RL（himloco）；command 1/2 可
+  覆盖；参数在 `robot_control.yaml` 的 `fall_recovery.*`。强制阈值 −1.5 的状态机环实测通过；
+  默认阈值下 himloco 前行未误触。
 - [ ] **更全面验收**：尚未在 MuJoCo 复现任意倾倒/侧翻/楼梯/慢速平稳性；未有 base height/
-  足端接触观测（自动交接用 gravity + 默认姿态误差近似，是训练成功门的可观测子集）；
-  未做真机验证；未测 stand_up 模型加载失败时的运行期 fallback（失败会 on_configure ERROR）。
+  足端接触观测（自动交接/摔倒检测用 gravity + 默认姿态误差近似，是训练成功门的可观测
+  子集）；未做真实物理摔倒触发与恢复的 MuJoCo 验证；未做真机验证；未测 stand_up 模型
+  加载失败时的运行期 fallback（失败会 on_configure ERROR）；大幅跳跃/爬楼姿态是否误触
+  摔倒阈值需实测调参。
 - [ ] **stair/high-platform/blind-walking 多技能 FSM**：用户训练的其它 AS2-W 技能尚未
   提供资产/manifest；需定义 FSM 状态/command 映射（当前仅 rl/stand/down 三槽被 FSM 使用）。
 - [ ] **down / 慢速受控 / 任意倒地恢复策略**：`down` 仍未配置（FixedDown 旧 PD）；当前

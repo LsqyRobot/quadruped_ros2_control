@@ -21,8 +21,12 @@ v0.0.5 本轮新增
   位置初始化，SmoothJointPositionAction 等价）、`controller_joint_order`、
   `auto_stand_to_rl`（STAND 1.8s dwell + gravity z≤−0.90 + 默认姿态误差≤0.35 持续 0.3s →
   自动切 RL=himloco；command 1/2/3 可覆盖）。ObservationHistory 新增 term-major 构造。
-- 验证：Build 9 packages、42 colcon tests（gtest cases 35：model_manager 7 / policy_state 3 /
-  observation 6 / rl_inference 19）、静态 17；默认 probe 实测 configured slots
+- **摔倒检测 → 阻尼 → stand_up 自动恢复**：RL 中 projected gravity z > −0.5 连续 0.4 s 判定
+  摔倒 → PASSIVE（StatePassive kp=0/kd=1）阻尼 0.6 s → FIXEDSTAND 调用 stand_up 模型 →
+  直立后自动切回 RL（himloco）；command 1/2 可覆盖，参数 `fall_recovery.*`。强制阈值 −1.5
+  的状态机环测试通过（RL→Fall detected→PASSIVE→FIXEDSTAND→自动 RL）；未做真实摔倒物理验证。
+- 验证：Build 9 packages、43 colcon tests（gtest cases 36：model_manager 7 / policy_state 3 /
+  observation 6 / rl_inference 20）、静态 17；默认 probe 实测 configured slots
   `[rl=himloco, stand=stand_up]`、fixed down(PD)→fixed stand(getup)→自动 RL；getup 阶段
   500/50 Hz 推理；监控关节平均误差 ~0.6→~0.09 rad、gz≈−1.0；ONNX 默认与 pytorch/mnn
   类型选择均已实跑。演示录屏：`docs/validation/v0.0.5/go2_getup_standup_demo.mp4`

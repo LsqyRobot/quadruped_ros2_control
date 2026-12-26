@@ -41,8 +41,8 @@
 ## 自动化检查（本次部署提交）
 
 - Build 9 packages 成功（无 warning）
-- colcon：42 tests / 0 failures（gtest cases 35：model_manager 7、observation 6、
-  policy_state 3、rl_inference 19）
+- colcon：43 tests / 0 failures（gtest cases 36：model_manager 7、observation 6、
+  policy_state 3、rl_inference 20）
 - 静态 pytest：17 passed
 - getup TorchScript vs ONNX：max abs diff ≈4.8e-7；ONNX 与 PyTorch（pytorch/类型目录）
   两个 backend 的默认 probe 均先加载 `stand_up` 再自动切 `himloco` 通过

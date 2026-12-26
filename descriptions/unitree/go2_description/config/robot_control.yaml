@@ -177,6 +177,18 @@ rl_quadruped_controller:
     # time, the STAND state auto-switches to RL (`rl` -> himloco). `rl` stays
     # himloco for walking; `down` is intentionally not configured yet (no trained
     # lie-down policy; FixedDown keeps the legacy PD trajectory).
+    # Fall recovery: when RL detects a sustained fall (projected gravity z above
+    # threshold = tilted >60 deg by default), first enter PASSIVE damping
+    # (StatePassive, kp=0/kd=1) for `damping_seconds`, then call the stand_up
+    # model via FIXEDSTAND. After stand_up stabilizes it auto-switches to RL
+    # (himloco). command 1/2 can still override. Disable for non-fall-critical
+    # skills or tune the thresholds (e.g. jumping/stair policies).
+    fall_recovery:
+      enabled: true
+      gravity_z_threshold: -0.5   # fall if projected gravity z > this (upright = -1)
+      hold_seconds: 0.4           # condition must persist this long (debounce)
+      damping_seconds: 0.6        # PASSIVE damping time before FIXEDSTAND
+
     policy_models:
       rl:
         folder: "himloco"

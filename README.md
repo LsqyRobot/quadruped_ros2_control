@@ -259,7 +259,7 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   Estimator `safety()` 回退。旧 FixedDown/FixedStand 仍为 PD 实现，未来可由模型槽替代。
 - 验证：9 包构建通过（无 warning）；完整 pytest **29 passed**（244.71 s）；静态 17 passed；
   `test_model_manager` 7 cases、`test_policy_state` 3 cases（command/FSM 映射）、observation
-  6 cases、`rl_inference` 19 cases（共 7 gtest 套件/35 cases）通过；默认 RL probe 为
+  6 cases、`rl_inference` 20 cases（共 7 gtest 套件/36 cases）通过；默认 RL probe 为
   `rl=himloco, stand=stand_up`：加载 `config/onnx/stand_up/policy.onnx` → fixed down（PD）→
   fixed stand（stand_up）→ 自动 RL（himloco），500 Hz updates / ≈50 Hz inference / 300 次推理；
   getup TorchScript vs ONNX max diff 4.8e-7；ONNX 默认、pytorch/mnn 类型选择均实跑。
@@ -291,6 +291,11 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   位置初始化；该盲策略无 commands / lin_vel 观测。STAND 停留 1.8 s + 直立
   （g_z≤−0.90）+ 默认姿态附近（mean joint error≤0.35）持续 0.3 s → 自动进入 RL（himloco）；
   实测固定 down→fixed stand→自动 RL 全流程（getup 阶段 500/50 Hz、300 次推理）。
+- **摔倒检测 → 阻尼 → stand_up 自动恢复**：RL 中 IMU projected gravity z > −0.5 连续 0.4 s
+  → 退出 RL 进入 PASSIVE 阻尼 0.6 s → FIXEDSTAND（stand_up 模型）→ 直立后自动切回 RL
+  （himloco）；参数在 `robot_control.yaml` 的 `fall_recovery.*`，command 1/2 可覆盖。
+  强制触发状态机测试（阈值 −1.5）验证了 `RL→PASSIVE→FIXEDSTAND→RL` 全环；未做真实物理摔倒
+  验证，且仅用姿态+持续时间检测（无高度/足端接触）。
 - 待办：AS2-W 16-DOF 轮足接口、MuJoCo 模型、AS2 `unitree_hg` 硬件接口、多技能 FSM、
   down/慢速平稳/任意倾倒与真机验收（详见 todo.md）。
 

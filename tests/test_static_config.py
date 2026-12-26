@@ -203,6 +203,13 @@ def test_controller_manager_configuration(control_cfg):
     assert stand_up['action_ema_alpha'] == 0.6
     assert stand_up['auto_stand_to_rl'] is True
 
+    # Fall recovery defaults: fall in RL -> PASSIVE damping -> FIXEDSTAND stand_up.
+    fall = rl['fall_recovery']
+    assert fall['enabled'] is True
+    assert fall['gravity_z_threshold'] == -0.5
+    assert fall['hold_seconds'] == 0.4
+    assert fall['damping_seconds'] == 0.6
+
     # RL package layout contract (v0.0.3 refactor): all headers belong under
     # include/rl_quadruped_controller (none under src/).
     rl_root = REPO_ROOT / 'controllers' / 'rl_quadruped_controller'

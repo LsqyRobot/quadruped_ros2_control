@@ -57,6 +57,7 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
 
    private:
     std::shared_ptr<FSMState> getNextState(FSMStateName stateName) const;
+    [[nodiscard]] double projectedGravityZ() const;
 
     CtrlComponent ctrl_component_;
     CtrlInterfaces ctrl_interfaces_;
@@ -103,6 +104,20 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     FSMStateList state_list_;
     std::shared_ptr<FSMState> current_state_;
     std::shared_ptr<FSMState> next_state_;
+
+    // Fall recovery: a fall detected in RL first enters PASSIVE (damping) for
+    // fall_damping_seconds_, then calls the stand_up model via FIXEDSTAND.
+    // Fall detection uses projected gravity z (IMU) held continuously;
+    // thresholds are configured in robot_control.yaml under `fall_recovery.*`.
+    bool fall_recovery_enabled_ = true;
+    double fall_gravity_z_threshold_ = -0.5;
+    double fall_hold_seconds_ = 0.4;
+    double fall_damping_seconds_ = 0.6;
+    std::size_t fall_detect_hold_ticks_ = 0;
+    std::size_t fall_damping_duration_ticks_ = 0;
+    std::size_t fall_detect_ticks_ = 0;
+    std::size_t fall_damping_ticks_ = 0;
+    bool fall_recovery_pending_ = false;
 };
 }  // namespace rl_quadruped_controller
 #endif  // RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_
