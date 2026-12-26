@@ -18,7 +18,7 @@
 | 单命令 launch（guide / RL） | 默认 `start_sim:=true` 一次拉起仿真器 + 控制栈，controller active，SIGINT 后无残留进程 | [launch/guide_single_command.log](launch/guide_single_command.log)、[launch/rl_single_command.log](launch/rl_single_command.log) |
 | RL 流水线（Torch + himloco） | updates **500.0 Hz**；sampled/inference **49.5–50.4 Hz（2 s 窗口统计，均值 ≈50）**；100 帧队列满载；300 次推理无错误 | [rl_pipeline/control.log](rl_pipeline/control.log)、[rl_pipeline/stats.txt](rl_pipeline/stats.txt) |
 | 观测/历史抽象 | gtest 5/5 通过（100 帧 ring、覆盖语义、latest-wins、history newest→oldest） | [colcon_test.log](colcon_test.log) |
-| 推理后端 `rl_inference` | **available: [torch, onnx, mnn]**；4 个 gtest 套件 19 cases 全通过；Torch 对 himloco 数值等价 | [colcon_test.log](colcon_test.log)、[colcon_test_result.log](colcon_test_result.log) |
+| 推理后端 `rl_inference` | **available: [torch, onnx, mnn]**；4 个 gtest 套件 19 cases 全通过；himloco 三后端数值等价；ONNX/MNN RL probe 各 300 次推理通过 | [colcon_test.log](colcon_test.log)、[rl_backends/README.md](rl_backends/README.md) |
 | 构建 | **9 packages finished**（新增 `quadruped_bringup`、`rl_inference`、`rl_quadruped_controller`） | [build.log](build.log) |
 | IMU 频率核查 | v0.0.2 实测 1000.2 Hz（IMU）/ 1000.0 Hz（joint_states）；v0.0.3 实测均约 501 Hz | [imu_rate_evidence.txt](imu_rate_evidence.txt)、[verify_summary.json](verify_summary.json) |
 
@@ -134,12 +134,17 @@ FSM：`passive → fixed down → fixed stand → rl`；6 s RL 期间 300 次推
   | YAML `inference_backend` | 依赖 | 模型 | 当前状态 |
   |---|---|---|---|
   | `torch` | libtorch 2.5.0 CPU，ABI1 | `.pt` TorchScript（himloco 等） | 已启用；RL 实跑验证 |
-  | `onnx` | ONNX Runtime 1.18.1 | `.onnx` | 已启用；gtest 验证 |
-  | `mnn` | MNN 3.0.0 | `.mnn` | 已启用；gtest 验证 |
+  | `onnx` | ONNX Runtime 1.18.1 | `.onnx` | 已启用；himloco 转换 + 数值等价 + RL 实跑 |
+  | `mnn` | MNN 3.0.0 | `.mnn` | 已启用；himloco 转换 + 数值等价 + RL 实跑 |
   当前环境三后端均编译；RL 启动日志 `available: [torch, onnx, mnn]`。
-  `inference_model` 可覆盖 model_folder/config.yaml 的 `model_name`（例如切 ONNX/MNN 时填
-  `policy.onnx`/`policy.mnn`）。**当前仓库只提供 Torch `.pt` Go2 策略；ONNX/MNN 只做
-  后端级测试，未提供 Go2 策略资产，未验证策略质量**。
+- **追加（2026-12-26）：`himloco.pt` 已转换为 `himloco.onnx` / `himloco.mnn` 并随仓库提供**
+  （`scripts/tools/convert_rl_policy.py`；ONNX opset 17；MNN 3.0.0 MNNConvert 3.0.0）。
+  `inference_backend: onnx|mnn` 且 `inference_model: ""` 时自动使用同 stem 的转换文件；
+  `inference_model` 仍可显式覆盖 `model_name`。三后端对同一输入的 max diff：
+  ONNX **9.69e-7**、MNN **2.50e-6**（vs Torch）；ONNX/MNN 的 RL probe 各 300 次推理，
+  updates 500 Hz、sampled/inference 49.9–50.0 Hz，均无错误。详见
+  [`rl_backends/README.md`](rl_backends/README.md)。**仍未验证策略质量/长时稳定性；
+  未转换其它 model_folder 的策略。**
 - 测试：`colcon test --packages-select rl_inference rl_quadruped_controller` →
   `rl_inference` 4 套件 19 cases（factory/Torch/ONNX/MNN，含 himloco 数值等价与多输出
   测试）、`test_observation_pipeline` 5 cases 全通过；`colcon test-result` 0 failures。
@@ -209,9 +214,14 @@ bash scripts/run_rl_pipeline_probe.sh # RL 500 Hz 观测/50 Hz 推理；build/rl
 
 - **OCS2**：launch 已切到共享 bringup，但 OCS2 / qpOASES / convex_plane_decomposition 等
   依赖未安装、未构建、未实跑；OCS2 静态 `urdf/robot.urdf` 的旧关节顺序也未统一。
-- **RL 只验证 Torch + himloco 观测/推理链路**（FSM 进入、500/50/50 Hz、无推理错误）；
-  未验证策略质量、连续运行/长时稳定性、跌倒边界；ONNX/MNN 仅后端级 gtest（无 Go2
-  策略资产）；`use_rl_thread:false` 同步降级路径未单独实跑。
+- **RL 验证 Torch/ONNX/MNN + himloco 的数值等价与观测/推理链路**（FSM 进入、
+  500/50/50 Hz、无推理错误；ONNX/MNN 各 300 次推理）；未验证策略质量、连续运行/长时
+  稳定性、跌倒边界；其它 model_folder 的 ONNX/MNN 模型未转换；
+  `use_rl_thread:false` 同步降级路径未单独实跑。
+- **ONNX/MNN 转换依赖未自动化**：转换用 env_isaaclab 的 torch 2.7/onnx 1.20 与源码构建的
+  MNNConvert（`-DMNN_BUILD_CONVERTER=ON`）；转换脚本可复现，但 MNNConvert 二进制未入库。
+  MNNConvert 对 ONNX Clip 打印过 `Clip_output_0 has empty input` 警告，转换成功且数值
+  对比通过（见 [rl_backends/README.md](rl_backends/README.md)）。
 - **视觉/深度等观测量未实现**：只保留 `ObservationSource` + 泛型 `ObservationQueue<T>`；
   无相机/深度源、无跨源时间对齐/融合；推理固定 50 Hz。
 - **队列窗口**：500 Hz×100 帧 = 0.2 s ring，满后覆盖最旧帧（`obs_dropped` 为覆盖计数）；
@@ -236,7 +246,10 @@ bash scripts/run_rl_pipeline_probe.sh # RL 500 Hz 观测/50 Hz 推理；build/rl
 | [measurements.jsonl](measurements.jsonl) | 6 个 trot 方向原始测量（v0.0.3，500 Hz） |
 | [session_logs/](session_logs/) | 7 组 mujoco/control 会话日志 + keyboard.typescript + probe_build.log |
 | [verify_mujoco_sim.log](verify_mujoco_sim.log) / [verify_summary.json](verify_summary.json) | 20 项 smoke 原始输出 / 指标（joint_states 505.8 Hz、IMU 501.3 Hz） |
-| [rl_pipeline/control.log](rl_pipeline/control.log) / [stats.txt](rl_pipeline/stats.txt) | RL 观测/推理流水线 probe 原始日志与统计行 |
+| [rl_pipeline/control.log](rl_pipeline/control.log) / [stats.txt](rl_pipeline/stats.txt) | RL 观测/推理流水线 probe 原始日志与统计行（Torch） |
+| [rl_backends/README.md](rl_backends/README.md) | himloco.pt→ONNX/MNN 转换、三后端数值等价（max diff）与 ONNX/MNN RL probe 记录 |
+| [rl_backends/onnx/](rl_backends/onnx/)、[rl_backends/mnn/](rl_backends/mnn/) | ONNX/MNN 后端 RL probe 的 control/mujoco 与统计日志 |
+| [rl_backends/compare_backends.txt](rl_backends/compare_backends.txt) | 三后端同一随机输入的输出/最大误差比较 |
 | [launch/guide_single_command.log](launch/guide_single_command.log)、[launch/rl_single_command.log](launch/rl_single_command.log) | 单命令 launch（guide/RL）自动验证日志 |
 | [build.log](build.log) | `scripts/build.sh` 最终 9 包构建日志 |
 | [colcon_test.log](colcon_test.log)、[colcon_test_result.log](colcon_test_result.log)、[rl_inference_gtest.log](rl_inference_gtest.log) | C++/gtest 运行与结果（0 failures, 0 skipped） |

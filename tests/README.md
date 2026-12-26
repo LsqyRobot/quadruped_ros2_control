@@ -105,7 +105,7 @@ colcon test-result --verbose
 - 集成测试独占 Unitree domain 1，不能与手工仿真/另一个测试并发；ROS domain 43
   与 smoke 的 42 隔离。
 - 只测 Go2 默认场景与中等/安全输入；无长时间耐久、故障注入；C++ 单元测试仅覆盖 v0.0.3 新增的队列/历史和推理后端，底层控制器仍主要靠 E2E。
-- RL 策略质量/长时稳定性与 ONNX/MNN Go2 策略资产未验收；单命令 OCS2 未实跑（缺 OCS2 依赖）；详见 `docs/validation/v0.0.3/README.md` 与 `../todo.md` §0。
+- RL 策略质量/长时稳定性未验收；himloco 的 ONNX/MNN 已转换并做数值等价 + RL probe，其它策略未转换；单命令 OCS2 未实跑（缺 OCS2 依赖）；详见 `docs/validation/v0.0.3/README.md` 与 `../todo.md` §0。
 - `test_01` 的 `ldd`/构建路径检查假设默认 `~/quadruped_deps` 且用 Conan 流程；
   旧 `/opt` 回退环境不属于 v0.0.2 的验收范围。
 

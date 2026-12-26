@@ -79,8 +79,13 @@ model_folder: "himloco"
 - 观测字段/顺序、history（标准 `{5..0}` 为 newest→oldest）、缩放/裁剪/hip-scale 与
   原 Torch 实现保持数值语义一致；`commands_scale` 仍按原实现
   `[lin_vel_scale, lin_vel_scale, ang_vel_scale]`。
-- 当前默认 `torch` + `himloco.pt` 已实跑验证；ONNX/MNN 已编译且通过 `rl_inference`
-  后端 gtest，但**没有 Go2 的 ONNX/MNN 策略资产**，切换时需提供对应模型。
+- 当前默认 `torch` + `himloco.pt` 已实跑验证；`himloco.pt` 也已转换为
+  `himloco.onnx` / `himloco.mnn`（转换脚本 `scripts/tools/convert_rl_policy.py`）。
+  设 `inference_backend: "onnx"` 或 `"mnn"` 且 `inference_model: ""` 会自动选同 stem
+  文件；三后端数值等价（ONNX max diff 9.7e-7、MNN 2.5e-6 vs Torch），ONNX/MNN 的
+  RL probe 也已实跑（500 Hz updates、≈50 Hz 推理、300 次无错误）。证据见
+  [`docs/validation/v0.0.3/rl_backends/`](../../docs/validation/v0.0.3/rl_backends/README.md)。
+  其它 `model_folder` 仍需自行转换。
 - 队列统计里的 `obs_dropped` 是 500 Hz ring 覆盖旧帧的计数，不是推理丢帧。
 
 ## 测试

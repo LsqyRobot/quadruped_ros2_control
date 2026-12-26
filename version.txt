@@ -40,7 +40,9 @@ v0.0.3 本轮新增
   `robot_control.yaml` 的 `inference_backend` 选择，缺少依赖/未知后端有清晰报错。
   当前环境 available=[torch,onnx,mnn]；rl_inference gtest 4 suites/19 cases、
   RL observation pipeline gtest 5 cases 通过。RL 默认 Torch+himloco 已实跑；
-  ONNX/MNN 仅有后端级验证，暂无 Go2 策略资产。
+  himloco.pt 已转换为 himloco.onnx / himloco.mnn 并加入仓库；三后端数值等价
+  （max diff ONNX 9.7e-7、MNN 2.5e-6 vs Torch），ONNX/MNN 的 RL probe 各 300 次推理、
+  500 Hz updates / ≈50 Hz 采样推理均通过（见 docs/validation/v0.0.3/rl_backends/）。
 - 频率核查与 500 Hz 统一：v0.0.2 实测 IMU=1000.2 Hz、/joint_states=1000.0 Hz
   （stock imu_sensor_broadcaster 无 publish_rate，按 controller_manager update 发布；
   unitree_mujoco bridge 硬编码 1000 µs）。v0.0.3 设 controller_manager.update_rate=500、
@@ -120,8 +122,8 @@ v0.0.2 已包含（历史）
 - 如需 `/joint_states.name` 固定为 FL, FR, RL, RR：替换/包装官方 broadcaster（其使用 unordered_map）；
   当前已验证的是 controller interface 顺序与配置/xacro 默认顺序。
 - 未验收路线（OCS2 静态 urdf/robot.urdf、Gazebo xacro/config 等）的旧关节顺序未统一迁移。
-- v0.0.3 后续：OCS2 单命令实跑与 OCS2 依赖验收；ONNX/MNN 的 Go2 策略资产/转换与精度对比；
-  RL 策略质量/长时稳定性与安全边界；视觉/深度等多速率观测源（当前仅抽象+队列，未实现源）；
+- v0.0.3 后续：OCS2 单命令实跑与 OCS2 依赖验收；RL 策略质量/长时稳定性与安全边界；
+  其它策略的 ONNX/MNN 转换与精度对比；视觉/深度等多速率观测源（当前仅抽象+队列，未实现源）；
   100 帧 500 Hz ring（0.2 s）与训练观测窗口/历史对齐；rl_inference 依赖安装自动化/CI；
   v0.0.2 的 CPU A/B 未在 500 Hz 下重跑。
 - 适配并验收其他机型、OCS2 / RL 控制器、Gazebo / Isaac 等仿真器，以及真实 Go2 部署。

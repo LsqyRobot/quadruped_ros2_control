@@ -19,9 +19,10 @@
 新遗留 / 待下一轮：
 - [ ] **OCS2 单命令未实跑**：OCS2 launch 已接入共享 bringup，但 OCS2 / qpOASES 等依赖本机未装、
   未构建/未验收；OCS2 的静态 URDF/config 旧关节顺序也未统一。
-- [ ] **ONNX/MNN 的 Go2 策略资产未提供**：后端级 gtest 已通过；需要在 model_folder 放入
-  `.onnx`/`.mnn`，并用 `inference_model` 指定后重新验收 RL 控制效果/精度；当前 RL 只验证
-  `torch` + `himloco.pt` 的观测/推理链路，**未验证策略质量、长时稳定性**。
+- [x] **ONNX/MNN 的 Go2 策略资产**：已把 `himloco.pt` 转为 `himloco.onnx` / `himloco.mnn`，
+  三后端数值等价（max diff 9.7e-7 / 2.5e-6 vs Torch）且 ONNX/MNN RL probe 各 300 次推理通过；
+  默认仍 torch。**仍未验证策略质量、长时稳定性**，其它 model_folder 尚未转换；
+  见 `docs/validation/v0.0.3/rl_backends/README.md`。
 - [ ] **视觉/深度观测量**：只保留 `ObservationSource` 纯接口 + 泛型 `ObservationQueue<T>`；
   尚未实现相机/深度源（10/50 Hz）、跨源时间对齐/融合、图像预处理；推理仍固定 50 Hz。
 - [ ] **观测窗口语义**：500 Hz × 100 帧 ring = 0.2 s，满后覆盖最旧帧（`obs_dropped` 是被覆盖

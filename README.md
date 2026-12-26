@@ -141,9 +141,13 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   inference_model: ""          # 空 = 用 <model_folder>/config.yaml 的 model_name；可填 .onnx/.mnn 文件
   ```
 - 当前 RL 默认 `torch` + `himloco.pt`，已加载并在 50 Hz 推理（上述 probe）。
-  ONNX/MNN 后端用 `rl_inference` 的 gtest（含官方 himloco 以外的合成模型）验证；
-  **尚未提供/验证 Go2 的 ONNX/MNN 策略模型**，切换时需把对应模型放入 model_folder
-  并通过 `inference_model` 指定（详见 `libraries/rl_inference/README.md`）。
+- **追加：`himloco.pt` 已转换为 `himloco.onnx` / `himloco.mnn` 并随仓库提供**（转换脚本
+  `scripts/tools/convert_rl_policy.py`）。`inference_backend: "onnx"|"mnn"` 且
+  `inference_model: ""` 时会自动选同 stem 的 `.onnx`/`.mnn`；三后端对同一输入的
+  数值等价（max diff：ONNX 9.7e-7、MNN 2.5e-6 vs Torch），ONNX/MNN 的 RL probe 也已实跑
+  （500 Hz updates、≈50 Hz 推理、300 次无错误）。详见
+  [docs/validation/v0.0.3/rl_backends/README.md](docs/validation/v0.0.3/rl_backends/README.md)。
+  `inference_model` 仍可显式覆盖模型文件。
 - 依赖位置（本机）：`~/quadruped_deps/{libtorch,onnxruntime,mnn}`，可选
   `source ~/quadruped_deps/inference_env.sh`；CMake 自动发现（`QUADRUPED_DEPS_ROOT`）。
 - 测试：`colcon test --packages-select rl_inference rl_quadruped_controller` —
@@ -179,8 +183,8 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   `rl_inference` gtest 4/4 suites（19 cases）、observation gtest 5/5。
 - 本轮**未验证/限制**：
   - OCS2 仍缺依赖/未构建；OCS2 的 `mujoco.launch.py` 已切到共享 bringup，但未实跑。
-  - RL 只验证了 Torch + himloco 的观测/推理链路，**未验证策略质量/长时稳定性**；
-    ONNX/MNN 只做后端级 gtest，无 Go2 策略资产。
+  - RL 验证了 Torch/ONNX/MNN + himloco 的数值等价（ONNX/MNN 已转换随仓库提供）与
+    观测/推理链路；**未验证策略质量/长时稳定性**，也未验证其它 model_folder 的转换。
   - 视觉/深度观测源尚未实现（只保留 `ObservationSource` + 通用队列抽象）。
   - `obs_queue` 是 500 Hz×100 帧 ring（满后覆盖旧帧）；若未来需要 50 Hz×100 帧（2 s）
     或跨源对齐/融合，需按训练配置重新设计窗口/同步策略。
@@ -771,7 +775,7 @@ broadcaster；本次未做。详见 §1.4。
 - 接 CI（干净 Ubuntu/WSL 安装、pytest 自动门禁）、CI 缓存 Conan、故障注入与长时间稳定性。
 - 适配更多机型、OCS2/RL、Gazebo/Isaac 和真实 Go2；清理旧 `/opt` `/usr/local` 遗留。
 - 继续跟进 MuJoCo / unitree_mujoco 新版本与 4.2.0 补丁维护；其他未完成项见 [todo.md](todo.md)。
-- v0.0.3 后续：OCS2 单命令实跑与验收；ONNX/MNN Go2 策略资产/转换与精度对比；RL 策略质量与长时稳定性；
+- v0.0.3 后续：OCS2 单命令实跑与验收；RL 策略质量与长时稳定性；其它策略的 ONNX/MNN 转换与精度对比；
   视觉/深度等多速率观测源（仅保留抽象与队列）；100 帧 500 Hz ring 与训练窗口对齐；`rl_inference` 依赖安装脚本/CI。
 
 ## 10. 参考与许可

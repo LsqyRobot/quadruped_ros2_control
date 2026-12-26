@@ -13,6 +13,7 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <stdexcept>
 #include <tuple>
 #include <utility>
@@ -168,7 +169,40 @@ StateRL::StateRL(CtrlInterfaces& ctrl_interfaces,
               inference_backend_name_.c_str(), available_text.c_str());
 
   backend_ = rl_inference::createInferenceBackend(inference_backend_name_);
-  const std::string model_file = inference_model_.empty() ? params_.model_name : inference_model_;
+  std::string model_file = inference_model_;
+  if (model_file.empty())
+  {
+    model_file = params_.model_name;
+    if (inference_backend_name_ != "torch")
+    {
+      // For converted policies the .pt and .onnx/.mnn files share a stem, so
+      // `inference_backend: onnx|mnn` alone is enough when the converted asset
+      // sits next to the TorchScript model. An explicit inference_model always
+      // wins; if neither exists, fail with a clear message.
+      const std::string backend_suffix = "." + inference_backend_name_;
+      const auto dot = model_file.find_last_of('.');
+      const auto slash = model_file.find_last_of("/\\");
+      const bool has_extension = dot != std::string::npos &&
+                                 (slash == std::string::npos || dot > slash);
+      if (!has_extension || model_file.substr(dot) != backend_suffix)
+      {
+        const std::string converted =
+          (has_extension ? model_file.substr(0, dot) : model_file) + backend_suffix;
+        std::error_code ec;
+        if (std::filesystem::exists(std::filesystem::path(model_path) / converted, ec))
+        {
+          model_file = converted;
+        }
+        else
+        {
+          throw std::runtime_error(
+            "inference_model is empty and converted policy '" + converted +
+            "' was not found for backend '" + inference_backend_name_ +
+            "'; convert the .pt policy or set inference_model explicitly");
+        }
+      }
+    }
+  }
   const std::string model_file_path = model_path + "/" + model_file;
   RCLCPP_INFO(node_->get_logger(), "Loading RL model '%s' with backend '%s'",
               model_file_path.c_str(), inference_backend_name_.c_str());

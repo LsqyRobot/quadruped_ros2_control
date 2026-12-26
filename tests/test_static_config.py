@@ -180,6 +180,10 @@ def test_controller_manager_configuration(control_cfg):
     ):
         assert (include_root / rel).is_file(), f'missing public header: {rel}'
 
+    himloco_dir = REPO_ROOT / 'descriptions/unitree/go2_description/config/himloco'
+    for policy_file in ('himloco.pt', 'himloco.onnx', 'himloco.mnn'):
+        assert (himloco_dir / policy_file).is_file(), f'missing himloco policy asset: {policy_file}'
+
 
 def test_unitree_guide_controller_matches_the_hardware_contract(ros2_control_block, control_cfg):
     joints = hardware_joint_interfaces(ros2_control_block)
