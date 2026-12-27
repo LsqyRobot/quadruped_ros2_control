@@ -20,7 +20,9 @@
    `unitree_mujoco` 的 `Go2Bridge` 和真机上的 Unitree low-level 服务都是这些通道的 peer；
    对 `controller_manager` 来说，它们都只是 `HardwareUnitree` 背后的“机器人侧端点”。
 4. **换仿真器/换硬件不必换控制器。** 只要另一个 `SystemInterface` 插件暴露同样的接口名
-   （或改控制器声明的接口名）并满足同样的时序语义即可（见 §3.4）。
+   （或改控制器声明的接口名）并满足同样的时序语义即可（见 §3.4）。仓库里有两个这样的插件：
+   MuJoCo/真机用 `hardware_unitree_sdk2/HardwareUnitree`；Webots 用
+   `webots_quadruped_hardware/WebotsGo2System`（§3.5，同一批接口名，控制器不变）。
 
 ```text
 controller_manager 进程
@@ -43,9 +45,12 @@ controller_manager 进程
 
 ### 1.1 xacro → URDF：声明硬件合同
 
-`robot.xacro` 会 include
+`robot.xacro` 默认 include
 [ros2_control.xacro](../descriptions/unitree/go2_description/xacro/ros2_control.xacro)；
-其中：
+`WEBOTS=true` 时改 include
+[webots_control.xacro](../descriptions/unitree/go2_description/xacro/webots_control.xacro)
+（插件换成 `webots_quadruped_hardware/WebotsGo2System`，并追加 `<webots>` 插件声明，见 §3.5）。
+MuJoCo/真机路径的 `ros2_control.xacro` 如下：
 
 ```xml
 <ros2_control name="UnitreeSystem" type="system">
@@ -269,6 +274,41 @@ HardwareUnitree.read()  ← LowState ← rt/lowstate ← Go2Bridge（MuJoCo）�
 broadcaster 的输出）；或者让 controller 直接调用 unitree_sdk2（会绕过 hardware interface、
 让 MuJoCo/真机无法替换，也破坏 controller_manager 的接口所有权）。
 
+### 3.5 Webots：另一个 SystemInterface 插件（不经过话题，也不复用 Unitree DDS）
+
+Webots 路径的适配代码与说明：[webots_quadruped_hardware/README.md](webots_quadruped_hardware/README.md)。
+它不是“把 MuJoCo 的 DDS 桥接到 Webots”，而是**实现同一个接口合同的另一份硬件插件**：
+
+```text
+Webots R2025a ── Robot go2（Go2.proto，controller="<extern>"）── webots_controller 进程
+   └─ webots_ros2_driver / WebotsNode（webots_ros2_control::Ros2Control 驱动插件）
+        └─ WebotsGo2System（webots_ros2_control::Ros2ControlSystemInterface 子类）
+             ├─ read():  PositionSensor → q；q 差分 → dq；torque feedback → effort；
+             │           InertialUnit + Gyro + Accelerometer → imu_sensor
+             └─ write(): tau = effort + kp*(q_des−q) + kd*(dq_des−dq) → wb_motor_set_torque()
+        └─ controller_manager（内嵌在 Webots driver 进程内，update_rate=500）
+             └─ rl_quadruped_controller / guide / broadcasters（与 MuJoCo 完全相同）
+```
+
+和 §3.2 的 MuJoCo 路径相比：
+
+| 项 | MuJoCo（主要验证路径） | Webots（v0.0.7 基础适配） |
+|---|---|---|
+| 控制器看到的东西 | joint command/state + IMU 接口名 | **相同**（同一份控制器/rqt/FSM 代码） |
+| controller_manager 在哪 | 独立 `ros2_control_node` 进程 | 由 `webots_ros2_control::Ros2Control` 内嵌在 Webots external controller 进程 |
+| 传输 | Unitree SDK2 / CycloneDDS（`rt/lowcmd` 等） | Webots C API（进程内直接调用） |
+| 硬件插件 | `hardware_unitree_sdk2/HardwareUnitree` | `webots_quadruped_hardware/WebotsGo2System`，base 为 `webots_ros2_control::Ros2ControlSystemInterface` |
+| 启动 | `mujoco.launch.py` + 外部 `unitree_mujoco` | `ros2 launch webots_quadruped_hardware webots.launch.py`（本机 Webots，`--protocol=ipc`） |
+| 状态 | MuJoCo 全量验证（v0.0.6） | **仅 smoke**：headless + 3 controllers active + PASSIVE→StandUp Action→RL locomotion（gz=−1.0, err≈0.174 rad）；其余未验收 |
+
+关键差异与限制（详见包 README §7）：`webots_ros2_control` 的 `Ros2Control` 用自带的
+`webots_ros2_control::Ros2ControlSystemInterface` 加载 hardware（我们的类继承它，而不是直接继承
+`SystemInterface`）；`Ros2Control` 在 Webots driver 的回调里直接调 `controller_manager`，
+不经过 ROS topic，也没有单独的 `ros2_control_node`。Webots 侧只导出 12 关节+IMU（无
+foot_force/odometer）；用 torque PD 近似控制器输出；`use_sim_time=false`、固定 2 ms 步长；
+尚未验证 guide、速度指令、摔倒恢复、随机摔倒演示、GUI 与长期稳定性。**Webots smoke 通过不代表
+MuJoCo 等价性、真实倒地/真机验收。**
+
 ## 4. 新增/修改硬件模块的验收清单（“怎么知道写到这里就可以”）
 
 1. **接口合同**：在 URDF `<ros2_control>` 中声明 hardware plugin、每个 joint 的
@@ -287,10 +327,13 @@ broadcaster 的输出）；或者让 controller 直接调用 unitree_sdk2（会�
 5. **启动验证**（launch 后另开终端）：
 
    ```bash
-   ros2 control list_hardware_components      # UnitreeSystem: active? plugin 名称?
-   ros2 control list_hardware_interfaces      # 12 关节的 command/state + 3 个 sensor 是否存在
+   ros2 control list_hardware_components      # UnitreeSystem 或 WebotsGo2System：active? plugin 名称?
+   ros2 control list_hardware_interfaces      # 12 关节的 command/state + 对应 sensor 是否存在
    ros2 control list_controllers              # joint_state_broadcaster / imu_sensor_broadcaster / 目标 controller 均 active
    ```
+
+   Webots 用 `ros2 launch webots_quadruped_hardware webots.launch.py gui:=false` 启动（controller_manager
+   在 driver 进程内）；MuJoCo 用 `mujoco.launch.py`。两种路径的 `list_*` / Action / rqt 命令相同。
 
    能列出并 active 说明 plugin 加载、接口 claim 和 controller 启动成功；再发 `/control_input`
    或 Action，配合 `ros2 topic echo /joint_states`、日志里的 Switched/FSM 确认 `read/write`
@@ -310,6 +353,8 @@ broadcaster 的输出）；或者让 controller 直接调用 unitree_sdk2（会�
 | [hardware_unitree_sdk2/README.md](hardware_unitree_sdk2/README.md) | 当前 Go2 硬件插件：参数、接口、构建、仿真/真机配置、限制 |
 | [hardware_unitree_sdk2/src/HardwareUnitree.cpp](hardware_unitree_sdk2/src/HardwareUnitree.cpp) | `on_init`、DDS 通道、`read`/`write`、CRC |
 | [hardware_unitree_sdk2/HardwareUnitree.xml](hardware_unitree_sdk2/HardwareUnitree.xml) | pluginlib 插件声明 |
+| [webots_quadruped_hardware/README.md](webots_quadruped_hardware/README.md) | Webots Go2 硬件插件：机制、启动、已验证 smoke、限制 |
+| [../descriptions/unitree/go2_description/xacro/webots_control.xacro](../descriptions/unitree/go2_description/xacro/webots_control.xacro) | `WEBOTS=true` 的 `<ros2_control>` + `<webots>` 声明 |
 | [../descriptions/unitree/go2_description/xacro/ros2_control.xacro](../descriptions/unitree/go2_description/xacro/ros2_control.xacro) | Go2 `<ros2_control>` 声明（默认） |
 | [../libraries/quadruped_bringup/launch/mujoco.launch.py](../libraries/quadruped_bringup/launch/mujoco.launch.py) | robot_description/controller_manager/spawner 与仿真器启动 |
 | [../tests/test_static_config.py](../tests/test_static_config.py) | 硬件/URDF/plugin 静态契约断言 |
@@ -319,3 +364,5 @@ broadcaster 的输出）；或者让 controller 直接调用 unitree_sdk2（会�
 > 非话题通信兼容写在这里。修改 `HardwareUnitree` 的接口/参数、xacro `<ros2_control>` 或
 > 新增 hardware 插件时，同步更新本文与包 README、[tests/README.md](../tests/README.md) 和
 > [docs/state_machine/README.md](../docs/state_machine/README.md)（若涉及 controller 行为）。
+> Webots 适配的变更还要同步 [webots_quadruped_hardware/README.md](webots_quadruped_hardware/README.md)、
+> [docs/webots.md](../docs/webots.md) 与 [docs/quickstart.md](../docs/quickstart.md) 的 Webots 小节。

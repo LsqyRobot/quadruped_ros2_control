@@ -34,8 +34,9 @@
 </ros2_control>
 ```
 
-`robot.xacro` 会 include `ros2_control.xacro`（本插件的 URDF 声明）；Webots 适配会使用独立的
-`webots_control.xacro`（见后续 Webots 文档）。
+`robot.xacro` 默认 include `ros2_control.xacro`（本插件的 URDF 声明）；`WEBOTS=true` 时使用
+`webots_control.xacro` 与 [webots_quadruped_hardware](../webots_quadruped_hardware/README.md) 的
+`WebotsGo2System`（另一条 Webots C API 路径，接口名相同）。
 
 ## 2. 接口与映射
 
@@ -68,7 +69,7 @@
 ```bash
 cd ~/quadruped_ros2_control
 source scripts/env.sh
-bash scripts/build.sh        # 10 包；包含本包与 unitree_sdk2（Conan）
+bash scripts/build.sh        # 11 包；包含本包、webots_quadruped_hardware 与 unitree_sdk2（Conan）
 ```
 
 单独验证本包的静态契约：
@@ -129,4 +130,6 @@ kd*(dq_cmd−dq)` 计算 `ctrl` 写进 MuJoCo；再以 `bridge_rate_hz` 发布 `
 - [../../docs/validation/v0.0.6/README.md](../../docs/validation/v0.0.6/README.md) — 当前
   仿真验证记录
 - [../../tests/README.md](../../tests/README.md) — 接口/插件静态契约测试
+- [../webots_quadruped_hardware/README.md](../webots_quadruped_hardware/README.md) — Webots R2025a
+  的 Go2 硬件插件（`WebotsGo2System`；同一批接口名，Webots C API）
 - [../../todo.md](../../todo.md) — 硬件/通信/真机未验收项

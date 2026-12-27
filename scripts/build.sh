@@ -39,7 +39,7 @@ if [ -f "${CACHE}" ]; then
   fi
 fi
 
-echo "==> Building ROS2 Humble MuJoCo core stack in ${REPO_ROOT}"
+echo "==> Building ROS2 Humble MuJoCo/Webots core stack in ${REPO_ROOT}"
 echo "    ROS_DISTRO=${ROS_DISTRO:-<unset>} RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-<unset>}"
 echo "    Conan toolchain: ${TOOLCHAIN}"
 
@@ -48,6 +48,7 @@ colcon build \
   --packages-up-to \
     unitree_guide_controller \
     hardware_unitree_sdk2 \
+    webots_quadruped_hardware \
     keyboard_input \
     go2_description \
     quadruped_bringup \

@@ -10,11 +10,12 @@
 ```bash
 cd ~/quadruped_ros2_control
 source scripts/env.sh
-bash scripts/build.sh        # 10 个 ROS2 包（含 rqt_rl_fsm_control）
+bash scripts/build.sh        # 11 个 ROS2 包（含 rqt_rl_fsm_control 与 webots_quadruped_hardware）
 ```
 
 - 首次环境（apt、Conan、unitree_mujoco、补丁）由 `scripts/setup_env.sh` 负责；
-  `scripts/build.sh` 用 Conan toolchain + `--symlink-install` 构建 10 包。
+  `scripts/build.sh` 用 Conan toolchain + `--symlink-install` 构建 11 包（v0.0.6 验证时 10 包，
+  v0.0.7 新增 `webots_quadruped_hardware`）。
 - 直接对仓库根 `colcon build` 会因 OCS2 等可选依赖缺失而失败；请用 `build.sh`。
 - 干净重建：清 `build/ install/ log/` 后重跑 `setup_env.sh` → `build.sh`；先看
   [troubleshooting.md](troubleshooting.md)。
@@ -39,6 +40,10 @@ bash scripts/run_rl_pipeline_probe.sh
 
 # 随机摔倒 → StandUp Action 演示（domain 55；WSLg + xdotool）
 bash scripts/run_random_pose_demo.sh
+
+# Webots R2025a 仿真（v0.0.7 基础适配；见 §5、docs/quickstart.md §8）
+bash scripts/run_webots_smoke.sh                       # 自动 headless smoke（build/webots_smoke/）
+ros2 launch webots_quadruped_hardware webots.launch.py gui:=false   # 交互式启动
 
 # guide smoke 验收（20 项；domain 42）
 bash scripts/verify_mujoco_sim.sh
@@ -79,6 +84,22 @@ python3 scripts/cpu_monitor.py --duration 30
   完整过程、门限、Action/rqt/随机演示表格见
   [validation/v0.0.6/README.md](validation/v0.0.6/README.md)。
 
+## 3.1 v0.0.7 追加：Webots 适配 smoke
+
+- **Build**：11 packages（新增 `webots_quadruped_hardware`；v0.0.6 的 10 包验证见上）。
+- **静态 contract**：17 passed，其中 `test_plugin_descriptions` 增加了 `WebotsGo2System`
+  pluginlib、`WEBOTS=true` xacro（joint/IMU 接口名与 MuJoCo 路径一致、`<webots>` 插件）断言。
+- **Webots R2025a headless smoke**（`ros2 launch webots_quadruped_hardware webots.launch.py gui:=false`）：
+  `WebotsGo2System` 12 joints + imu=yes；`joint_state_broadcaster`/`imu_sensor_broadcaster`/
+  `rl_quadruped_controller` active；PASSIVE 调 StandUp Action → `success=true`、`projected_gravity_z=-1.0`、
+  `joint_error≈0.174 rad`、`rl_phase=locomotion`；stand_up updates≈422 Hz、inference 50 Hz；
+  Webots launch 日志无 WARNING/ERROR。
+- 自动 smoke 脚本：`bash scripts/run_webots_smoke.sh`（启动 → 等 Action server → 发 Action →
+  检查 `SUCCEEDED` → 清理；本次复跑通过；日志 `build/webots_smoke/`）。
+- 只验证了 RL stand-up 这一步；guide、速度指令、fall recovery、随机摔倒演示、GUI、长期稳定性
+  未验证。限制/参数见 [webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md) 与
+  [todo.md](../todo.md) §8。
+
 ## 4. 维护约定
 
 - 改 FSM/Action/模型/硬件接口后：先跑静态 17 → 至少 build + 相关 probe/集成；再更新
@@ -86,4 +107,4 @@ python3 scripts/cpu_monitor.py --duration 30
   （若接口变化）、验证记录与 [../todo.md](../todo.md)。
 - 验证记录只保留当前版本：`docs/validation/v0.0.x/`；旧版本在 git 历史中，不要留在工作树。
 - 新增测试/断言时同步 [tests/README.md](../tests/README.md) 与基线计数；当前基线：
-  10 packages / 44 colcon / 37 gtest / 静态 17 / pytest 29 items。
+  11 packages（v0.0.6 为 10，新增 Webots package）/ 44 colcon / 37 gtest / 静态 17 / pytest 29 items。

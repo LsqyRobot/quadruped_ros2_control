@@ -10,6 +10,7 @@
 | 目录 | 角色 | 入口文档 |
 |---|---|---|
 | [hardwares/hardware_unitree_sdk2](../hardwares/hardware_unitree_sdk2/README.md) | `ros2_control` 硬件插件；unitree_sdk2/CycloneDDS ↔ state/command interface | [hardwares/README.md](../hardwares/README.md) |
+| [hardwares/webots_quadruped_hardware](../hardwares/webots_quadruped_hardware/README.md) | Webots R2025a 的 Go2 硬件插件（`WebotsGo2System`，Webots C API；复用同一控制器） | [Webots README](../hardwares/webots_quadruped_hardware/README.md) |
 | [controllers/rl_quadruped_controller](../controllers/rl_quadruped_controller/README.md) | 当前重点：3 状态 FSM + RL stand_up/locomotion + Action | [controllers/README.md](../controllers/README.md) |
 | [controllers/unitree_guide_controller](../controllers/unitree_guide_controller/README.md) | 独立的 guide FSM（FIXEDSTAND/TROTTING 等） | [controllers/README.md](../controllers/README.md) |
 | [controllers/ocs2_quadruped_controller](../controllers/ocs2_quadruped_controller/README.md) | OCS2 可选模块（依赖未装/未验收） | [controllers/README.md](../controllers/README.md) |
@@ -38,6 +39,7 @@
 | ROS2 RMW | `rmw_fastrtps_cpp`（`scripts/env.sh` 默认） |
 | Unitree DDS | CycloneDDS，`interface=lo`、`domain_id=1`（外部 `unitree_mujoco`） |
 | 显示 | WSLg（`DISPLAY=:0`）；MuJoCo GUI 需要窗口 |
+| Webots（可选） | R2025a，`/usr/local/webots/webots`；`webots_ros2_control`/`webots_ros2_driver` 2025.0.0（apt）；headless `gui:=false` |
 
 > 不要在同一工作区混用 ROS2 Jazzy；本仓库是 Humble 回移。只在 x86_64 WSL2 + WSLg 验证；
 > 原生 Ubuntu、ARM64、Docker/其它 GPU 未验证（见 [todo.md](../todo.md) §7）。
@@ -71,7 +73,13 @@ ros2_control_node / controller_manager（FastDDS）
   （需与 hardware 参数一致）。
 - 外部 `unitree_mujoco` 在 `~/quadruped_deps/unitree_mujoco`；
   `scripts/setup_env.sh` 负责依赖、补丁与 Conan 构建；`scripts/build.sh` 用
-  `build/conan/conan_toolchain.cmake` 构建 10 个 ROS2 包。
+  `build/conan/conan_toolchain.cmake` 构建 11 个 ROS2 包（v0.0.6 验证时 10 个，v0.0.7 新增
+  `webots_quadruped_hardware`）。
+- **Webots 路径（可选，v0.0.7 基础适配）**：不经过 Unitree DDS——`webots_ros2_driver` 的
+  external controller 进程内加载 `webots_ros2_control::Ros2Control` 插件，再由
+  `webots_quadruped_hardware/WebotsGo2System` 通过 Webots C API 读写电机/传感器；controller_manager
+  内嵌在同一进程。接口名与 MuJoCo 路径相同；已验证 RL stand-up smoke，详见
+  [webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)。
 
 ## 4. 策略槽位 / 模型资产
 
@@ -101,6 +109,7 @@ rl_quadruped_controller:
 | `hardware_unitree_sdk2` + `ros2_control`（`controller_manager` 500 Hz tick） | ✅ 已验证（MuJoCo） |
 | RL 3 状态 FSM、StandUp Action、`RL` 内部 `stand_up → locomotion` | ✅ 已验证（Action/Probe/rqt/随机摔倒演示） |
 | 3 个随机摔倒场景的 keyframe 站立演示 | ✅ 3/3 公开视频；8 个补充样本也成功（11/11） |
+| Webots R2025a 基础适配（headless；RL stand-up） | ✅ smoke：3 控制器 active、PASSIVE→StandUp→RL locomotion、gz −1.0/err 0.174 rad；其余未验收 |
 | 自动摔倒恢复（IMU 重力阈值 + 阻尼 + stand_up） | ✅ 强制阈值环测试；真实物理摔倒未验收 |
 | 物理摔倒（非 keyframe）、任意极端姿态、楼梯/高台、真机 | ⚠️ 未验收（见 [todo.md](../todo.md)） |
 | `unitree_guide_controller` FSM（独立控制器，含 FIXEDSTAND/TROTTING） | ✅ 保留；键盘/PTP 回归见 [tests/README.md](../tests/README.md) |
@@ -116,5 +125,6 @@ rl_quadruped_controller:
 - [build_test.md](build_test.md) — 构建、测试、验证
 - [../hardwares/README.md](../hardwares/README.md) — 硬件接口机制与非话题通信
 - [state_machine/README.md](state_machine/README.md) — RL 状态机
+- [../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md) — Webots 仿真适配
 - [../controllers/README.md](../controllers/README.md) — 控制器索引
 - [../todo.md](../todo.md) — 全部未验收项/风险

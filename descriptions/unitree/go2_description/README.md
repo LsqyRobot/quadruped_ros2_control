@@ -54,3 +54,16 @@ ros2 launch go2_description visualize.launch.py
   source ~/ros2_ws/install/setup.bash
   ros2 launch rl_quadruped_controller mujoco.launch.py
   ```
+
+### 3.2 Webots R2025a（v0.0.7 基础适配）
+
+`robot.xacro` 在 `WEBOTS=true` 时使用 `xacro/webots_control.xacro`（`webots_quadruped_hardware/WebotsGo2System`
++ `webots_ros2_control::Ros2Control`）；由 [webots_quadruped_hardware](../../../hardwares/webots_quadruped_hardware/README.md)
+的 launch 自动生成 URDF/PROTO/world 并启动本机 Webots。已验证 headless + RL stand-up smoke：
+
+```bash
+ros2 launch webots_quadruped_hardware webots.launch.py gui:=false
+```
+
+不启动 `unitree_mujoco`，与 MuJoCo 路径互斥（不要同时跑）。限制见
+[hardwares/webots_quadruped_hardware/README.md](../../../hardwares/webots_quadruped_hardware/README.md)。

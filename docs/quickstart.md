@@ -15,7 +15,7 @@ cd ~/quadruped_ros2_control
 # 首次：apt 依赖、Conan 2、固定版本 unitree_mujoco/unitree_sdk2、补丁与 unitree_mujoco 构建
 bash scripts/setup_env.sh
 
-# 构建 10 个 ROS2 包（含 rqt_rl_fsm_control）
+# 构建 11 个 ROS2 包（含 rqt 与 webots_quadruped_hardware）
 bash scripts/build.sh
 
 # 每个新终端都要 source，设置 ROS2 Humble + workspace + FastDDS + Conan runtime
@@ -112,9 +112,45 @@ bash scripts/run_mujoco.sh      # 只启动 unitree_mujoco；之后用 start_sim
 不是 ROS 话题；两者的 domain/网卡必须一致。原理、真机切换与通信兼容见
 [../hardwares/README.md](../hardwares/README.md)。
 
-## 7. 下一步
+## 8. Webots 仿真（R2025a；v0.0.7 基础适配，可选）
+
+Webots 路径与 MuJoCo 相互独立：**同一个 RL controller、同一个 StandUp Action、同一个 rqt 页**，
+只是控制器/硬件换成了 `webots_quadruped_hardware/WebotsGo2System`（Webots C API，不经过 Unitree
+DDS/ROS 话题），`controller_manager` 内嵌在 Webots external controller 进程。**不要同时跑 MuJoCo 栈**
+（两者默认 `ROS_DOMAIN_ID=0`，且 Webots 单实例用端口 1234）。
+
+前置：
+
+- Webots **R2025a** Linux 版已安装（本机 `/usr/local/webots/webots`；`webots --version` 应输出
+  R2025a）。Webots 不在 ROS apt 源里，需要单独安装；`webots_bin:=...` 可指定路径。
+- `webots_ros2_control` / `webots_ros2_driver` 2025.0.0（`scripts/setup_env.sh` 会 apt 安装；
+  已有环境：`sudo apt-get install -y ros-humble-webots-ros2-control ros-humble-webots-ros2-driver`）。
+- 已 `bash scripts/build.sh`（11 包）并 `source scripts/env.sh`。
+
+```bash
+# headless（已验证）：
+ros2 launch webots_quadruped_hardware webots.launch.py gui:=false
+
+# 另开终端（同 ROS_DOMAIN_ID，默认 0）：用法和 MuJoCo 一样
+bash scripts/run_rqt_control.sh
+ros2 action send_goal /rl_quadruped_controller/stand_up \
+  control_input_msgs/action/StandUp "{}" --feedback
+```
+
+也可以直接运行自动 smoke：`bash scripts/run_webots_smoke.sh`（启动 → 发 StandUp Action →
+检查 SUCCEEDED → 清理，日志在 `build/webots_smoke/`）。
+
+launch 会自动生成 URDF（`WEBOTS=true`）、带 mesh 路径的 `Go2.proto` 和 world，启动本机 Webots +
+external controller，然后依次 spawn `joint_state_broadcaster`、`imu_sensor_broadcaster` 和 RL
+controller。当前 smoke：3 控制器 active；从 PASSIVE 调 StandUp 成功进入 `RL locomotion`
+（gz −1.0、joint_error≈0.174 rad；stand_up updates≈422 Hz、inference 50 Hz；无 warning）。
+`gui:=true`/`mode:=fast`、guide 控制器、速度/摔倒恢复/随机演示尚未在 Webots 验证。详细参数、
+架构和限制：[../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)。
+
+## 9. 下一步
 
 - 硬件/接口/MuJoCo ↔ 真机兼容：[../hardwares/README.md](../hardwares/README.md)
+- Webots 适配：[../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)
 - 状态机与图：[state_machine/README.md](state_machine/README.md)
 - 构建、测试与当前验证：[build_test.md](build_test.md)、
   [validation/v0.0.6/README.md](validation/v0.0.6/README.md)

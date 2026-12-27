@@ -80,7 +80,8 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
   已验证包络。**六个 trot 方向测试各自 `stack.restart()`**（全新仿真 + 控制器），日志为
   `control_runN.log` / `mujoco_runN.log`。这不证明任意输入/连续运动稳定（见 `../todo.md`）。
 - **RL 当前端到端**不在 pytest 内：由 `scripts/run_rl_pipeline_probe.sh`（Action 流程，500/50 Hz）
-  与 `docs/validation/v0.0.6/` 记录；随机摔倒演示由 `scripts/run_random_pose_demo.sh`。
+  与 `docs/validation/v0.0.6/` 记录；随机摔倒演示由 `scripts/run_random_pose_demo.sh`；
+  Webots R2025a 的 RL stand-up smoke 由 `scripts/run_webots_smoke.sh` 手工验证（v0.0.7，非 pytest）。
 
 ## C++ 单元测试（gtest，不在 pytest 内）
 
@@ -103,6 +104,15 @@ colcon test-result --verbose
   **4 cases**。
 - 合计 **7 个 gtest 套件 / 37 cases**（rl_inference 4/20、observation 1/6、model_manager 1/7、
   policy_state 1/4）；colcon test-result 汇总 **44 tests**。
+
+## Webots 适配的静态契约
+
+`test_plugin_descriptions` 还检查 `webots_quadruped_hardware/WebotsGo2System` pluginlib 声明
+（base `webots_ros2_control::Ros2ControlSystemInterface`），以及 `robot.xacro WEBOTS:=true` 展开后
+的 `<ros2_control>`/`<webots>`、12 关节 command/state 接口名与 `imu_sensor` 接口名（与 MuJoCo 路径
+一致）。Webots **运行** smoke（R2025a headless + 3 controllers + StandUp Action）不在 pytest 内，
+由 `scripts/run_webots_smoke.sh` 手工运行（非 CI 门禁）；步骤和结果见
+[../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md) §6。
 
 ## 产物与限制
 

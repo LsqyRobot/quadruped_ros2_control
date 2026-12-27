@@ -72,6 +72,34 @@ keyframe 0 中（因为 hinge 实际角度是 `qpos − ref`，不能用 joint `
 `|rx| ≲ 0.4` 时 guide 可能不转向；长时大输入 TROTTING 已知偶发失稳；键盘速度锁存，空格清零；
 详见 [../todo.md](../todo.md) 与 [../tests/README.md](../tests/README.md)。
 
+**Webots 启动失败 / 找不到 `webots` / external controller 连不上**
+Webots 路径需要 **R2025a Linux 本机安装**（本机 `/usr/local/webots/webots`；`webots --version`）；
+`ros-humble-webots-ros2-control` 与 `ros-humble-webots-ros2-driver` 2025.0.0（`scripts/setup_env.sh`
+已加 apt 依赖）。launch 用本机 IPC（`webots-controller --protocol=ipc`），**不是** Windows
+Webots/TCP；不要与 MuJoCo 栈同时跑（默认同一 `ROS_DOMAIN_ID=0`）。如果 `webots` 不在 PATH，传
+`webots_bin:=/usr/local/webots/webots`。卡在 “Waiting for ... extern controller” 时检查
+`webots-controller` 是否启动、`runtime_dir`（默认 `/tmp/quadruped_webots_go2`）与端口 1234 是否
+被另一个实例占用；清理：`pkill -f 'webots_quadruped_hardware webots.launch.py'`、
+`pkill -f webots_ros2_driver/driver`、`pkill -f '/usr/local/webots/bin/webots-bin'`。
+
+**Webots 下 IMU 全 0 / 提示 `requires a 'physics' field`**
+`InertialUnit`/`Gyro`/`Accelerometer` 必须在带 `physics` 的 Solid（本仓库 `Go2.proto` 的 `trunk`）
+里；模板里已放好，改 PROTO 时不要移回 Robot 顶层。`/imu_sensor_broadcaster/imu` 可用
+`ros2 topic echo ... --qos-profile sensor_data` 查看。
+
+**Webots 下机器人瘫倒/站不起来或报 motor torque exceeds maxTorque**
+`WebotsGo2System` 用 `tau = effort + kp*(q_des−q) + kd*(dq_des−dq)` 通过 `wb_motor_set_torque`
+输出并钳位到 `wb_motor_get_max_torque`；控制器从 PASSIVE 出发，用 StandUp Action 才能站起
+（`/control_input` 的 command 3 不进入 RL）。IMU orientation 必须有效，否则 gate 不满足。
+当前只验证了 RL stand-up smoke；guide 控制器还没在 Webots 跑通。本机 updates 略低于 500 Hz
+（实测约 400–422）属 Webots realtime/CPU 限制。
+
+**Webots spawner 超时 / 关闭残留**
+launch 在 Webots 启动约 3 s 后 spawn controller（`--controller-manager-timeout 60`）。若 Webots
+或 driver 启动失败，spawner 会等待；看完整 launch 日志定位。结束用 Ctrl+C，并用
+`pgrep -af 'webots|webots_ros2_driver'` 确认。`use_sim_time=false`、没有 `/clock`；
+`mode:=fast` / 长时间运行的时序语义未验证。
+
 **想切多线程 executor / CPU 对比**
 `bash scripts/run_control.sh control_executor:=multi`（或 `CONTROL_EXECUTOR=multi`）；
 `bash scripts/run_executor_cpu_benchmark.sh --runs 3` 与

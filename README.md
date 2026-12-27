@@ -3,6 +3,8 @@
 [`legubiao/quadruped_ros2_control`](https://github.com/legubiao/quadruped_ros2_control) 的 fork。
 **Unitree Go2 + WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 + ros2_control** 控制栈。
 当前已验证版本 **v0.0.6**（RL 控制器 3 状态 FSM + StandUp Action + 随机摔倒站立演示）。
+`v0.0.7` 迭代中：移除了 Gazebo；新增 **Webots R2025a 基础适配**（RL stand-up smoke 已跑通，见
+[Webots 文档](hardwares/webots_quadruped_hardware/README.md)）。
 
 > 根 README 只保留**导航、演示和最短路径**；细节按分类维护在下面链接的文档里。
 > 所有文档索引见 **[docs/README.md](docs/README.md)**；智能体接手见 [AGENTS.md](AGENTS.md)。
@@ -14,6 +16,7 @@
 | 先跑起来 | [Quick Start](docs/quickstart.md) | 首次安装/构建、启动 RL、rqt/Action、guide 键盘、随机摔倒演示 |
 | 理解硬件接口/通信 | **[硬件层说明](hardwares/README.md)** | `ros2_control` 如何加载 `HardwareUnitree`、接口合同、为什么不用 ROS 话题也能兼容 MuJoCo/真机、新增插件清单 |
 | 看 Go2 硬件插件细节 | [hardware_unitree_sdk2](hardwares/hardware_unitree_sdk2/README.md) | DDS 通道、接口/顺序映射、xacro 参数、构建与限制 |
+| **Webots 仿真（v0.0.7）** | [Webots 适配指南](docs/webots.md) | Webots R2025a：启动、机制摘要、已验证的 RL stand-up smoke、限制与待办（实现细节见 [包 README](hardwares/webots_quadruped_hardware/README.md)） |
 | 理解 RL 状态机 | [RL 状态机](docs/state_machine/README.md) | 3 状态、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
 | 选/写控制器 | [控制器索引](controllers/README.md) | RL / guide / OCS2 / leg PD、接口与启动差异、扩展方法 |
 | 用 rqt/键盘/Action | [commands/README.md](commands/README.md) | `/control_input`、StandUp Action、状态话题、rqt 与键盘/手柄 |
@@ -66,18 +69,22 @@ broadcaster 的输出，不是控制器反馈输入。
 外部 `unitree_mujoco` 的 `Go2Bridge` 和真机 low-level 服务都是这些通道的对端，所以**同一个
 硬件插件、同一套 URDF/接口、同一套控制器**同时适用于两者；换真机主要改 `domain`/网卡参数并
 不启动仿真器（真机未验收）。换别的仿真器/硬件，则替换为另一个暴露同样接口名的
-`SystemInterface` 插件，而不是加话题桥。
+`SystemInterface` 插件，而不是加话题桥。仓库里已有 **Webots R2025a** 的示例：
+`webots_quadruped_hardware/WebotsGo2System`（Webots C API + `webots_ros2_control`，
+不经过 Unitree DDS/ROS 话题；同一批接口名与控制器；目前仅 RL stand-up smoke 验证）。
 
 - **[hardwares/README.md](hardwares/README.md)** — `controller_manager` 加载链、接口契约、
   时序、MuJoCo ↔ 真机兼容表、非 Unitree 协议、接入新硬件 checklist
 - [hardware_unitree_sdk2/README.md](hardwares/hardware_unitree_sdk2/README.md)
+- **[webots_quadruped_hardware/README.md](hardwares/webots_quadruped_hardware/README.md)** — Webots
+  适配入口（`hardwares/README.md` §3.5 说明它与 MuJoCo 路径的关系）
 
 ## 快速开始（最短路径）
 
 ```bash
 cd ~/quadruped_ros2_control
 bash scripts/setup_env.sh     # 首次：apt/Conan/unitree_mujoco/补丁
-bash scripts/build.sh         # 10 个 ROS2 包（含 rqt）
+bash scripts/build.sh         # 11 个 ROS2 包（含 rqt 与 webots_quadruped_hardware）
 source scripts/env.sh         # 每个新终端
 ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description use_rviz:=false
 # 另开终端（同 ROS_DOMAIN_ID，默认 0）：
@@ -89,6 +96,17 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 [Quick Start](docs/quickstart.md)。测试/构建命令见
 [build_test.md](docs/build_test.md)。
 
+Webots R2025a 路径（与 MuJoCo 独立，已做 RL stand-up smoke）：
+
+```bash
+source scripts/env.sh
+bash scripts/run_webots_smoke.sh      # 自动 headless smoke（也可 ros2 launch ... gui:=false）
+# 交互式：另开终端，rqt / StandUp Action 用法同 MuJoCo
+```
+
+详见 [docs/quickstart.md](docs/quickstart.md) §8 与
+[webots_quadruped_hardware/README.md](hardwares/webots_quadruped_hardware/README.md)。
+
 ## 当前版本重点
 
 - **RL 控制器 3 状态 FSM**：`PASSIVE / FIXEDDOWN / RL`，没有 `FIXEDSTAND`；`RL` 内部
@@ -97,6 +115,9 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   locomotion 后才 success；cancel 回 PASSIVE；无 timeout/retry（已知限制）。
 - **自动摔倒恢复**：`RL locomotion` 重力检测 → 阻尼 → `RL stand_up` → 自动 locomotion。
 - **rqt Action 页面** 与 **随机摔倒演示**（见上）。
+- **Webots R2025a 基础适配（v0.0.7）**：`webots_quadruped_hardware/WebotsGo2System` + launch；
+  headless 下 3 控制器 active，PASSIVE → StandUp → RL locomotion 成功（gz −1.0、err≈0.174 rad）。
+  只做了这一步 smoke；guide/速度/摔倒恢复/随机演示/GUI 未在 Webots 验证。Gazebo 已移除。
 - 独立 guide 控制器（FIXEDSTAND/TROTTING 等）仍保留；与 RL FSM 互不混用；OCS2/AS2-W/
   多技能 FSM 仍为待办，见 [todo.md](todo.md)。
 
@@ -111,7 +132,8 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 - 硬件/接口/通信 → [hardwares/README.md](hardwares/README.md) 与对应包 README；
   状态机/接口/门限 → [docs/state_machine/README.md](docs/state_machine/README.md) + 图；
   验证结果/媒体 → 当前 `docs/validation/v0.0.x/`（只留当前版本）；
-  未验收项与风险 → [todo.md](todo.md)。
+  未验收项与风险 → [todo.md](todo.md)；Webots 的机制/限制/验证分别写在
+  [Webots README](hardwares/webots_quadruped_hardware/README.md) 与 `hardwares/README.md` §3.5。
 - 智能体接手/构建测试约定见 [AGENTS.md](AGENTS.md)。
 
 ## 许可与上游

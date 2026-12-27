@@ -18,6 +18,7 @@
 | [系统架构、环境与能力边界](architecture.md) | 当前环境版本、两套 DDS 数据流、策略槽位、能力边界、模块地图 |
 | [硬件层说明（hardwares）](../hardwares/README.md) | **`ros2_control` 如何加载/使用 hardware 模块；接口契约；非 ROS 话题下 MuJoCo 与真机如何兼容** |
 | [hardware_unitree_sdk2](../hardwares/hardware_unitree_sdk2/README.md) | Go2 硬件插件实现：DDS 通道、接口映射、xacro 参数、构建、限制 |
+| [Webots 仿真适配（v0.0.7）](webots.md) · [包实现](../hardwares/webots_quadruped_hardware/README.md) | Webots R2025a 的 Go2 硬件插件、启动步骤、已验证的 RL stand-up smoke 与限制 |
 | [控制器索引（controllers）](../controllers/README.md) | RL / guide / OCS2 / leg PD 控制器定位、接口与启动差异、扩展方法 |
 | [RL 控制器状态机](state_machine/README.md) | 3 状态 FSM、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
 | [命令输入与 rqt](../commands/README.md) | `/control_input`、StandUp Action、rqt 页、键盘/手柄节点 |
@@ -43,7 +44,9 @@
 1. **README 只做导航 + 演示 + 最短路径**；内容变长就移到对应分类文档并在这里登记。
 2. **硬件相关**写到 [hardwares/README.md](../hardwares/README.md)（机制/接口合同/通信兼容）
    与 [hardware_unitree_sdk2/README.md](../hardwares/hardware_unitree_sdk2/README.md)
-   （包细节）；新增 hardware 插件时同步两者及 `tests/test_static_config.py`。
+   （包细节）；新增 hardware 插件时同步两者及 `tests/test_static_config.py`。Webots 适配写
+  [webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)
+  与 [quickstart.md](quickstart.md) 的 Webots 小节。
 3. **状态机/接口/门限变化**同步 [state_machine/README.md](state_machine/README.md)、
    图、rqt README、`tests/README.md` 与当前 validation。
 4. **只保留当前版本**验证/媒体；新版本发布时删上一版验证目录与媒体（git 历史可找回）。

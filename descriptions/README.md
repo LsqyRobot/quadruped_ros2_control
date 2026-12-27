@@ -38,4 +38,10 @@ This folder contains the URDF/xacro and mesh files for the quadruped robots.
 当前 Go2 验证路径是 **MuJoCo + `hardware_unitree_sdk2`**（见根 README、[hardwares/README.md](../hardwares/README.md)
 和 [docs/quickstart.md](../docs/quickstart.md)）。Gazebo integration（`gz_quadruped_hardware`、
 `gz_quadruped_playground`、各 description 的 `gazebo*.xacro`/`gazebo.yaml`/`gazebo.launch.py`）
-已移除；Webots 适配见后续文档/分支。
+已移除。
+
+**Webots R2025a（v0.0.7 基础适配）**：Go2 有 `xacro/webots_control.xacro`（`WEBOTS=true` 时
+被 `robot.xacro` include），使用 `webots_quadruped_hardware/WebotsGo2System`；启动
+`ros2 launch webots_quadruped_hardware webots.launch.py gui:=false`。详见
+[docs/webots.md](../docs/webots.md) 与
+[hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)。
