@@ -53,7 +53,7 @@ bool robot_index_name_missing(const std::vector<std::string>& robot_joint_names,
          robot_joint_names.end();
 }
 
-std::size_t observationWidth(const std::string& name)
+std::size_t observationWidth(const std::string& name, std::size_t num_dofs)
 {
   if (name == "commands" || name == "ang_vel" || name == "gravity_vec")
   {
@@ -61,7 +61,7 @@ std::size_t observationWidth(const std::string& name)
   }
   if (name == "dof_pos" || name == "dof_vel" || name == "actions")
   {
-    return rl_quadruped_controller::kPolicyJointCount;
+    return num_dofs;
   }
   if (name == "lin_vel" || name == "base_lin_vel")
   {
@@ -83,16 +83,17 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
                                           const std::string& default_inference_backend,
                                           const std::string& default_inference_model)
 {
-  if (robot_joint_names.size() != kPolicyJointCount)
+  if (robot_joint_names.empty())
   {
-    throw std::runtime_error(
-      "PolicyModelConfig: expected 12 robot joint names, got " +
-      std::to_string(robot_joint_names.size()));
+    throw std::runtime_error("PolicyModelConfig: robot_joint_names must not be empty");
   }
-  if (fallback_default_joint_position.size() != kPolicyJointCount)
+  const std::size_t num_robot_joints = robot_joint_names.size();
+  if (!fallback_default_joint_position.empty() &&
+      fallback_default_joint_position.size() != num_robot_joints)
   {
     throw std::runtime_error(
-      "PolicyModelConfig: expected 12 fallback default joint positions, got " +
+      "PolicyModelConfig: expected " + std::to_string(num_robot_joints) +
+      " fallback default joint positions, got " +
       std::to_string(fallback_default_joint_position.size()));
   }
 
@@ -150,12 +151,18 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
     config.inference_model = readOptionalString(yaml, "inference_model", default_inference_model);
 
     config.num_of_dofs = required("num_of_dofs").as<int>();
-    if (config.num_of_dofs != static_cast<int>(kPolicyJointCount))
+    if (config.num_of_dofs <= 0)
+    {
+      throw std::runtime_error("num_of_dofs must be positive");
+    }
+    if (static_cast<std::size_t>(config.num_of_dofs) != num_robot_joints)
     {
       throw std::runtime_error(
-        "only Go2 12-DoF models are supported, got num_of_dofs=" +
-        std::to_string(config.num_of_dofs));
+        "num_of_dofs=" + std::to_string(config.num_of_dofs) +
+        " does not match the " + std::to_string(num_robot_joints) +
+        " robot joints configured for this controller (`joints` in robot_control.yaml)");
     }
+    const std::size_t dof_count = static_cast<std::size_t>(config.num_of_dofs);
     config.decimation = yaml["decimation"] ? yaml["decimation"].as<int>() : 1;
 
     config.observations = readVector<std::string>(required("observations"), "observations");
@@ -167,7 +174,7 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
     config.observation_widths.clear();
     for (const auto& name : config.observations)
     {
-      const std::size_t width = observationWidth(name);
+      const std::size_t width = observationWidth(name, dof_count);
       config.observation_widths.push_back(static_cast<int>(width));
       perFrame += width;
     }
@@ -217,10 +224,11 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
       yaml["controller_joint_order"] && !yaml["controller_joint_order"].IsNull()
         ? readVector<std::string>(yaml["controller_joint_order"], "controller_joint_order")
         : robot_joint_names;
-    if (config.controller_joint_order.size() != kPolicyJointCount)
+    if (config.controller_joint_order.size() != dof_count)
     {
       throw std::runtime_error(
-        "controller_joint_order must contain 12 names, got " +
+        "controller_joint_order must contain " + std::to_string(dof_count) +
+        " names (the configured joints count), got " +
         std::to_string(config.controller_joint_order.size()));
     }
     {
@@ -245,11 +253,15 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
     config.joint_order = yaml["joint_order"] && !yaml["joint_order"].IsNull()
                            ? readVector<std::string>(yaml["joint_order"], "joint_order")
                            : robot_joint_names;
-    if (config.joint_order.size() != kPolicyJointCount)
+    if (config.joint_order.size() != dof_count)
     {
       throw std::runtime_error(
-        "joint_order must contain 12 names, got " + std::to_string(config.joint_order.size()));
+        "joint_order must contain " + std::to_string(dof_count) +
+        " names (the configured joints count), got " +
+        std::to_string(config.joint_order.size()));
     }
+    config.model_to_robot.assign(dof_count, -1);
+    config.robot_to_model.assign(dof_count, -1);
     std::unordered_map<std::string, int> robot_index;
     for (std::size_t i = 0; i < robot_joint_names.size(); ++i)
     {
@@ -280,17 +292,24 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
     if (yaml["default_dof_pos"] && !yaml["default_dof_pos"].IsNull())
     {
       const auto configured = readVector<float>(yaml["default_dof_pos"], "default_dof_pos");
-      if (configured.size() != kPolicyJointCount)
+      if (configured.size() != dof_count)
       {
         throw std::runtime_error(
-          "default_dof_pos must contain 12 values in joint_order order");
+          "default_dof_pos must contain " + std::to_string(dof_count) +
+          " values in joint_order order");
       }
       config.default_dof_pos = configured;
     }
     else
     {
-      config.default_dof_pos.resize(kPolicyJointCount);
-      for (std::size_t m = 0; m < kPolicyJointCount; ++m)
+      if (fallback_default_joint_position.empty())
+      {
+        throw std::runtime_error(
+          "default_dof_pos is missing and robot_control.yaml has no `stand_pos` fallback "
+          "pose with one value per configured joint");
+      }
+      config.default_dof_pos.resize(dof_count);
+      for (std::size_t m = 0; m < dof_count; ++m)
       {
         config.default_dof_pos[m] =
           static_cast<float>(fallback_default_joint_position[static_cast<std::size_t>(
@@ -315,10 +334,11 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
 
     config.rl_kp = readVector<float>(required("rl_kp"), "rl_kp");
     config.rl_kd = readVector<float>(required("rl_kd"), "rl_kd");
-    if (config.rl_kp.size() != kPolicyJointCount || config.rl_kd.size() != kPolicyJointCount)
+    if (config.rl_kp.size() != dof_count || config.rl_kd.size() != dof_count)
     {
       throw std::runtime_error(
-        "rl_kp and rl_kd must each have 12 values in joint_order order");
+        "rl_kp and rl_kd must each have " + std::to_string(dof_count) +
+        " values (the configured joints count) in joint_order order");
     }
 
     auto optionalVector = [&yaml](const char* key, std::vector<float>& out) {
@@ -333,10 +353,12 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
     for (const auto* values : {&config.clip_actions_lower, &config.clip_actions_upper,
                                &config.torque_limits})
     {
-      if (!values->empty() && values->size() != kPolicyJointCount)
+      if (!values->empty() && values->size() != dof_count)
       {
         throw std::runtime_error(
-          "clip_actions_lower/upper and torque_limits must have 12 values when set");
+          "clip_actions_lower/upper and torque_limits must have " +
+          std::to_string(dof_count) +
+          " values (the configured joints count) when set");
       }
     }
 
@@ -346,11 +368,12 @@ PolicyModelConfig PolicyModelConfig::load(const std::string& model_dir,
         readVector<int>(yaml["hip_scale_reduction_indices"], "hip_scale_reduction_indices");
       for (const int index : config.hip_scale_reduction_indices)
       {
-        if (index < 0 || index >= static_cast<int>(kPolicyJointCount))
+        if (index < 0 || index >= static_cast<int>(dof_count))
         {
           throw std::runtime_error(
             "hip_scale_reduction_indices entry " + std::to_string(index) +
-            " outside [0, 12) (indices are in joint_order order)");
+            " outside [0, " + std::to_string(dof_count) +
+            ") (indices are in joint_order order)");
         }
       }
     }
@@ -406,40 +429,59 @@ std::size_t PolicyModelConfig::modelInputSize() const
   return static_cast<std::size_t>(num_observations) * historySteps();
 }
 
-std::array<float, kPolicyJointCount> PolicyModelConfig::toRobotOrder(
-  const std::array<float, kPolicyJointCount>& model_values) const
+std::vector<float> PolicyModelConfig::toRobotOrder(
+  const std::vector<float>& model_values) const
 {
-  std::array<float, kPolicyJointCount> robot_values{};
-  for (std::size_t m = 0; m < kPolicyJointCount; ++m)
+  if (model_values.size() != model_to_robot.size())
+  {
+    throw std::runtime_error(
+      "PolicyModelConfig: toRobotOrder expected " + std::to_string(model_to_robot.size()) +
+      " values, got " + std::to_string(model_values.size()));
+  }
+  std::vector<float> robot_values(model_to_robot.size());
+  for (std::size_t m = 0; m < model_to_robot.size(); ++m)
   {
     robot_values[static_cast<std::size_t>(model_to_robot[m])] = model_values[m];
   }
   return robot_values;
 }
 
-std::array<float, kPolicyJointCount> PolicyModelConfig::toModelOrder(
-  const std::array<float, kPolicyJointCount>& robot_values) const
+std::vector<float> PolicyModelConfig::toModelOrder(
+  const std::vector<float>& robot_values) const
 {
-  std::array<float, kPolicyJointCount> model_values{};
-  for (std::size_t m = 0; m < kPolicyJointCount; ++m)
+  if (robot_values.size() != model_to_robot.size())
+  {
+    throw std::runtime_error(
+      "PolicyModelConfig: toModelOrder expected " + std::to_string(model_to_robot.size()) +
+      " values, got " + std::to_string(robot_values.size()));
+  }
+  std::vector<float> model_values(model_to_robot.size());
+  for (std::size_t m = 0; m < model_to_robot.size(); ++m)
   {
     model_values[m] = robot_values[static_cast<std::size_t>(model_to_robot[m])];
   }
   return model_values;
 }
 
-std::array<float, kPolicyJointCount> PolicyModelConfig::clampAndApplyHipScale(
-  const std::array<float, kPolicyJointCount>& raw_actions) const
+std::vector<float> PolicyModelConfig::clampAndApplyHipScale(
+  const std::vector<float>& raw_actions) const
 {
-  std::array<float, kPolicyJointCount> actions = raw_actions;
-  if (clip_actions_lower.size() == kPolicyJointCount)
+  if (raw_actions.size() != model_to_robot.size())
+  {
+    throw std::runtime_error(
+      "PolicyModelConfig: clampAndApplyHipScale expected " +
+      std::to_string(model_to_robot.size()) + " actions, got " +
+      std::to_string(raw_actions.size()));
+  }
+  std::vector<float> actions = raw_actions;
+  if (clip_actions_lower.size() == actions.size())
   {
     for (std::size_t i = 0; i < actions.size(); ++i)
     {
       actions[i] = std::max(actions[i], clip_actions_lower[i]);
     }
   }
-  if (clip_actions_upper.size() == kPolicyJointCount)
+  if (clip_actions_upper.size() == actions.size())
   {
     for (std::size_t i = 0; i < actions.size(); ++i)
     {
@@ -453,11 +495,18 @@ std::array<float, kPolicyJointCount> PolicyModelConfig::clampAndApplyHipScale(
   return actions;
 }
 
-std::array<float, kPolicyJointCount> PolicyModelConfig::targetPositionRobotOrder(
-  const std::array<float, kPolicyJointCount>& model_actions) const
+std::vector<float> PolicyModelConfig::targetPositionRobotOrder(
+  const std::vector<float>& model_actions) const
 {
-  std::array<float, kPolicyJointCount> targets{};
-  for (std::size_t r = 0; r < kPolicyJointCount; ++r)
+  if (model_actions.size() != robot_to_model.size())
+  {
+    throw std::runtime_error(
+      "PolicyModelConfig: targetPositionRobotOrder expected " +
+      std::to_string(robot_to_model.size()) + " actions, got " +
+      std::to_string(model_actions.size()));
+  }
+  std::vector<float> targets(robot_to_model.size());
+  for (std::size_t r = 0; r < robot_to_model.size(); ++r)
   {
     const std::size_t m = static_cast<std::size_t>(robot_to_model[r]);
     targets[r] = static_cast<float>(action_scale) * model_actions[m] + default_dof_pos[m];
@@ -465,30 +514,33 @@ std::array<float, kPolicyJointCount> PolicyModelConfig::targetPositionRobotOrder
   return targets;
 }
 
-std::array<float, kPolicyJointCount> PolicyModelConfig::defaultPositionRobotOrder() const
+std::vector<float> PolicyModelConfig::defaultPositionRobotOrder() const
 {
-  std::array<float, kPolicyJointCount> model_defaults{};
-  for (std::size_t i = 0; i < model_defaults.size(); ++i)
-  {
-    model_defaults[i] = default_dof_pos[i];
-  }
-  return toRobotOrder(model_defaults);
+  return toRobotOrder(default_dof_pos);
 }
 
-std::array<float, kPolicyJointCount> PolicyModelConfig::kpRobotOrder() const
+std::vector<float> PolicyModelConfig::kpRobotOrder() const
 {
-  std::array<float, kPolicyJointCount> kp{};
-  for (std::size_t r = 0; r < kPolicyJointCount; ++r)
+  if (rl_kp.size() != robot_to_model.size())
+  {
+    throw std::runtime_error("PolicyModelConfig: rl_kp size does not match the joint count");
+  }
+  std::vector<float> kp(robot_to_model.size());
+  for (std::size_t r = 0; r < robot_to_model.size(); ++r)
   {
     kp[r] = rl_kp[static_cast<std::size_t>(robot_to_model[r])];
   }
   return kp;
 }
 
-std::array<float, kPolicyJointCount> PolicyModelConfig::kdRobotOrder() const
+std::vector<float> PolicyModelConfig::kdRobotOrder() const
 {
-  std::array<float, kPolicyJointCount> kd{};
-  for (std::size_t r = 0; r < kPolicyJointCount; ++r)
+  if (rl_kd.size() != robot_to_model.size())
+  {
+    throw std::runtime_error("PolicyModelConfig: rl_kd size does not match the joint count");
+  }
+  std::vector<float> kd(robot_to_model.size());
+  for (std::size_t r = 0; r < robot_to_model.size(); ++r)
   {
     kd[r] = rl_kd[static_cast<std::size_t>(robot_to_model[r])];
   }

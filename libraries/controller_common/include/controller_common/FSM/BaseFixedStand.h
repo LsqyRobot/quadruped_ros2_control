@@ -3,6 +3,8 @@
 //
 #pragma once
 
+#include <vector>
+
 #include "FSMState.h"
 
 class BaseFixedStand : public FSMState
@@ -23,8 +25,9 @@ public:
     FSMStateName checkChange() override;
 
 protected:
-    double target_pos_[12] = {};
-    double start_pos_[12] = {};
+    // Sized from the controller's `joints` interface list at construction.
+    std::vector<double> target_pos_;
+    std::vector<double> start_pos_;
 
     double kp_, kd_;
 

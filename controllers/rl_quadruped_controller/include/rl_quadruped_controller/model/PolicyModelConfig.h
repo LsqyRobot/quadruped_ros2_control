@@ -8,19 +8,20 @@
 // (see `joints` in robot_control.yaml), so policies from different training
 // projects can be swapped without editing the controller.
 //
+// The number of joints is not fixed in code: it is the length of `joints` in
+// the controller's initialization config, and every manifest must use the
+// same `num_of_dofs`.
+//
 
 #ifndef RL_QUADRUPED_CONTROLLER__MODEL__POLICY_MODEL_CONFIG_H_
 #define RL_QUADRUPED_CONTROLLER__MODEL__POLICY_MODEL_CONFIG_H_
 
-#include <array>
 #include <cstddef>
 #include <string>
 #include <vector>
 
 namespace rl_quadruped_controller
 {
-inline constexpr std::size_t kPolicyJointCount = 12;
-
 struct PolicyModelConfig
 {
   // Identity / files
@@ -57,8 +58,8 @@ struct PolicyModelConfig
   // (e.g. Go2 FL, FR, RL, RR per leg); `joint_order` is the training-side order.
   std::vector<std::string> controller_joint_order;
   std::vector<std::string> joint_order;
-  std::array<int, kPolicyJointCount> model_to_robot{};
-  std::array<int, kPolicyJointCount> robot_to_model{};
+  std::vector<int> model_to_robot;
+  std::vector<int> robot_to_model;
   std::vector<float> default_dof_pos;
   std::vector<float> rl_kp;
   std::vector<float> rl_kd;
@@ -83,9 +84,11 @@ struct PolicyModelConfig
   double stand_complete_joint_error = 0.35;  // mean |q - default pose| in robot order
   double stand_complete_hold_seconds = 0.30;
 
-  /// Parse and validate <model_dir>/config.yaml. `fallback_default_joint_position`
-  /// is the controller's canonical-order stand pose, used when the model does not
-  /// define its own `default_dof_pos`.
+  /// Parse and validate <model_dir>/config.yaml. `robot_joint_names` is the
+  /// controller's `joints` list and defines num_of_dofs. `fallback_default_joint_position`
+  /// is the controller's canonical-order pose (`stand_pos`), used when the model
+  /// does not define its own `default_dof_pos`; it may be empty when every model
+  /// manifest provides a default pose.
   static PolicyModelConfig load(const std::string& model_dir,
                                 const std::vector<std::string>& robot_joint_names,
                                 const std::vector<double>& fallback_default_joint_position,
@@ -98,24 +101,24 @@ struct PolicyModelConfig
   [[nodiscard]] std::size_t modelInputSize() const;
 
   /// Map a per-joint vector between the model's order and robot order.
-  [[nodiscard]] std::array<float, kPolicyJointCount> toRobotOrder(
-    const std::array<float, kPolicyJointCount>& model_values) const;
-  [[nodiscard]] std::array<float, kPolicyJointCount> toModelOrder(
-    const std::array<float, kPolicyJointCount>& robot_values) const;
+  [[nodiscard]] std::vector<float> toRobotOrder(
+    const std::vector<float>& model_values) const;
+  [[nodiscard]] std::vector<float> toModelOrder(
+    const std::vector<float>& robot_values) const;
 
   /// Clip in model order and apply hip-scale reduction (returns model-order actions).
-  [[nodiscard]] std::array<float, kPolicyJointCount> clampAndApplyHipScale(
-    const std::array<float, kPolicyJointCount>& raw_actions) const;
+  [[nodiscard]] std::vector<float> clampAndApplyHipScale(
+    const std::vector<float>& raw_actions) const;
 
   /// Convert sanitized model-order actions to robot-order position targets:
   /// target[r] = action_scale * action[m] + default_dof_pos[m], m = robot_to_model[r].
-  [[nodiscard]] std::array<float, kPolicyJointCount> targetPositionRobotOrder(
-    const std::array<float, kPolicyJointCount>& model_actions) const;
+  [[nodiscard]] std::vector<float> targetPositionRobotOrder(
+    const std::vector<float>& model_actions) const;
 
   /// Robot-order default position, kp and kd (mapped from model order).
-  [[nodiscard]] std::array<float, kPolicyJointCount> defaultPositionRobotOrder() const;
-  [[nodiscard]] std::array<float, kPolicyJointCount> kpRobotOrder() const;
-  [[nodiscard]] std::array<float, kPolicyJointCount> kdRobotOrder() const;
+  [[nodiscard]] std::vector<float> defaultPositionRobotOrder() const;
+  [[nodiscard]] std::vector<float> kpRobotOrder() const;
+  [[nodiscard]] std::vector<float> kdRobotOrder() const;
 };
 
 }  // namespace rl_quadruped_controller

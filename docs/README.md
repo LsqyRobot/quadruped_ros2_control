@@ -16,6 +16,7 @@
 | 文档 | 内容 |
 |---|---|
 | [系统架构、环境与能力边界](architecture.md) | 当前环境版本、两套 DDS 数据流、策略槽位、能力边界、模块地图 |
+| [多本体控制：动态 DOF 与状态机 profile（设计稿）](embodiment_profile.md) | 动态关节数已完成；状态机 profile/配置化的边界、草案与落地顺序（未实现部分明确标注） |
 | [硬件层说明（hardwares）](../hardwares/README.md) | **`ros2_control` 如何加载/使用 hardware 模块；接口契约；非 ROS 话题下 MuJoCo 与真机如何兼容** |
 | [hardware_unitree_sdk2](../hardwares/hardware_unitree_sdk2/README.md) | Go2 硬件插件实现：DDS 通道、接口映射、xacro 参数、构建、限制 |
 | [Webots 仿真适配（v0.0.7）](webots.md) · [包实现](../hardwares/webots_quadruped_hardware/README.md) | Webots R2025a 的 Go2 硬件插件、启动步骤、已验证的 RL stand-up smoke 与限制 |
@@ -32,7 +33,7 @@
 |---|---|
 | [当前验证记录（v0.0.6）](validation/v0.0.6/README.md) | Action/rqt/自动恢复/随机摔倒演示、测试计数、完整实测与限制 |
 | [验证索引](validation/README.md) | 当前版本验证记录入口 |
-| [tests/README.md](../tests/README.md) | pytest 29 项、gtest 37 cases、断言清单、测试产物与限制 |
+| [tests/README.md](../tests/README.md) | pytest 29 项、gtest 38 cases、断言清单、测试产物与限制 |
 | [conan/README.md](../conan/README.md) | Conan 2 recipes/consumer/lock/toolchain 与集成说明 |
 | [tests/test_static_config.py](../tests/test_static_config.py) | 接口/plugin/xacro/模型/FSM 的静态契约测试源码 |
 | [todo.md](../todo.md) | 当前未解决问题 / 未验收项（RL、rqt、AS2-W、guide、测试/Conan） |

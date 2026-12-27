@@ -5,6 +5,8 @@
 #ifndef STATEFIXEDDOWN_H
 #define STATEFIXEDDOWN_H
 
+#include <vector>
+
 #include "FSMState.h"
 
 class StateFixedDown final : public FSMState
@@ -29,8 +31,9 @@ public:
     FSMStateName checkChange() override;
 
 private:
-    double target_pos_[12] = {};
-    double start_pos_[12] = {};
+    // Sized from the controller's `joints` interface list at construction.
+    std::vector<double> target_pos_;
+    std::vector<double> start_pos_;
 
     double kp_, kd_;
 

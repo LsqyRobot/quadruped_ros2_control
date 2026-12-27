@@ -28,7 +28,6 @@ namespace rl_quadruped_controller
 inline constexpr double kDefaultObservationRateHz = 500.0;
 inline constexpr double kDefaultInferenceRateHz = 50.0;
 inline constexpr std::size_t kDefaultObservationQueueSize = 100;
-inline constexpr std::size_t kProprioceptiveJointCount = 12;
 
 /**
  * One raw proprioceptive sample captured at the observation update rate
@@ -44,13 +43,15 @@ struct ProprioceptiveFrame
   std::array<float, 4> quaternion_wxyz{{1.0f, 0.0f, 0.0f, 0.0f}};
   std::array<float, 3> gyroscope_xyz{{0.0f, 0.0f, 0.0f}};
   std::array<float, 3> accelerometer_xyz{{0.0f, 0.0f, 0.0f}};
-  std::array<float, kProprioceptiveJointCount> joint_position{};
-  std::array<float, kProprioceptiveJointCount> joint_velocity{};
+  /** Per-joint vectors are sized from the controller's `joints` config
+   *  (the active model's num_of_dofs), not from a fixed 12-DOF layout. */
+  std::vector<float> joint_position;
+  std::vector<float> joint_velocity;
   /** Command input in policy convention: x forward, y left, yaw rate. */
   std::array<float, 3> commands_xyz{{0.0f, 0.0f, 0.0f}};
   /** Last action after clipping + hip scale reduction, before action_scale;
    *  expressed in the active policy's joint_order (model order). */
-  std::array<float, kProprioceptiveJointCount> last_action{};
+  std::vector<float> last_action;
 };
 
 class ProprioceptiveObservation final : public ObservationSource

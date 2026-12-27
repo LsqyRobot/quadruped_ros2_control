@@ -131,12 +131,12 @@ descriptions/unitree/<robot>_description/
 | `inference_backend` | 否 | 可选 manifest 覆盖（`torch`/`onnx`/`mnn`）；一般由 robot_control 的 slot/global 决定；优先顺序 slot > manifest > global |
 | `inference_model` | 否 | 该模型自己的策略文件；缺省用 slot/global 覆盖/自动转换文件 |
 | `input_name` / `output_name` | 否 | 张量 IO 名；默认 `observations` / `actions` |
-| `observations` | 是 | 观测段列表，支持 `commands`(3)、`ang_vel`(3)、`gravity_vec`(3)、`dof_pos`(12)、`dof_vel`(12)、`actions`(12) |
+| `observations` | 是 | 观测段列表，支持 `commands`(3)、`ang_vel`(3)、`gravity_vec`(3)、`dof_pos`(N)、`dof_vel`(N)、`actions`(N)；N=配置的关节数（Go2=12） |
 | `observations_history` | 否 | 历史帧 id（`0` 最新）；缺失/空=无历史。`[5..0]` 时输入宽 45×6=270 |
-| `joint_order` | 否 | **模型自身 12 关节顺序**；缺省 = controller `joints`（FL, FR, RL, RR） |
-| `default_dof_pos` | 否 | 模型顺序的 12 个默认站姿；缺省用 controller `stand_pos` 按 `joint_order` 映射 |
-| `rl_kp` / `rl_kd` | 是 | 12 个值，**模型顺序** |
-| `clip_actions_lower/upper` | 否 | 12 个值，模型顺序 |
+| `joint_order` | 否 | **模型自身 N 关节顺序**（N=配置的关节数；Go2=12）；缺省 = controller `joints`（FL, FR, RL, RR） |
+| `default_dof_pos` | 否 | 模型顺序的 N 个默认站姿；缺省用 controller `stand_pos` 按 `joint_order` 映射 |
+| `rl_kp` / `rl_kd` | 是 | N 个值，**模型顺序** |
+| `clip_actions_lower/upper` | 否 | N 个值，模型顺序 |
 | `hip_scale_reduction_indices` | 否 | 模型顺序的 action 索引 |
 | `action_scale` | 是 | 标量 |
 | `action_ema_alpha` | 否 | 动作目标一阶 EMA α∈(0,1]，缺省 1（关闭）；进入 state 时从当前关节位置初始化；getup 0.6 |
@@ -144,14 +144,30 @@ descriptions/unitree/<robot>_description/
 | `controller_joint_order` | 否 | 控制器默认关节顺序（当前 Go2: FL, FR, RL, RR 按腿）；缺省=robot_control `joints`，校验为关节名的排列 |
 | `auto_stand_to_rl` / `stand_complete_*` | 否 | STAND→RL 自动交接（getup 用）：gravity z 阈值、默认姿态平均误差阈值、持续时间；缺省关闭 |
 | `clip_obs`、`lin_vel_scale`、`ang_vel_scale`、`dof_pos_scale`、`dof_vel_scale` | 是 | 观测缩放；`commands_scale` 语义 `[lin, lin, ang]` |
-| `num_observations`、`num_of_dofs` | 是 | 前者须等于 `observations` 列表逐帧宽度；后者必须 12 |
-| `framework`、`decimation` | 否 | 元数据；`torque_limits` 可选解析/校验（12 值），当前尚未消费 |
+| `num_observations`、`num_of_dofs` | 是 | 前者须等于 `observations` 列表逐帧宽度；后者必须等于 controller `joints` 的数量 N（Go2=12） |
+| `framework`、`decimation` | 否 | 元数据；`torque_limits` 可选解析/校验（N 值），当前尚未消费 |
 
 - 所有 per-joint 数组（clip、kp/kd、default pos、hip indices 等）**按 `joint_order` 模型顺序**书写；
   `StateRL` 用 `model_to_robot`/`robot_to_model` 做观测/动作映射。
 - 当前 himloco / legged_gym 的 `joint_order` 为 FL, FR, RL, RR；**robot_lab 为 FR, FL, RR, RL**
   （FR, FL, RR, RL 顺序），并补 `default_dof_pos` hips=0.0。
 - 一个 `joint_order` 同时描述 action 与 dof 观测顺序；若某个工程二者顺序不同，需要后续拆字段。
+
+### 关节数（v0.0.7 起由初始化配置决定，不再写死 12）
+
+- **单一来源**：controller 初始化参数 `joints`（`robot_control.yaml`）；`N = joints.size()`。
+  `PolicyModelConfig::load` 校验 manifest 的 `num_of_dofs == N`，并校验
+  `joint_order` / `controller_joint_order` / `rl_kp` / `rl_kd` / `default_dof_pos` /
+  `clip_actions_*` / `torque_limits` 的长度均为 N。`stand_pos`（manifest 缺省姿态回退）
+  可省略；若提供则必须 N 个（`down_pos` 在 legacy FIXEDDOWN 路径需要 N 个）。
+- 观测帧、`CommandState`、`last_action`、EMA、动作张量检查、共享 FSM 的
+  `StateFixedDown` / `BaseFixedStand` 都按 N 动态分配；没有 `kPolicyJointCount` /
+  `kProprioceptiveJointCount`。硬编码仅剩 3 维 command / 3 维角速度 / 4 元数等物理语义。
+- 4-DOF Go2 之外的 manifest 单测：`test_model_manager` 的
+  `SupportsConfiguredJointCountOtherThanTwelve` 验证 N=4 的观测宽度、joint 顺序映射和
+  action/default/kp/kd；`num_of_dofs=12` 的 manifest 在 4 关节 controller 上被拒绝。
+- **注意**：动态 DOF 只解决维度和顺序；轮足/人形/手指还需要相应的 action/observation 语义
+  （如轮速、力矩、触觉等）与硬件插件；见 [todo.md](../../todo.md) §4/§5。
 
 ## `robot_control.yaml`: FSM 槽位与一次性加载
 
@@ -358,10 +374,10 @@ colcon test --packages-select rl_inference rl_quadruped_controller --event-handl
 bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契约
 ```
 
-当前验证：Build 10 packages 成功；`test_model_manager` 7 cases（stand_up 类型分组
-joint_order/term 历史/EMA/自动交接配置断言）、`test_policy_state` **4 cases**（含
-StandUpIsInternalPhase / NoFixedStandTarget）、observation 6 cases、`rl_inference` 20 cases
-（共 7 gtest 套件/**37 cases**）；静态 17 passed；colcon 44 tests 通过。
+当前验证：Build 11 packages 成功（v0.0.6 验收时 10；v0.0.7 新增 Webots）；`test_model_manager` 8 cases
+（含 4-DOF 动态关节数/配置不匹配拒绝、stand_up 类型分组 joint_order/term 历史/EMA/自动交接配置断言）、
+`test_policy_state` **4 cases**（含 StandUpIsInternalPhase / NoFixedStandTarget）、observation 6 cases、
+`rl_inference` 20 cases（共 7 gtest 套件/**38 cases**）；静态 17 passed；colcon 45 tests 通过。
 默认 probe（`configured slots: [rl=himloco, stand=stand_up]`，ONNX）：
 `passive → fixed down → StandUp Action → RL stand_up → RL locomotion`（无 `fixed stand`）；
 RL 阶段 500 Hz updates / 50 Hz inference / 300 次推理；stand_up→locomotion 实测 **1.80 s**；

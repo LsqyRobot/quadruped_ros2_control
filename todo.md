@@ -81,6 +81,13 @@
 - [ ] **多技能 FSM 映射**：额外策略槽位目前只被加载（`policy_models.*`），FSM 仍只绑定
   `rl`/`stand`/`down`；接入爬楼梯、跳高台、纯盲走等技能时，需要定义 FSM 状态/command 映射/
   切换逻辑（并在 AS2-W 上验证）。
+- [ ] **状态机配置化 / embodiment profile（v0.0.7 动态 DOF 之后的下一步）**：目前状态集合
+  （`PASSIVE/FIXEDDOWN/RL`）+ `stand_up→locomotion` 仍是 C++ 固定逻辑；计划把 **状态节点、policy
+  slot、转移条件/guard、gate 阈值、target pose、action 绑定** 放进 per-description profile YAML，
+  通用 state machine/状态基类/guard 实现共用（guard 仍是注册的 C++ 代码，不 eval 任意 YAML）。
+  Go2 配置作为第一个 profile；需设计与静态校验（引用不存在的 slot/状态、目标姿态长度、未知
+  guard）、保持 StandUp Action / cancel / fall recovery 语义及现有 rqt/话题兼容，并在非四足
+  profile 上验证。草案与边界见 [docs/embodiment_profile.md](docs/embodiment_profile.md)。
 - [ ] **`lin_vel` 观测源**：旧 Estimator 删除后无 base linear velocity；`PolicyModelConfig`
   拒绝 `lin_vel/base_lin_vel`。若训练工程需要，需独立 odometry/状态源接入。
 - [ ] **模型只在启动时加载**：无运行时 unload/reload/backend 切换；同一槽内切换模型需扩展
@@ -105,11 +112,14 @@
 
 - [ ] **AS2-W MuJoCo 模型 + `unitree_mujoco` 接入**：基于官方 URDF 建 MJCF/scene，或采用
   训练/社区模型；验证轮地接触、碰撞、home pose、IMU 与关节/轮传感器顺序。
-- [ ] **16-DOF + 轮足 action/obs**：当前 `kProprioceptiveJointCount=12` 且仅位置 action；
-  需要 16 维观测/动作（12 腿位置 + 4 轮速度；ONNX；参考 rl_sar 轮 kp=0/kd=1、
-  action_scale=8.0，需以用户训练配置为准）；扩展 `ProprioceptiveObservation`/
-  `PolicyModelConfig`/`PolicyState`/`RlQuadrupedController` 的维度、joint_order、默认姿态、
-  kp/kd、torque limits 与轮速命令路径。
+- [x] **动态关节数/配置驱动（v0.0.7）**：去掉 `kProprioceptiveJointCount=12`、
+  `kPolicyJointCount=12` 与固定数组；关节数来自 `robot_control.yaml` 的 `joints`，manifest
+  `num_of_dofs` 校验等于 `joints.size()`；观测/动作/命令与共享 `StateFixedDown`/`BaseFixedStand`
+  按 N 动态分配；新增 4-DOF 合成 manifest 单测，Go2 12-DOF probe/Webots smoke 回归通过。
+- [ ] **16-DOF + 轮足 action/obs**：动态 DOF 已完成，但 action 仍仅 12 类关节位置目标；
+  还需要 16 维观测/动作（12 腿位置 + 4 轮速度；ONNX；参考 rl_sar 轮 kp=0/kd=1、
+  action_scale=8.0，需以用户训练配置为准）；扩展观测项（轮速/接触等）与按关节组的
+  command 语义（轮速度/力矩、可选 kp/kd）；见 §4 状态机配置化。
 - [ ] **AS2/AS2-W 硬件接口**：官方低层用 `unitree_hg` 的 `LowCmd_`/`LowState_`，当前
   `hardware_unitree_sdk2` 用 `unitree_go`（Go2）；需要新接口、轮电机索引/模式/关节映射。
 - [ ] **AS2-W xacro / ros2_control / robot_control.yaml**：description 包/launch、16 关节接口、

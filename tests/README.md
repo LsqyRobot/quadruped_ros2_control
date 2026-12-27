@@ -1,7 +1,7 @@
 # 测试套件（v0.0.6）
 
 从仓库根目录通过 `scripts/run_tests.sh` 运行 pytest：**29 项 = 17 项静态/契约 + 12 项 MuJoCo
-4.2.0 集成**（集成需要 WSLg）。另有两包 C++ gtest（**37 cases / colcon 44 tests**）。
+4.2.0 集成**（集成需要 WSLg）。另有两包 C++ gtest（**38 cases / colcon 45 tests**）。
 
 默认关节/腿顺序为 **FL, FR, RL, RR**。静态测试断言 xacro、`ros2_control` 接口、guide
 `joints`/`down_pos`/`feet_names` 与 `foot_force` 顺序；`test_01` 还断言 controller 实际收到的
@@ -98,12 +98,13 @@ colcon test-result --verbose
 - `test_model_manager.cpp`：himloco 清单/默认映射、旋转 `joint_order` 下 action clip/hip-scale/
   target/kp/kd 与 dof 映射、`lin_vel` 拒绝、robot_lab FR/FL/RR/RL 顺序与默认姿态、eager 槽位
   加载/按槽绑定、per-slot 后端 override（torch/onnx/mnn 目录解析）、stand_up 类型分组
-  joint_order/默认姿态/term 历史/EMA/自动交接配置；7 cases。
+  joint_order/默认姿态/term 历史/EMA/自动交接配置、**4-DOF 配置驱动关节数与
+  `num_of_dofs` 不匹配拒绝**；8 cases。
 - `test_policy_state.cpp`：`PolicyTransition` 的 RL/DOWN command→FSM 映射、`STAND_UP` 只作 RL
   内部 phase（不产生 FIXEDSTAND target）；`NoFixedStandTarget` 遍历三 transition × command 0–5；
   **4 cases**。
-- 合计 **7 个 gtest 套件 / 37 cases**（rl_inference 4/20、observation 1/6、model_manager 1/7、
-  policy_state 1/4）；colcon test-result 汇总 **44 tests**。
+- 合计 **7 个 gtest 套件 / 38 cases**（rl_inference 4/20、observation 1/6、model_manager 1/8、
+  policy_state 1/4）；colcon test-result 汇总 **45 tests**。
 
 ## Webots 适配的静态契约
 

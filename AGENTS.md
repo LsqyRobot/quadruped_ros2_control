@@ -3,8 +3,10 @@
 > 给第一次接触本仓库的 coding agent：先读本文件，再读状态机设计文档；不要凭目录名猜行为。
 > 当前已验证版本 **v0.0.6**；当前迭代分支 **`v0.0.7`**（基于已合并的 v0.0.6）：
 > **3 状态 FSM + StandUp Action（RL 控制器无 FIXEDSTAND）**。
-> v0.0.7 已移除 Gazebo，并新增 **Webots R2025a 基础适配**（RL stand-up smoke 已跑通；
-> 见 [docs/webots.md](docs/webots.md)）；其余限制见 [todo.md](todo.md) §8。
+> v0.0.7 已移除 Gazebo，新增 **Webots R2025a 基础适配**（RL stand-up smoke 已跑通；
+> 见 [docs/webots.md](docs/webots.md)），并把 RL 控制器的 **关节数改为配置驱动**
+> （`joints`/`num_of_dofs`，见 [controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)）。
+> 其余限制见 [todo.md](todo.md) §4/§8。
 > 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支 **`main`**。
 > 行为以代码 + [docs/state_machine/README.md](docs/state_machine/README.md) 为准。
@@ -106,7 +108,7 @@ bash scripts/build.sh          # 11 个包（含 rqt_rl_fsm_control、webots_qua
 bash scripts/run_tests.sh -m "not integration"   # 快速静态/契约 17 项（~2 s）
 bash scripts/run_tests.sh                       # 完整 pytest 29 项；需要 WSLg；会自启停 sim/ctrl
 colcon test --packages-select rl_inference rl_quadruped_controller --event-handlers console_direct+
-colcon test-result --verbose                    # 当前 44 tests / 37 gtest cases
+colcon test-result --verbose                    # 当前 45 tests / 38 gtest cases
 bash scripts/run_rl_pipeline_probe.sh           # domain 43；build/rl_pipeline_probe/
 bash scripts/run_random_pose_demo.sh            # 随机摔倒演示；domain 55；WSLg+xdotool
 
@@ -131,12 +133,12 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 - `scripts/build.sh` 用 `--symlink-install`，11 包包含 `rqt_rl_fsm_control` 与
   `webots_quadruped_hardware`，不要漏（Webots ROS 包由 `setup_env.sh` apt 安装；Webots 本体需
   单独安装 R2025a）。
-- 修改 FSM 的最低验证：build + 静态 17 + colcon 44 + probe + Action from FIXEDDOWN/PASSIVE/
+- 修改 FSM 的最低验证：build + 静态 17 + colcon 45 + probe + Action from FIXEDDOWN/PASSIVE/
   RL locomotion + cancel + 强制摔倒阈值循环；涉及 rqt 时实机点一次并保存当前版本截图；
   涉及随机演示时跑 `run_random_pose_demo.sh`。
 - 全量 pytest 29 项（12 项 MuJoCo 集成）当前版本未重跑；改 guide/common 时必须跑全量。
-- 当前基线：11 packages（v0.0.6 验证时 10，v0.0.7 新增 Webots package）/ 44 colcon tests /
-  37 gtest cases（model_manager 7、observation 6、policy_state 4、rl_inference 20）/ 静态 17 /
+- 当前基线：11 packages（v0.0.6 验证时 10，v0.0.7 新增 Webots package）/ 45 colcon tests /
+  38 gtest cases（model_manager 8、observation 6、policy_state 4、rl_inference 20）/ 静态 17 /
   pytest 29 items。v0.0.7 的 Webots 有 `scripts/run_webots_smoke.sh`（headless + RL StandUp →
   locomotion，手工运行，非 pytest/CI 门禁）；静态 17 已含 Webots plugin/xacro 契约。
 
@@ -207,6 +209,12 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
 
 ## 6. 模型与配置的关键事实
 
+- **关节数由配置决定（v0.0.7 动态 DOF）**：controller 初始化参数 `joints` 是唯一来源
+  （`N=joints.size()`）；manifest 的 `num_of_dofs` 必须 == N，`joint_order`/kp/kd/clip/default
+  长度也按 N 校验；`stand_pos` 可省略（manifest 有 `default_dof_pos` 时），`down_pos` 仅 legacy
+  FIXEDDOWN 需要。观测帧/命令/EMA/共享 fixed 状态均为动态 vector；不要再加回 12 常量或
+  `std::array<...,12>`（Go2 只是 N=12 的一个实例）。唯一保留的 3 维/4 元数是 command/IMU
+  物理语义，不是 DOF。
 - `robot_control.yaml`：`policy_models.rl.folder=himloco`、`stand.folder=stand_up`、`down` 未配置。
   - `rl` = 主运动模型：stand_up 稳定后自动切它；换 `policy_models.rl.folder` + 资产，FSM 不变。
   - `stand` = 模型站立（getup）：仅 RL `stand_up` phase；当前是进入 RL/Action/fall recovery 的必需槽。
@@ -243,7 +251,7 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
 - 验证记录格式：`docs/validation/v0.0.6/README.md`（改动摘要、环境、测试计数、时序、截图、
   限制）；历史版本资料只在 git 历史，不在工作树。
 - 改完检查：`git diff --check`、`python3 /tmp/check_all_md_links.py`（若在）、静态测试。
-- 当前基线：11 packages（v0.0.6 为 10，新增 Webots）/ 44 colcon / 37 gtest / 静态 17 / pytest 29 items。
+- 当前基线：11 packages（v0.0.6 为 10，新增 Webots）/ 45 colcon / 38 gtest / 静态 17 / pytest 29 items。
 - **Webots**：写/改 `hardwares/webots_quadruped_hardware`、`xacro/webots_control.xacro` 或
   `WEBOTS=true` 分支时，同步 [docs/webots.md](docs/webots.md)、包 README、`docs/quickstart.md` §8、
   `tests/test_static_config.py` 的 Webots 契约与 todo §8；smoke 步骤见包 README §6。

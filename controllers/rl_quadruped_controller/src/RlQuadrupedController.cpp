@@ -472,6 +472,21 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
         stand_kp_ = auto_declare<double>("stand_kp", stand_kp_);
         stand_kd_ = auto_declare<double>("stand_kd", stand_kd_);
 
+        // Joint count is config-driven: `joints` defines the controller's DOF.
+        // Per-joint poses, when present, must have exactly that many values.
+        if (joint_names_.empty()) {
+            throw std::runtime_error("robot_control.yaml must define a non-empty 'joints' list for the RL controller");
+        }
+        const auto joint_count = joint_names_.size();
+        if (!stand_pos_.empty() && stand_pos_.size() != joint_count) {
+            throw std::runtime_error("stand_pos must contain one value per joint in 'joints' (expected " + std::to_string(joint_count) +
+                                     ", got " + std::to_string(stand_pos_.size()) + ")");
+        }
+        if (!down_pos_.empty() && down_pos_.size() != joint_count) {
+            throw std::runtime_error("down_pos must contain one value per joint in 'joints' (expected " + std::to_string(joint_count) +
+                                     ", got " + std::to_string(down_pos_.size()) + ")");
+        }
+
         // robot_control.yaml policy_models.<slot>.{folder,inference_backend,inference_model}.
         // Every configured slot is loaded once in on_configure; StateRL owns `rl`
         // (locomotion) and `stand` (stand_up phase); FIXEDDOWN may use `down`.
@@ -518,6 +533,10 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
             policy_model_slots_["rl"] = PolicyModelSlot{legacy_folder, "", ""};
         }
 
+        if (policy_model_slots_.find("down") == policy_model_slots_.end() && down_pos_.size() != joint_count) {
+            throw std::runtime_error("down_pos with one value per joint is required when no 'down' policy slot is configured "
+                                     "(used by the legacy FIXEDDOWN PD state)");
+        }
         fall_recovery_enabled_ = auto_declare<bool>("fall_recovery.enabled", fall_recovery_enabled_);
         fall_gravity_z_threshold_ =
             auto_declare<double>("fall_recovery.gravity_z_threshold", fall_gravity_z_threshold_);
@@ -529,6 +548,7 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
 
         get_node()->get_parameter("update_rate", ctrl_interfaces_.frequency_);
         RCLCPP_INFO(get_node()->get_logger(), "Controller Update Rate: %d Hz", ctrl_interfaces_.frequency_);
+        RCLCPP_INFO(get_node()->get_logger(), "RL joints: %zu (num_of_dofs is config-driven; '%s' from robot_control.yaml)", joint_names_.size(), joint_names_.front().c_str());
         RCLCPP_INFO(get_node()->get_logger(),
                     "FSM: 3 states PASSIVE / FIXEDDOWN / RL; stand_up is an internal RL phase "
                     "(slot 'stand') -> locomotion (slot 'rl'); no FIXEDSTAND state");

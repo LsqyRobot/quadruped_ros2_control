@@ -100,6 +100,17 @@ python3 scripts/cpu_monitor.py --duration 30
   未验证。限制/参数见 [webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md) 与
   [todo.md](../todo.md) §8。
 
+## 3.2 v0.0.7 追加：动态关节数（配置驱动）
+
+- 去掉 `kProprioceptiveJointCount` / `kPolicyJointCount` 与 12 元素固定数组；`joints`
+  （`robot_control.yaml`）是关节数唯一来源，manifest `num_of_dofs` 必须等于 `joints.size()`；
+  观测/动作/命令/共享 `StateFixedDown`/`BaseFixedStand` 动态分配。
+- 新增 `test_model_manager` 的 4-DOF 合成 manifest 测试 + `num_of_dofs` 不匹配拒绝；
+  **gtest 38 cases / colcon 45 tests**（model_manager 8、observation 6、policy_state 4、
+  rl_inference 20）；静态 17 passed；Go2 12-DOF MuJoCo probe 与 Webots smoke 复跑通过。
+- 未验证：本轮没有非 12-DOF 的真实机器人端到端运行（只有 4-DOF manifest/映射单测）；轮足/
+  人形/手指的 action/observation 语义、硬件插件与状态机 profile 化仍是开放项（todo §4/§5）。
+
 ## 4. 维护约定
 
 - 改 FSM/Action/模型/硬件接口后：先跑静态 17 → 至少 build + 相关 probe/集成；再更新
@@ -107,4 +118,4 @@ python3 scripts/cpu_monitor.py --duration 30
   （若接口变化）、验证记录与 [../todo.md](../todo.md)。
 - 验证记录只保留当前版本：`docs/validation/v0.0.x/`；旧版本在 git 历史中，不要留在工作树。
 - 新增测试/断言时同步 [tests/README.md](../tests/README.md) 与基线计数；当前基线：
-  11 packages（v0.0.6 为 10，新增 Webots package）/ 44 colcon / 37 gtest / 静态 17 / pytest 29 items。
+  11 packages（v0.0.6 为 10，新增 Webots package）/ 45 colcon / 38 gtest / 静态 17 / pytest 29 items。

@@ -36,7 +36,6 @@
 
 struct CtrlComponent;
 
-using rl_quadruped_controller::kProprioceptiveJointCount;
 using rl_quadruped_controller::ProprioceptiveFrame;
 
 class PolicyState : public FSMState
@@ -75,11 +74,20 @@ protected:
 
   struct CommandState
   {
-    std::array<double, kProprioceptiveJointCount> position{};
-    std::array<double, kProprioceptiveJointCount> velocity{};
-    std::array<double, kProprioceptiveJointCount> torque{};
-    std::array<double, kProprioceptiveJointCount> kp{};
-    std::array<double, kProprioceptiveJointCount> kd{};
+    std::vector<double> position;
+    std::vector<double> velocity;
+    std::vector<double> torque;
+    std::vector<double> kp;
+    std::vector<double> kd;
+
+    void resize(std::size_t n)
+    {
+      position.assign(n, 0.0);
+      velocity.assign(n, 0.0);
+      torque.assign(n, 0.0);
+      kp.assign(n, 0.0);
+      kd.assign(n, 0.0);
+    }
   };
 
   void configureForModel(const std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel>& model);
@@ -115,19 +123,22 @@ protected:
   std::unique_ptr<rl_quadruped_controller::ObservationQueue<rl_quadruped_controller::ProprioceptiveFrame>>
   inference_queue_;
   std::unique_ptr<rl_quadruped_controller::ObservationHistory> history_;
+  // Reused capture buffer; joint vectors are sized from num_dofs_ in configure.
+  rl_quadruped_controller::ProprioceptiveFrame capture_frame_;
 
   // Shared command/action state (controller thread writes commands, inference
   // thread updates them; protected by command_mutex_). last_action_ is in the
   // active model's joint order (same order as the policy's `actions` tensor).
   mutable std::mutex command_mutex_;
+  std::size_t num_dofs_{0};
   CommandState command_;
-  std::array<float, rl_quadruped_controller::kProprioceptiveJointCount> last_action_{};
+  std::vector<float> last_action_;
 
   // Optional first-order action-target EMA (0 < alpha < 1; getup uses 0.6).
   // The filter is re-initialized from the current joint positions on state entry,
   // matching IsaacLab SmoothJointPositionAction's per-episode reset behavior.
   bool action_ema_initialized_{false};
-  std::array<float, rl_quadruped_controller::kProprioceptiveJointCount> action_ema_position_robot_{};
+  std::vector<float> action_ema_position_robot_;
 
   // Stand-up completion detector (STAND_UP phase; only when the model config
   // enables auto_stand_to_rl): continuous ticks with projected gravity z and

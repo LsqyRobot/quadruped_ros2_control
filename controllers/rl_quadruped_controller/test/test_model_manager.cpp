@@ -19,7 +19,6 @@
 
 namespace
 {
-using rl_quadruped_controller::kPolicyJointCount;
 using rl_quadruped_controller::LoadedPolicyModel;
 using rl_quadruped_controller::PolicyModelConfig;
 using rl_quadruped_controller::RLModelManager;
@@ -64,7 +63,7 @@ TEST(PolicyModelConfig, LoadsHimlocoDefaults)
   EXPECT_EQ(config.input_name, "observations");
   EXPECT_EQ(config.output_name, "actions");
   EXPECT_EQ(config.joint_order, kRobotJoints);
-  for (std::size_t i = 0; i < kPolicyJointCount; ++i)
+  for (std::size_t i = 0; i < kRobotJoints.size(); ++i)
   {
     EXPECT_EQ(config.model_to_robot[i], static_cast<int>(i));
     EXPECT_EQ(config.robot_to_model[i], static_cast<int>(i));
@@ -109,10 +108,10 @@ joint_order: [FR_hip_joint, FR_thigh_joint, FR_calf_joint, RL_hip_joint, RL_thig
   EXPECT_EQ(config.robot_to_model[0], 9);
   EXPECT_EQ(config.robot_to_model[3], 0);
 
-  std::array<float, kPolicyJointCount> values{};
+  std::vector<float> values(kRobotJoints.size());
   for (std::size_t i = 0; i < values.size(); ++i) values[i] = static_cast<float>(i);
   const auto robot_order = config.toRobotOrder(values);
-  for (std::size_t m = 0; m < kPolicyJointCount; ++m)
+  for (std::size_t m = 0; m < kRobotJoints.size(); ++m)
   {
     EXPECT_FLOAT_EQ(robot_order[static_cast<std::size_t>(config.model_to_robot[m])], values[m]);
   }
@@ -120,8 +119,7 @@ joint_order: [FR_hip_joint, FR_thigh_joint, FR_calf_joint, RL_hip_joint, RL_thig
   EXPECT_EQ(roundtrip, values);
 
   // Action clip/hip scale are processed in model order: indices 0 and 3 are hips.
-  std::array<float, kPolicyJointCount> raw{};
-  raw.fill(2.0f);
+  std::vector<float> raw(kRobotJoints.size(), 2.0f);
   raw[3] = -2.0f;
   const auto processed = config.clampAndApplyHipScale(raw);
   EXPECT_FLOAT_EQ(processed[0], 0.8f);
@@ -129,7 +127,7 @@ joint_order: [FR_hip_joint, FR_thigh_joint, FR_calf_joint, RL_hip_joint, RL_thig
   EXPECT_FLOAT_EQ(processed[3], -0.8f);
 
   const auto targets = config.targetPositionRobotOrder(processed);
-  for (std::size_t r = 0; r < kPolicyJointCount; ++r)
+  for (std::size_t r = 0; r < kRobotJoints.size(); ++r)
   {
     const std::size_t m = static_cast<std::size_t>(config.robot_to_model[r]);
     const float expected = 0.5f * processed[m] + static_cast<float>(m) * 0.1f;
@@ -138,7 +136,7 @@ joint_order: [FR_hip_joint, FR_thigh_joint, FR_calf_joint, RL_hip_joint, RL_thig
 
   const auto kp = config.kpRobotOrder();
   const auto kd = config.kdRobotOrder();
-  for (std::size_t r = 0; r < kPolicyJointCount; ++r)
+  for (std::size_t r = 0; r < kRobotJoints.size(); ++r)
   {
     const std::size_t m = static_cast<std::size_t>(config.robot_to_model[r]);
     EXPECT_FLOAT_EQ(kp[r], 10.0f + static_cast<float>(m));
@@ -176,9 +174,92 @@ TEST(PolicyModelConfig, RobotLabUsesIsaacSimJointOrderAndDefaultPose)
   const auto default_robot = config.defaultPositionRobotOrder();
   EXPECT_FLOAT_EQ(default_robot[0], 0.0f);   // FL hip
   EXPECT_FLOAT_EQ(default_robot[3], 0.0f);   // FR hip
-  const std::array<float, kPolicyJointCount> zero_actions{};
+  const std::vector<float> zero_actions(kRobotJoints.size(), 0.0f);
   EXPECT_EQ(config.targetPositionRobotOrder(zero_actions), default_robot);
   EXPECT_FLOAT_EQ(config.action_scale, 0.25f);
+}
+
+TEST(PolicyModelConfig, SupportsConfiguredJointCountOtherThanTwelve)
+{
+  const std::vector<std::string> joints = {"joint_a", "joint_b", "joint_c", "joint_d"};
+  // Robot order: a, b, c, d. fallback pose is the canonical-order stand pose.
+  const std::vector<double> fallback = {0.1, 0.2, 0.3, 0.4};
+  const std::string yaml =
+    R"(model_name: "four_dof.pt"
+framework: "isaacgym"
+num_observations: 11
+observations: [commands, dof_pos, actions]
+num_of_dofs: 4
+clip_obs: 100.0
+action_scale: 0.5
+hip_scale_reduction: 0.8
+hip_scale_reduction_indices: [0]
+lin_vel_scale: 2.0
+ang_vel_scale: 0.25
+dof_pos_scale: 1.0
+dof_vel_scale: 0.05
+rl_kp: [10, 11, 12, 13]
+rl_kd: [1, 2, 3, 4]
+joint_order: [joint_c, joint_a, joint_d, joint_b]
+)";
+  const auto dir = makeTempModelDir("four_dof", yaml);
+  const auto config = PolicyModelConfig::load(dir.string(), joints, fallback);
+  EXPECT_EQ(config.num_of_dofs, 4);
+  EXPECT_EQ(config.observation_widths, std::vector<int>({3, 4, 4}));
+  EXPECT_EQ(config.num_observations, 11);
+  EXPECT_EQ(config.model_to_robot, std::vector<int>({2, 0, 3, 1}));
+  EXPECT_EQ(config.robot_to_model, std::vector<int>({1, 3, 0, 2}));
+  // default_dof_pos was omitted, so it must be mapped from the fallback pose:
+  // model order [c, a, d, b] -> [0.3, 0.1, 0.4, 0.2].
+  EXPECT_EQ(config.default_dof_pos, std::vector<float>({0.3f, 0.1f, 0.4f, 0.2f}));
+  EXPECT_EQ(config.defaultPositionRobotOrder(),
+            std::vector<float>({0.1f, 0.2f, 0.3f, 0.4f}));
+
+  std::vector<float> raw = {1.0f, 2.0f, 3.0f, 4.0f};
+  const auto actions = config.clampAndApplyHipScale(raw);
+  EXPECT_FLOAT_EQ(actions[0], 0.8f);  // model index 0 is a hip by manifest
+  const auto targets = config.targetPositionRobotOrder(actions);
+  // robot a <- model 1 (0.5*2.0 + 0.1), b <- model 3 (0.5*4.0 + 0.2),
+  // robot c <- model 0 (0.5*0.8 + 0.3), d <- model 2 (0.5*3.0 + 0.4).
+  EXPECT_FLOAT_EQ(targets[0], 1.1f);
+  EXPECT_FLOAT_EQ(targets[1], 2.2f);
+  EXPECT_FLOAT_EQ(targets[2], 0.7f);
+  EXPECT_FLOAT_EQ(targets[3], 1.9f);
+  const auto roundtrip = config.toModelOrder(targets);
+  ASSERT_EQ(roundtrip.size(), 4u);
+  EXPECT_FLOAT_EQ(roundtrip[0], 0.7f);
+  EXPECT_FLOAT_EQ(roundtrip[1], 1.1f);
+  EXPECT_FLOAT_EQ(roundtrip[2], 1.9f);
+  EXPECT_FLOAT_EQ(roundtrip[3], 2.2f);
+  const auto kp = config.kpRobotOrder();
+  ASSERT_EQ(kp.size(), 4u);
+  EXPECT_FLOAT_EQ(kp[0], 11.0f);
+  EXPECT_FLOAT_EQ(kp[1], 13.0f);
+  EXPECT_FLOAT_EQ(kp[2], 10.0f);
+  EXPECT_FLOAT_EQ(kp[3], 12.0f);
+  const auto kd = config.kdRobotOrder();
+  ASSERT_EQ(kd.size(), 4u);
+  EXPECT_FLOAT_EQ(kd[0], 2.0f);
+  EXPECT_FLOAT_EQ(kd[1], 4.0f);
+  EXPECT_FLOAT_EQ(kd[2], 1.0f);
+  EXPECT_FLOAT_EQ(kd[3], 3.0f);
+  std::filesystem::remove_all(dir);
+
+  // The same 4-joint controller must reject a manifest built for 12 joints.
+  std::string wrong_yaml = yaml;
+  wrong_yaml.replace(wrong_yaml.find("num_of_dofs: 4"), std::string("num_of_dofs: 4").size(), "num_of_dofs: 12");
+  const auto wrong_dir = makeTempModelDir("four_dof_wrong_count", wrong_yaml);
+  try
+  {
+    (void)PolicyModelConfig::load(wrong_dir.string(), joints, fallback);
+    FAIL() << "expected num_of_dofs mismatch to be rejected";
+  }
+  catch (const std::runtime_error& e)
+  {
+    EXPECT_NE(std::string(e.what()).find("num_of_dofs=12"), std::string::npos);
+    EXPECT_NE(std::string(e.what()).find("4 robot joints"), std::string::npos);
+  }
+  std::filesystem::remove_all(wrong_dir);
 }
 
 TEST(PolicyModelConfig, RejectsMissingBaseLinearVelocitySource)

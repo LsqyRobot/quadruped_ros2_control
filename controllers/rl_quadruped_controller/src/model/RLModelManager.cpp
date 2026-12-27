@@ -135,13 +135,16 @@ RLModelManager::RLModelManager(std::filesystem::path models_root,
     default_inference_model_(std::move(default_inference_model)),
     slots_(std::move(slots))
 {
-  if (robot_joint_names_.size() != kPolicyJointCount)
+  if (robot_joint_names_.empty())
   {
-    throw std::runtime_error("RLModelManager: expected 12 robot joint names");
+    throw std::runtime_error("RLModelManager: at least one robot joint name is required");
   }
-  if (fallback_default_joint_position_.size() != kPolicyJointCount)
+  if (!fallback_default_joint_position_.empty() &&
+      fallback_default_joint_position_.size() != robot_joint_names_.size())
   {
-    throw std::runtime_error("RLModelManager: expected 12 fallback default joint positions");
+    throw std::runtime_error(
+      "RLModelManager: fallback default joint positions must contain one value per "
+      "configured robot joint");
   }
   if (!std::filesystem::is_directory(models_root_))
   {

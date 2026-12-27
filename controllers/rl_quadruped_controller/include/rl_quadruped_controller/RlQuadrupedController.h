@@ -110,10 +110,12 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     std::string imu_name_;
     std::vector<std::string> imu_interface_types_;
 
-    // FL FR RL RR; canonical robot joint order
-    std::vector<double> stand_pos_ = {0.0, 0.67, -1.3, 0.0, 0.67, -1.3, 0.0, 0.67, -1.3, 0.0, 0.67, -1.3};
-
-    std::vector<double> down_pos_ = {0.0, 1.3, -2.4, 0.0, 1.3, -2.4, 0.0, 1.3, -2.4, 0.0, 1.3, -2.4};
+    // Per-joint target poses are provided by robot_control.yaml and validated
+    // against `joints` (length is config-driven; no fixed 12-DOF default).
+    // stand_pos is also the fallback default pose for manifests without
+    // default_dof_pos; down_pos is needed only by the legacy FIXEDDOWN PD path.
+    std::vector<double> stand_pos_;
+    std::vector<double> down_pos_;
 
     double stand_kp_ = 80.0;
     double stand_kd_ = 3.5;

@@ -24,7 +24,7 @@
 | 看当前实测 | [v0.0.6 验证记录](docs/validation/v0.0.6/README.md) | Action、rqt、自动恢复、随机摔倒演示、测试计数与限制 |
 | 了解环境/架构/边界 | [系统架构](docs/architecture.md) | 版本环境、两套 DDS、数据流、策略槽位、能力边界、模块地图 |
 | 排错 | [Troubleshooting](docs/troubleshooting.md) | ROS/Conan/spawner/DDS/rqt/WSLg/随机演示/guide 限制 |
-| 看测试断言 | [tests/README.md](tests/README.md) | 29 项 pytest、37 gtest cases、断言清单、产物 |
+| 看测试断言 | [tests/README.md](tests/README.md) | 29 项 pytest、38 gtest cases、断言清单、产物 |
 | 看 Conan 细节 | [conan/README.md](conan/README.md) | recipes/consumer/lock/toolchain 与集成 |
 | 看未完成项/接手 | [todo.md](todo.md) · [AGENTS.md](AGENTS.md) | 未验收项与风险；当前状态/命令/代码地图 |
 
@@ -118,6 +118,11 @@ bash scripts/run_webots_smoke.sh      # 自动 headless smoke（也可 ros2 laun
 - **Webots R2025a 基础适配（v0.0.7）**：`webots_quadruped_hardware/WebotsGo2System` + launch；
   headless 下 3 控制器 active，PASSIVE → StandUp → RL locomotion 成功（gz −1.0、err≈0.174 rad）。
   只做了这一步 smoke；guide/速度/摔倒恢复/随机演示/GUI 未在 Webots 验证。Gazebo 已移除。
+- **配置驱动关节数（v0.0.7）**：RL 控制器的 `joints` 是关节数唯一来源，manifest
+  `num_of_dofs` 必须等于 `joints.size()`；观测/动作/命令与共享 fixed 状态按 N 动态分配，
+  不再写死 12（Go2 仍为 N=12，MuJoCo probe/Webots smoke 回归通过；4-DOF manifest 单测）。
+  状态机 profile/配置化仍是设计稿，见
+  [docs/embodiment_profile.md](docs/embodiment_profile.md)。
 - 独立 guide 控制器（FIXEDSTAND/TROTTING 等）仍保留；与 RL FSM 互不混用；OCS2/AS2-W/
   多技能 FSM 仍为待办，见 [todo.md](todo.md)。
 
