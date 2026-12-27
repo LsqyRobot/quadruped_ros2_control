@@ -186,7 +186,7 @@
   页面支持一键翻身站立（状态驱动 PASSIVE→FIXEDDOWN→stand_up→RL）、阻尼、趴下、进入 RL、
   停止/取消宏、RL 速度 ly/lx/rx 与停止。MuJoCo 实机点击一键站立通过（日志
   passive→fixed down→fixed stand→rl，页面状态同步）；`rqt_gui --list-plugins` 发现插件；
-  截图 `docs/validation/v0.0.5/rqt_rl_fsm_control.png`。阻尼/趴下/进入 RL/速度各按钮的
+  旧截图已从工作树移除（git 历史 `06b0906` 可取）。阻尼/趴下/进入 RL/速度各按钮的
   逐按钮实机点测与手柄连续输入尚未做。
 - [ ] **更全面验收**：尚未在 MuJoCo 复现任意倾倒/侧翻/楼梯/慢速平稳性；未有 base height/
   足端接触观测（自动交接/摔倒检测用 gravity + 默认姿态误差近似，是训练成功门的可观测

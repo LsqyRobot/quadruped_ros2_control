@@ -50,6 +50,10 @@ v0.0.6 本轮新增
   **根 README 顶部嵌入 GIF 预览 + MP4 链接**，state_machine §8.1 / validation §6 记录方法、
   表格与限制。注意：是 keyframe 姿态注入，不是物理推倒；MuJoCo hinge 实际角 = qpos − ref，
   不能用 joint `ref` 设置初始角（已踩坑，最终用 keyframe qpos + GUI `Load key`）。
+- **历史媒体清理**：按用户要求，工作树不保留历史版本的视频/图片：删除 `docs/images/` 下
+  v0.0.1 的 4 张截图和 `docs/validation/v0.0.5/` 的演示 mp4、contact sheet、rqt 截图；
+  这些文件可从清理前最后包含它们的 git 提交 `06b0906` 找回（文档里写明 `git show` 方法）。
+  保留当前 v0.0.6 验证媒体、当前状态机 Excalidraw/PNG 与 `.images`/模型纹理等功能资产。
 - **状态机文档 + Excalidraw 图 v0.0.6 重绘**：`docs/state_machine/README.md`（3 状态、
   command 表、Action 路径/门限、摔倒恢复、时序、已知问题、重绘说明）+ 3 张新图
   `go2_rl_fsm_overview` / `go2_rl_standup_entry` / `go2_rl_standup_action`
@@ -89,13 +93,13 @@ v0.0.5 本轮新增（历史设计，已合并到 main@5513e48；含已删除的
   （std_msgs/String，on_activate + 切换 + 5Hz，transient_local）。页面「一键翻身站立」按状态
   自动执行 PASSIVE→FIXEDDOWN→FIXEDSTAND(stand_up)→RL(himloco)，另有阻尼/趴下/进入 RL/停止宏
   和 RL 速度 ly/lx/rx。MuJoCo 实机点击测试通过（日志 passive→down→stand→rl，页面状态同步 RL；
-  截图 `docs/validation/v0.0.5/rqt_rl_fsm_control.png`）；`rqt_gui --list-plugins` 可发现插件。
+  旧截图已从工作树移除，git 历史 `06b0906` 可取）；`rqt_gui --list-plugins` 可发现插件。
 - 验证：Build 10 packages、43 colcon tests（gtest cases 36：model_manager 7 / policy_state 3 /
   observation 6 / rl_inference 20）、静态 17；默认 probe 实测 configured slots
   `[rl=himloco, stand=stand_up]`、fixed down(PD)→fixed stand(getup)→自动 RL；getup 阶段
   500/50 Hz 推理；监控关节平均误差 ~0.6→~0.09 rad、gz≈−1.0；ONNX 默认与 pytorch/mnn
-  类型选择均已实跑。演示录屏：`docs/validation/v0.0.5/go2_getup_standup_demo.mp4`
-  （12.87 s，MuJoCo WSLg GUI 实际抓帧；contact sheet 同目录）。
+  类型选择均已实跑。旧演示录屏/contact sheet（12.87 s，MuJoCo WSLg GUI 实际抓帧）已从工作树
+  移除，git 历史 `06b0906` 可取。
 
 - 导入官方 Unitree AS2-W 描述：`unitree_ros` `robots/as2w_description` commit `be7cab1`
   （as2w.urdf + 18 STL + BSD-3 license，共 16 驱动关节 12 腿 + 4 轮，26.0kg）；

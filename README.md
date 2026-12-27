@@ -90,12 +90,9 @@
 > 详细实测见 [`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)，
 > Conan 专项说明见 [`conan/README.md`](conan/README.md)。
 
-<p align="center">
-  <img src="docs/images/v0.0.1-01-passive.webp" width="32%" alt="Go2 PASSIVE">
-  <img src="docs/images/v0.0.1-02-fixed-stand.webp" width="32%" alt="Go2 FIXEDSTAND">
-  <img src="docs/images/v0.0.1-03-trotting.webp" width="32%" alt="Go2 TROTTING">
-</p>
-<p align="center"><sub>v0.0.1 既有截图（WSLg，2026-12-25）；v0.0.2 升级 MuJoCo 4.2.0 后未重新截图，界面/模型一致</sub></p>
+> v0.0.1 的历史截图已从工作树移除（仓库只保留当前版本的验证视频/图）；
+> 需要时用 git 历史找回：`git show 06b0906:docs/images/<文件名>`（06b0906 是清理前最后
+> 包含这些历史媒体的提交；v0.0.1 验证记录仍保留文字）。
 
 ## 0. v0.0.3 本轮迭代（单命令启动 / RL 观测与推理抽象 / 500 Hz 统一）
 
@@ -351,7 +348,7 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   plugin.xml）+ `scripts/run_rqt_control.sh`；控制器新增 `/rl_quadruped_controller/fsm_state`
   （std_msgs/String，切换+5Hz，transient_local）反馈。页面按钮/状态驱动宏实现一键
   PASSIVE→FIXEDDOWN→stand_up→RL，另有阻尼/趴下/进入 RL/速度；MuJoCo 实机点击「一键翻身站立」
-  后日志 passive→down→stand→rl 全链路通过（截图见 `docs/validation/v0.0.5/rqt_rl_fsm_control.png`）。
+  后日志 passive→down→stand→rl 全链路通过（旧截图已从工作树移除，git 历史 `06b0906` 可取）。
   build.sh 现构建 10 包。
 - 待办：AS2-W 16-DOF 轮足接口、MuJoCo 模型、AS2 `unitree_hg` 硬件接口、多技能 FSM、
   down/慢速平稳/任意倾倒与真机验收（详见 todo.md）。
@@ -893,7 +890,6 @@ conan/                                  Conan 2 recipes / consumer / lock / prof
 docs/validation/v0.0.1/                 历史验收（MuJoCo 3.3.3）
 docs/validation/v0.0.2/                 v0.0.2 验收摘要、pytest/verify/Conan 日志、测量
 docs/validation/v0.0.3/                 v0.0.3 验收：单命令 launch、RL pipeline、500 Hz、gtest 日志
-docs/images/                            实测截图（v0.0.1）
 ```
 
 `source scripts/env.sh` 支持 bash 与 zsh：设置 ROS2 + 工作区 + FastDDS、`DISPLAY`

@@ -86,8 +86,8 @@ RViz、以及控制栈在测试结束时仍存活。全部检查均为 PASS（`s
 结果：
 
 - `rviz2` 进程正常启动，OpenGL 版本 4.1；`robot_state_publisher` + 3 个控制器 active。
-  截图为 [`docs/images/v0.0.1-04-rviz-fixed-stand.png`](../../images/v0.0.1-04-rviz-fixed-stand.png)，
-  可见 Go2 站立姿态（Fixed Frame = `base`）。日志见 `manual_control_rviz.log`。
+  当时截图是 `docs/images/v0.0.1-04-rviz-fixed-stand.png`（已从工作树移除，git 历史
+  `06b0906` 可取），可见 Go2 站立姿态（Fixed Frame = `base`）。日志见 `manual_control_rviz.log`。
 - 用伪终端驱动**真实的 `keyboard_input` 节点**（不是直接伪造控制话题）发送按键：
   `2` → 3 s → `2` → 3 s → `4` → 1 s → `w × 10` → 2.5 s → 空格 → 0.8 s → `2` → 2.8 s。
   实际日志中 FSM 依次切换：
@@ -98,18 +98,17 @@ RViz、以及控制栈在测试结束时仍存活。全部检查均为 PASS（`s
   - after：`[+0.620, +0.024, +0.390]` m（见 `manual_odom_after.log`）
   - 对应前进位移约 **0.700 m**，停止后高度 0.390 m。
 
-## 4. 截屏
+## 4. 截屏（历史媒体已移除）
 
-截图取自 Windows 侧 WSLg 窗口（CUA 截屏），因为 WSLg 的 XWayland 下用 `xwd`/`scrot`
-抓 X root 对 GL 帧缓冲会得到黑图（不是窗口没显示）。更多图片在
-[`docs/images/`](../../images/)。
-
-| 阶段 | 截图 |
-|---|---|
-| 初始 PASSIVE（待机姿态） | ![PASSIVE](../../images/v0.0.1-01-passive.webp) |
-| FIXEDSTAND（站立） | ![FIXEDSTAND](../../images/v0.0.1-02-fixed-stand.webp) |
-| TROTTING（小跑步态中） | ![TROTTING](../../images/v0.0.1-03-trotting.webp) |
-| RViz2 默认启动（站立） | ![RViz](../../images/v0.0.1-04-rviz-fixed-stand.png) |
+当时截图取自 Windows 侧 WSLg 窗口（CUA 截屏），因为 WSLg 的 XWayland 下用 `xwd`/`scrot`
+抓 X root 对 GL 帧缓冲会得到黑图（不是窗口没显示）。**这些 v0.0.1 历史截图已从当前
+工作树移除**（仓库只保留当前版本验证媒体）；需要时用
+`git show 06b0906:docs/images/<文件名>` 从 git 历史找回（06b0906 是清理前最后包含
+它们的提交）：
+- `v0.0.1-01-passive.webp`（初始 PASSIVE）
+- `v0.0.1-02-fixed-stand.webp`（FIXEDSTAND）
+- `v0.0.1-03-trotting.webp`（TROTTING）
+- `v0.0.1-04-rviz-fixed-stand.png`（RViz2 默认启动）
 
 ## 5. 环境备注与限制
 

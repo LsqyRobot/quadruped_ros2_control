@@ -374,8 +374,8 @@ from RL locomotion 先 0.6 s damping；cancel 回 PASSIVE 并返回 canceled；�
 通过；rqt 点击 StandUp 按钮实机成功；随机摔倒姿态演示 3/3（公开视频）+ 8 个补充 keyframe
 样本全部成功（11/11，默认门限）。完整记录：
 [`docs/validation/v0.0.6/README.md`](../../docs/validation/v0.0.6/README.md)。
-v0.0.5 演示录屏（旧 4 状态设计，历史）：
-[`docs/validation/v0.0.5/go2_getup_standup_demo.mp4`](../../docs/validation/v0.0.5/go2_getup_standup_demo.mp4)。
+v0.0.5 演示录屏（旧 4 状态设计，历史）已从工作树移除；需要时用
+`git show 06b0906:docs/validation/v0.0.5/go2_getup_standup_demo.mp4` 从 git 历史找回。
 
 未验收/限制（v0.0.6）：`down` 仍为旧 PD；随机 keyframe 姿态演示 11/11 成功，但真实随机
 推倒/任意极端姿态/楼梯/慢速平稳/真机未验证；stand_up gate 只用 gravity + 默认姿态（无高度/

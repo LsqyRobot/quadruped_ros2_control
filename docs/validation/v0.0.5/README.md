@@ -4,7 +4,8 @@
 > v0.0.6 已按用户要求删除 FIXEDSTAND，改为 **3 状态 FSM（PASSIVE / FIXEDDOWN / RL）+ StandUp
 > Action + RL 内部 stand_up → locomotion phase**；当前状态机与图见
 > [docs/state_machine/README.md](../../state_machine/README.md)，当前实测见
-> [docs/validation/v0.0.6/README.md](../v0.0.6/README.md)。本页的视频/旧截图作为历史演示保留。
+> [docs/validation/v0.0.6/README.md](../v0.0.6/README.md)。本页的文字记录保留；视频/旧截图
+> 已按“工作树不保留历史媒体”的约定移除（git 历史 `06b0906` 可取，见下）。
 
 
 - 日期：2026-12-26（Asia/Shanghai）
@@ -13,16 +14,22 @@
 - 环境：WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 + unitree_mujoco（WSLg 窗口）
   + `rl_quadruped_controller`（默认 ONNX backend）
 
-## 演示视频
+## 演示视频（历史媒体已移除）
 
-- **[go2_getup_standup_demo.mp4](go2_getup_standup_demo.mp4)** — 1782×1056，12.43 fps，
-  12.87 s，约 1.4 MB（ffmpeg libx264，crf 20）。
-- [go2_getup_standup_contact_sheet.jpg](go2_getup_standup_contact_sheet.jpg) — 每 0.5 s
-  一帧的 5×5 contact sheet。
-
-视频是 WSLg 上 MuJoCo GUI 窗口的实际录屏（Windows 侧窗口抓取），不是只画曲线/示意。
-画面从 fixed down 后趴地开始；随后 stand_up 翻身起立；自动切到 RL（himloco）后收到
-`ly=0.15` 的前进指令并行走。
+> 为保持仓库不保留历史视频/图片，v0.0.5 的以下媒体已从工作树移除；需要时用 git 历史
+> 提交 `06b0906`（清理前最后包含它们的提交）找回，例如：
+>
+> ```bash
+> git show 06b0906:docs/validation/v0.0.5/go2_getup_standup_demo.mp4 > /tmp/go2_getup_standup_demo.mp4
+> git show 06b0906:docs/validation/v0.0.5/go2_getup_standup_contact_sheet.jpg > /tmp/go2_getup_standup_contact_sheet.jpg
+> git show 06b0906:docs/validation/v0.0.5/rqt_rl_fsm_control.png > /tmp/rqt_rl_fsm_control.png
+> ```
+>
+> 当时规格：`go2_getup_standup_demo.mp4` 1782×1056、12.43 fps、12.87 s、约 1.4 MB；
+> `go2_getup_standup_contact_sheet.jpg` 每 0.5 s 一帧的 5×5 contact sheet。视频是 WSLg 上
+> MuJoCo GUI 窗口的实际录屏（Windows 侧窗口抓取），不是只画曲线/示意。画面从 fixed down
+> 后趴地开始；随后 stand_up 翻身起立；自动切到 RL（himloco）后收到 `ly=0.15` 的前进指令
+> 并行走。
 
 ## 本次 FSM 时序（controller 日志）
 
@@ -56,7 +63,8 @@
 
 ## 无手柄 rqt 控制页（v0.0.5 追加）
 
-![rqt RL FSM Control 页面：一键翻身站立后状态为 RL](/home/lsqy_robot/quadruped_ros2_control/docs/validation/v0.0.5/rqt_rl_fsm_control.png)
+> 旧 rqt 截图已从工作树移除；git 历史 `06b0906` 可取：
+> `git show 06b0906:docs/validation/v0.0.5/rqt_rl_fsm_control.png > /tmp/rqt_rl_fsm_control.png`。
 
 - 启动：`bash scripts/run_rqt_control.sh`（终端 1 保持 RL bringup）；等价于
   `ros2 run rqt_gui rqt_gui -s RlFsmControl`；或 rqt 菜单 Plugins → Robot Control → RL FSM Control。
@@ -80,10 +88,11 @@
 
 ## 边界
 
-- 本视频只覆盖 MuJoCo 中**从固定趴下姿态**翻身起立 → 自动切 himloco → 零到小前进指令；
-  未复现任意倾倒/侧躺/楼梯/障碍，也未做真机验证。
+- 本次演示（原视频，已移除）只覆盖 MuJoCo 中**从固定趴下姿态**翻身起立 → 自动切 himloco
+  → 零到小前进指令；未复现任意倾倒/侧躺/楼梯/障碍，也未做真机验证。
 - 自动交接没有底座高度/足端接触观测，使用 gravity + 默认姿态误差作为训练成功门的
   可观测子集；`down` 仍没有训练模型（旧 PD）。
 - 录制环境：WSLg X11 抓屏会得到黑帧，因此视频由 Windows 侧按 MuJoCo WSLg 窗口
   （`msrdc`，标题 `MuJoCo : go2 scene (Ubuntu-22.04)`）区域抓帧后用 ffmpeg 编码。
-  原始逐帧 / 日志未入库（`.log` 仍被 `.gitignore` 忽略）；此处只保留摘要与视频。
+  原始逐帧 / 日志未入库（`.log` 仍被 `.gitignore` 忽略）；视频也不留在工作树，需要时
+  从 git 历史 `06b0906` 找回。

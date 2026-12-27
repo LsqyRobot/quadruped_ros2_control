@@ -8,8 +8,9 @@
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支是 **`main`**。
 > 当前特性分支：**`v0.0.6`**（基于已合并的 `main@5513e48` = v0.0.5）。最近的大改：
 > `254a7bb` — **RL 控制器 3 状态 FSM + StandUp Action（无 FIXEDSTAND）**；其后追加
-> `AGENTS.md`（`ce920fe`）与 **随机摔倒站立演示**（v0.0.6 视频/GIF + 生成/演示脚本；
-> 见 [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md) §6）。
+> `AGENTS.md`（`ce920fe`）、**随机摔倒站立演示**（v0.0.6 视频/GIF + 生成/演示脚本；
+> 见 [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md) §6）与
+> **历史媒体清理**（旧 v0.0.1/v0.0.5 视频/截图移到 git 历史，当前工作树只留 v0.0.6 媒体）。
 
 ## 0. 接手先读这些（按顺序）
 
@@ -190,6 +191,18 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
 - 随机姿态演示的媒体是用 Windows 端抓 MuJoCo 窗口帧（约 12.4 fps）+ ffmpeg 合成（WSLg
   OpenGL 下 x11grab 黑屏）；`Load key` 也是 WSLg/xdotool 演示工具，**不是产品接口**。演示
   脚本使用独立 `ROS_DOMAIN_ID=55` 并会清理旧 sim/controller，勿与手动 rqt 栈同时运行。
+
+### 仓库媒体约定（用户要求，2026-12-27）
+
+- **工作树只保留当前版本的验证视频/图**：当前是 `docs/validation/v0.0.6/`（rqt 截图、
+  随机摔倒 MP4/GIF/contact sheet）与 `docs/state_machine/diagrams/`（当前 FSM 图）；
+  另有功能/描述包资产（`.images/*` 机器人图、`descriptions/.../meshes` 纹理、模型图等）保留。
+- **不要提交历史版本的验证视频/截图**（v0.0.1 的 `docs/images/*`、v0.0.5 的录屏/截图已移除）。
+  需要时从 git 历史找回：`git show 06b0906:<path>`（06b0906 是清理前最后包含这些历史媒体的
+  提交；不要为此 revert 当前改动 / force push）。后续发版生成新验证媒体后，同样删除上一版
+  媒体并在验证记录写明 git 找回方法。
+- 原始抓帧/日志不入库（`.log`/`.typescript`/`build/` 被忽略）；视频/GIF/contact sheet 作为
+  **当前版本**证据可以入库（注意 GitHub 单图建议 <10 MB；本次 GIF 约 6.6 MB）。
 
 ## 5. 代码地图（优先看哪些文件）
 
