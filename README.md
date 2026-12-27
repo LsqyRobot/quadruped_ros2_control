@@ -147,8 +147,10 @@ bash scripts/run_g1_passive.sh
   ~1.3 m）、无跌倒；`himloco` 资产保留为 legacy/backend 测试，不再默认加载。
 - **PS5 DualSense 手柄（v0.0.8）**：检测到 Windows 的 DualSense（USB `VID_054C&PID_0CE6`）；
   WSL2 不暴露 `/dev/input`，所以新增 Windows 侧 HID 桥 `scripts/ps5_bridge_windows.py` +
-  WSL ROS 节点 `scripts/tools/ps5_control_node.py`（UDP 39876）。**L2+X = StandUp Action
-  站立**，L2+O=PASSIVE、L2+Square=FIXEDDOWN、L2+Triangle=取消站立；左摇杆 vx/vy、右摇杆 X=rz
+  WSL ROS 节点 `scripts/tools/ps5_control_node.py`（UDP 39876）。**一条命令
+  `bash scripts/run_ps5_joystick.sh`** 会自动起 Go2 RL 栈、Windows bridge 和 WSL node
+  （Ctrl+C 全停；`--no-stack`/`--no-bridge`/`--rviz` 可选）。**L2+X = StandUp Action 站立**，
+  L2+O=PASSIVE、L2+Square=FIXEDDOWN、L2+Triangle=取消站立；左摇杆 vx/vy、右摇杆 X=rz
   （标准 body 帧，deadzone 0.25，UDP 超时清零 twist）。详见
   [docs/ps5_control.md](docs/ps5_control.md)。
 - **统一 `/control_input`（v0.0.8）**：`control_input_msgs/msg/Inputs` = `std_msgs/Header

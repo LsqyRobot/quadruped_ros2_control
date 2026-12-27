@@ -286,7 +286,8 @@
 - [x] Windows 检测到 DualSense（USB VID_054C/PID_0CE6）；WSL 无 `/dev/input`/usbipd，新增
   `scripts/ps5_bridge_windows.py`（纯 ctypes HID report 0x01）→ UDP 39876 →
   `scripts/tools/ps5_control_node.py` + `scripts/run_ps5_control.sh`；文档
-  `docs/ps5_control.md`。
+  `docs/ps5_control.md`。**`scripts/run_ps5_joystick.sh` 一键**自动起 RL 栈+Windows 桥+node
+  （Ctrl+C 清理，`--no-stack/--no-bridge/--rviz/--port`），本轮实测启动/清理成功。
 - [x] 映射：**L2+Cross(X)=StandUp Action**；L2+Circle=PASSIVE；L2+Square=FIXEDDOWN；
   L2+Triangle=cancel StandUp；左摇杆 vx/vy、右摇杆 X=rz（标准 body frame；deadzone 0.25；
   vx/vy/rz 最大 0.60/0.40/0.60）；松杆/UDP 0.35s 超时清零 twist。

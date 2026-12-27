@@ -256,7 +256,7 @@ def main():
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     print('PS5 bridge: DualSense VID:%04x PID:%04x -> UDP %s:%d (%.0f Hz)' %
           (args.vid, args.pid, target_ip, args.port, args.hz), flush=True)
-    print('Start on WSL first:  bash scripts/run_ps5_control.sh', flush=True)
+    print('Start on WSL first:  bash scripts/run_ps5_joystick.sh  (or run_ps5_control.sh for split mode)', flush=True)
     print('Mapping: left stick = vx/vy, right stick X = rz; '
           'L2+X = StandUp Action, L2+O = PASSIVE, L2+Square = FIXEDDOWN, L2+Triangle = cancel StandUp', flush=True)
 

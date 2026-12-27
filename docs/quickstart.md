@@ -80,24 +80,22 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
   control_input_msgs/action/StandUp "{}" --feedback
 ```
 
-### PS5 DualSense 手柄（v0.0.8，Windows → WSL）
+### PS5 DualSense 手柄（v0.0.8，一条命令）
 
-WSL2 看不到 Windows 上的 PS5 手柄，所以用 Windows HID 桥 + WSL ROS2 节点：
+WSL2 看不到 Windows 上的 PS5 手柄，用 Windows HID 桥 + WSL ROS2 节点；**一条命令**自动起
+Go2 RL 栈（若未运行）、Windows 桥和 WSL node：
 
 ```bash
-# WSL 终端 2（先按上面起好 RL 栈）；默认 ROS_DOMAIN_ID=0
-bash scripts/run_ps5_control.sh
+cd ~/quadruped_ros2_control
+source scripts/env.sh
+bash scripts/run_ps5_joystick.sh
 ```
 
-```powershell
-# Windows PowerShell（另开一个终端）
-cd \\wsl.localhost\Ubuntu-22.04\home\lsqy_robot\quadruped_ros2_control\scripts
-.\run_ps5_bridge_windows.cmd
-```
-
-**L2 + X = StandUp Action 站立**（与绿色按钮同一个 Action）；L2+O=PASSIVE、L2+Square=FIXEDDOWN、
-L2+Triangle=取消站立；左摇杆= vx/vy、右摇杆 X= rz（标准 body 帧），松开/断联自动清零 twist。
-完整映射、参数与排错见 [ps5_control.md](ps5_control.md)。
+Ctrl+C 一起停 node/bridge/脚本启动的 RL 栈；已有 Go2 RL 栈加 `--no-stack`，只跑 node 加
+`--no-bridge`，带 RViz 加 `--rviz`。**L2 + X = StandUp Action 站立**（与绿色按钮同一个 Action）；
+L2+O=PASSIVE、L2+Square=FIXEDDOWN、L2+Triangle=取消站立；左摇杆=vx/vy、右摇杆 X=rz（标准
+body 帧），松开/断联清零 twist。日志在 `build/ps5_joystick/`；手动分步方式、参数与排错见
+[ps5_control.md](ps5_control.md)。
 
 Action 名称/字段、各状态路由、cancel/command 覆盖、gate 门限见
 [state_machine/README.md](state_machine/README.md)。

@@ -56,7 +56,8 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
   joystick/probe/random demo/verify/harness 都填 `header.stamp`/`frame_id` 并使用 `twist` 字段。
 - **PS5 手柄契约**：`test_ps5_control_contract` 断言 Windows 桥（HID report 0x01 / VID 054C /
   PID 0CE6 / `data[8]` buttons_low）、WSL node（`StandUp.Goal()`、`/rl_quadruped_controller/stand_up`、
-  `L2+X -> StandUp Action goal`、vx=ly / vy=-lx / rz=-rx 映射）和启动脚本/文档存在。
+  `L2+X -> StandUp Action goal`、vx=ly / vy=-lx / rz=-rx 映射）和启动脚本/文档存在（含一键
+  `run_ps5_joystick.sh` 的 `--no-stack/--no-bridge` 与自动启动逻辑）。
   **运行验证**（不在 pytest 内）：实际 Windows HID 读取 + UDP 到 WSL node 已测；MuJoCo 下用
   同格式 UDP 合成 L2+X/摇杆/L2+O，StandUp success、vx=0.6 前向 4 s dx≈1.09 m、PASSIVE 切换通过。
 - **3 状态 + Action 契约**：控制器源码不含 `FSMStateName::FIXEDSTAND`；RL 包无

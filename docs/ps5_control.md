@@ -6,7 +6,39 @@
 > 不依赖 usbipd，也不装第三方 Python 包。手柄控制目标为当前的 RL 控制器
 > (`rl=walk_natural` + `stand=stand_up`，`ROS_DOMAIN_ID` 默认 0)。
 
-## 已经实现的操作
+## 一键启动（推荐）：`run_ps5_joystick.sh`
+
+```bash
+cd ~/quadruped_ros2_control
+source scripts/env.sh
+bash scripts/run_ps5_joystick.sh
+```
+
+默认这一条命令会完成：
+
+1. 检测是否已有 Go2 RL 栈（`rl_quadruped_controller ... mujoco.launch.py` / StandUp Action）；
+   没有就自动启动 **MuJoCo + walk_natural + stand_up**（默认 headless），并等 StandUp Action ready；
+2. 通过 WSL interop 调 Windows PowerShell + Windows Python，自动启动
+   `scripts/ps5_bridge_windows.py`（DualSense HID → UDP 39876，自动取 WSL IP）；
+3. 前台运行 WSL PS5 node（日志实时显示，并写 `build/ps5_joystick/node.log`）。
+   按 **Ctrl+C** 会同时停 node、Windows bridge 以及脚本自己启动的 RL 栈（已运行的旧栈不会动）。
+
+常用选项：
+
+| 选项 | 作用 |
+|---|---|
+| `--no-stack` | 不检测/启动 RL 栈（假设你已经自己起好了 Go2 RL 栈） |
+| `--no-bridge` | 不自动起 Windows bridge（手动运行 `scripts\run_ps5_bridge_windows.cmd`） |
+| `--rviz` | 自动启动 RL 栈时带 RViz（默认 `use_rviz:=false` 无界面） |
+| `--port N` | UDP 端口（默认 39876，同时给 node 和 bridge） |
+| `--vx-max/--vy-max/--rz-max/--deadzone/--timeout/--rate` | 转发给 WSL node，调速度和摇杆参数 |
+
+日志目录：`build/ps5_joystick/{stack,node,bridge}.log`；脚本启动时会打印路径。
+如果自动启动 Windows bridge 失败（例如 WSL interop 找不到 PowerShell），在 Windows 手动运行
+`scripts\run_ps5_bridge_windows.cmd` 即可（加 `--no-bridge` 避免重复尝试）。已有 RL 栈时可加
+`--no-stack`，此时 Ctrl+C 不会停掉你自己的栈。
+
+## 手动分步启动（3 个终端，可选，便于排错）
 
 | 输入 | 动作 |
 |---|---|
@@ -112,10 +144,15 @@ Create/Options/L3/R3，`[10]` PS/Touchpad/Mute。
      z≈0.406–0.407 m，无跌倒；
    - `L2+O` → `L2+O -> PASSIVE (command=1)` → 日志 `Switched from rl to passive`。
    - 节点在 UDP 丢失 >0.35 s 时会解零 twist；合成测试中间隔超过 0.35 s 时确实出现该 warning。
-4. 真实手柄的**空闲 HID 读取 + UDP 到 node** 已验证；**物理按键 L2+X 的按下** 没有在自动测试
+4. 一键脚本 `bash scripts/run_ps5_joystick.sh`（默认模式）实测：自动检测并启动
+   `go2_description + walk_natural + stand_up` 栈、Windows HID bridge（WSL interop →
+   PowerShell → Windows python → UDP）和 WSL node；node 日志 `PS5 bridge connected` /
+   `PS5 control active`；收到 Ctrl+C 后 node、Windows bridge、`ros2_control_node`、
+   `unitree_mujoco` 均被清理（无残留进程）。
+5. 真实手柄的**空闲 HID 读取 + UDP 到 node** 已验证；**物理按键 L2+X 的按下** 没有在自动测试
    中按压（按键状态用合成包验证）。桥的按键字段按上面的 DualSense HID 规范解析；请实际按一次
    L2+X 确认：桥会打印 `buttons=L2,Cross(X)`，node 会打印 `L2+X -> StandUp Action goal`。
-5. 本轮静态契约新增 `test_ps5_control_contract`（脚本/映射常量/启动器/文档存在），
+6. 本轮静态契约新增 `test_ps5_control_contract`（脚本/映射常量/启动器/文档存在），
    20 静态 + 12 集成 = **32 项 pytest**；gtest 仍 45/38。
 
 ## 诊断与限制
@@ -128,7 +165,11 @@ Create/Options/L3/R3，`[10]` PS/Touchpad/Mute。
   压成 0。如果换手柄/漂移更大，调 `--deadzone 0.30`（会损失一点线性范围）或检查手柄。
 - **USB vs 蓝牙**：只验证了 USB 模式（report ID `0x01` / 64 B）；蓝牙报告格式不同，桥会跳过
   非 `0x01` 报告，未测试；若使用蓝牙请先插 USB 或让我再加 BT 解析。
-- **WSL IP 变化**：桥每次启动都会调用 `wsl.exe ... hostname -I` 自动取；不行就 `--host`。
+- **WSL IP 变化**：`run_ps5_joystick.sh` 用 `hostname -I` 取第一个 IP 并通过 `--host` 传给桥；
+  手动桥会自动调 `wsl.exe ... hostname -I`；不行就 `--host`。
+- **自动检测 RL 栈**：脚本先看 `rl_quadruped_controller ... mujoco.launch.py` 进程，再做一次
+  3 s 的 `ros2 action list` 检查；DDS 特别慢时可能误判并尝试另起栈（会报错并提示用
+  `--no-stack`）。已有栈最稳妥是直接 `--no-stack`。
 - **安全**：node 的 UDP 失联只清零 twist，不改变 command（避免误切状态/摔倒）；`L2+O` 才是
   主动 PASSIVE。摇杆值锁存于 controller 的语义不变，桥/NODE 持续发 50 Hz；停止 node/桥后
   最后一条 zero twist 在超时前可能仍有效 0.35 s。无 E-stop 物理按钮映射。

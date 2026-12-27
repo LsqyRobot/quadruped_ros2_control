@@ -526,6 +526,15 @@ def test_ps5_control_contract():
     assert node_path.is_file() and bridge_path.is_file() and doc_path.is_file()
     assert (REPO_ROOT / 'scripts' / 'run_ps5_control.sh').is_file()
     assert (REPO_ROOT / 'scripts' / 'run_ps5_bridge_windows.cmd').is_file()
+    onecmd_path = REPO_ROOT / 'scripts' / 'run_ps5_joystick.sh'
+    assert onecmd_path.is_file()
+    onecmd = onecmd_path.read_text()
+    for needle in ('--no-stack', '--no-bridge', '--rviz', 'mujoco.launch.py',
+                   'StandUp action server ready', 'run_ps5_control.sh',
+                   'ps5_bridge_windows.py', 'WSL_IP', 'cleanup'):
+        assert needle in onecmd, f'run_ps5_joystick.sh missing: {needle}'
+    doc = doc_path.read_text()
+    assert 'run_ps5_joystick.sh' in doc and '--no-stack' in doc and '--no-bridge' in doc
 
     node = node_path.read_text()
     for needle in (

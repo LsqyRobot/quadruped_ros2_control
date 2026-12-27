@@ -13,7 +13,7 @@
 | [keyboard_input](keyboard_input/README.md) | guide 键盘节点：发 `/control_input`；**只用于 guide，RL 不使用** |
 | [joystick_input](joystick_input/README.md) | 手柄输入节点（通用 `/control_input`；当前未验收） |
 | [unitree_joystick_input](unitree_joystick_input/README.md) | Unitree 无线遥控器 → ROS；当前未验收 |
-| [PS5 DualSense 手柄](../docs/ps5_control.md) | Windows HID 桥（`scripts/ps5_bridge_windows.py`）→ UDP → WSL `scripts/run_ps5_control.sh`：L2+X=StandUp，摇杆 vx/vy/rz |
+| [PS5 DualSense 手柄](../docs/ps5_control.md) | 一键 `bash scripts/run_ps5_joystick.sh`（自动起 RL 栈/HID 桥/node）；或手动 Windows HID 桥 + `scripts/run_ps5_control.sh`。L2+X=StandUp，摇杆 vx/vy/rz |
 
 ## 统一输入消息：`/control_input`
 
@@ -104,13 +104,15 @@ L2 + Square    -> FIXEDDOWN / command=2
 L2 + Triangle  -> 取消正在进行的 StandUp goal
 ```
 
-启动：先起 Go2 RL 控制栈（WSL），再 `bash scripts/run_ps5_control.sh`（WSL），
-最后在 Windows 运行 `scripts\run_ps5_bridge_windows.cmd`（或
+**推荐一条命令**：`source scripts/env.sh && bash scripts/run_ps5_joystick.sh` —— 自动检测/启动
+Go2 RL 栈（MuJoCo+walk_natural+stand_up）、Windows DualSense HID bridge（WSL interop）和 WSL
+node；Ctrl+C 一起清理。已有 RL 栈加 `--no-stack`，不自动起桥加 `--no-bridge`，带 RViz 加
+`--rviz`，其它 node 参数可直接追加。手动分步方式（3 个终端）：
+`bash scripts/run_ps5_control.sh` + Windows `scripts\run_ps5_bridge_windows.cmd`（或
 `python \\wsl.localhost\...\scripts\ps5_bridge_windows.py`）。默认 UDP 39876、
 deadzone 0.25、vx/vy/rz 最大 0.60/0.40/0.60；松开摇杆或 UDP 超时 0.35 s 清零 twist。
 L2+X 是边沿触发（按住不重复发），摇杆映射直接使用标准 body 帧（vx/vy/rz）并发布统一
-`Header+command+Twist`。桥的 `--seconds`/`--host`/`--port` 和 node 的
-`--vx-max/--vy-max/--rz-max/--deadzone/--timeout` 可调；详见 docs/ps5_control.md。
+`Header+command+Twist`。详见 docs/ps5_control.md。
 
 ## 反馈与状态话题（输出/观测）
 
