@@ -59,7 +59,8 @@ ros2_control_node / controller_manager（FastDDS）
    ├─ joint_state_broadcaster → /joint_states
    ├─ imu_sensor_broadcaster → /imu_sensor_broadcaster/imu
    └─ robot_state_publisher → /robot_description, /tf
-外部输入：rqt 页 / Action Client / keyboard_input → /control_input（control_input_msgs/Inputs）
+外部输入：rqt 页 / Action Client / keyboard_input → /control_input（control_input_msgs/Inputs：
+  Header(stamp) + command + body Twist；vx=linear.x 前后、vy=linear.y 左右、rz=angular.z 旋转）
 ```
 
 - **Unitree 侧**用 CycloneDDS（`lo`，domain 1）与 `HardwareUnitree` 的

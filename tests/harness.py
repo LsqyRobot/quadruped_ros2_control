@@ -349,19 +349,29 @@ class MujocoStack:
         if self.node is not None:
             self._rclpy.spin_once(self.node, timeout_sec=timeout)
 
-    def _publish(self, command=0, lx=0.0, ly=0.0, rx=0.0, ry=0.0) -> None:
+    def _publish(self, command=0, vx=0.0, vy=0.0, vz=0.0, roll=0.0, pitch=0.0, rz=0.0) -> None:
+        """Publish a unified Inputs message: Header(stamp) + command + body Twist.
+
+        vx=forward, vy=left, vz=up, rz=yaw CCW/left. roll/pitch are only the
+        guide FreeStand debug targets (twist.angular.x / angular.y).
+        """
+        self.msg.header.stamp = self.node.get_clock().now().to_msg()
+        self.msg.header.frame_id = 'base'
         self.msg.command = command
-        self.msg.lx = lx
-        self.msg.ly = ly
-        self.msg.rx = rx
-        self.msg.ry = ry
+        twist = self.msg.twist
+        twist.linear.x = vx
+        twist.linear.y = vy
+        twist.linear.z = vz
+        twist.angular.x = roll
+        twist.angular.y = pitch
+        twist.angular.z = rz
         self.pub.publish(self.msg)
 
-    def send_for(self, seconds: float, command=0, lx=0.0, ly=0.0, rx=0.0, ry=0.0,
-                 rate: float = 50.0) -> None:
+    def send_for(self, seconds: float, command=0, vx=0.0, vy=0.0, vz=0.0,
+                 roll=0.0, pitch=0.0, rz=0.0, rate: float = 50.0) -> None:
         end = time.monotonic() + seconds
         while time.monotonic() < end:
-            self._publish(command, lx, ly, rx, ry)
+            self._publish(command, vx, vy, vz, roll, pitch, rz)
             self._spin(0.005)
             time.sleep(1.0 / rate)
 

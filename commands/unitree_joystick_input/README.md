@@ -34,7 +34,7 @@ ros2 launch unitree_joystick_input joystick.launch.py
 ### 1.2 OCS2 Quadruped Controller
 * Passive Mode: select
 * OCS2 Mode: start
-  * Stance: start 
+  * Stance: start
   * trot: right + X
   * standing trot: right + Y
   * flying_trot: right + B
@@ -44,3 +44,10 @@ ros2 launch unitree_joystick_input joystick.launch.py
 * Fixed Down: start
 * Fixed Stand: start
   * RL Mode: right + X
+
+## 统一 /control_input（v0.0.8）
+
+本节点现在发布 `control_input_msgs/msg/Inputs`：`std_msgs/Header header`（每次发布填
+`header.stamp`，`frame_id="base"`）+ `uint8 command` + `geometry_msgs/Twist twist`。
+标准 body 坐标系：`linear.x=vx` 前后（+前进）、`linear.y=vy` 左右（+左）、
+`angular.z=rz` 旋转（+左转/CCW）。旧的 `lx/ly/rx/ry` 消息字段已删除。

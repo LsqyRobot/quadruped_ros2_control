@@ -20,15 +20,15 @@ KeyboardInput::KeyboardInput() : Node("keyboard_input_node") {
 }
 
 void KeyboardInput::timer_callback() {
+    inputs_.header.stamp = now();
+    inputs_.header.frame_id = "base";
     if (kbhit()) {
         char key = getchar();
         check_command(key);
-        if (inputs_.command == 0) check_value(key);
+        if (inputs_.command == 0)
+            check_value(key);
         else {
-            inputs_.lx = 0;
-            inputs_.ly = 0;
-            inputs_.rx = 0;
-            inputs_.ry = 0;
+            inputs_.twist = control_input_msgs::msg::Inputs{}.twist;
             reset_count_ = 100;
         }
         publisher_->publish(inputs_);
@@ -50,40 +50,37 @@ void KeyboardInput::timer_callback() {
 void KeyboardInput::check_command(const char key) {
     switch (key) {
         case '1':
-            inputs_.command = 1; // L2_B
+            inputs_.command = 1;  // L2_B
             break;
         case '2':
-            inputs_.command = 2; // L2_A
+            inputs_.command = 2;  // L2_A
             break;
         case '3':
-            inputs_.command = 3; // L2_X
+            inputs_.command = 3;  // L2_X
             break;
         case '4':
-            inputs_.command = 4; // L2_Y
+            inputs_.command = 4;  // L2_Y
             break;
         case '5':
-            inputs_.command = 5; // L1_A
+            inputs_.command = 5;  // L1_A
             break;
         case '6':
-            inputs_.command = 6; // L1_B
+            inputs_.command = 6;  // L1_B
             break;
         case '7':
-            inputs_.command = 7; // L1_X
+            inputs_.command = 7;  // L1_X
             break;
         case '8':
-            inputs_.command = 8; // L1_Y
+            inputs_.command = 8;  // L1_Y
             break;
         case '9':
             inputs_.command = 9;
             break;
         case '0':
             inputs_.command = 10;
-        break;
+            break;
         case ' ':
-            inputs_.lx = 0;
-            inputs_.ly = 0;
-            inputs_.rx = 0;
-            inputs_.ry = 0;
+            inputs_.twist = control_input_msgs::msg::Inputs{}.twist;
             inputs_.command = 0;
             break;
         default:
@@ -93,39 +90,46 @@ void KeyboardInput::check_command(const char key) {
 }
 
 void KeyboardInput::check_value(char key) {
+    // Standard body frame: W/S vx (and FreeStand pitch target), A/D vy (and
+    // FreeStand roll target), J/L rz (J left/CCW, L right/CW), I/K height.
+    auto& twist = inputs_.twist;
     switch (key) {
         case 'w':
         case 'W':
-            inputs_.ly = min<float>(inputs_.ly + sensitivity_left_, 1.0);
+            twist.linear.x = min<float>(twist.linear.x + sensitivity_left_, 1.0);
+            twist.angular.y = min<float>(twist.angular.y + sensitivity_left_, 1.0);
             break;
         case 's':
         case 'S':
-            inputs_.ly = max<float>(inputs_.ly - sensitivity_left_, -1.0);
+            twist.linear.x = max<float>(twist.linear.x - sensitivity_left_, -1.0);
+            twist.angular.y = max<float>(twist.angular.y - sensitivity_left_, -1.0);
             break;
         case 'd':
         case 'D':
-            inputs_.lx = min<float>(inputs_.lx + sensitivity_left_, 1.0);
+            twist.linear.y = max<float>(twist.linear.y - sensitivity_left_, -1.0);
+            twist.angular.x = min<float>(twist.angular.x + sensitivity_left_, 1.0);
             break;
         case 'a':
         case 'A':
-            inputs_.lx = max<float>(inputs_.lx - sensitivity_left_, -1.0);
+            twist.linear.y = min<float>(twist.linear.y + sensitivity_left_, 1.0);
+            twist.angular.x = max<float>(twist.angular.x - sensitivity_left_, -1.0);
             break;
 
         case 'i':
         case 'I':
-            inputs_.ry = min<float>(inputs_.ry + sensitivity_right_, 1.0);
+            twist.linear.z = min<float>(twist.linear.z + sensitivity_right_, 1.0);
             break;
         case 'k':
         case 'K':
-            inputs_.ry = max<float>(inputs_.ry - sensitivity_right_, -1.0);
+            twist.linear.z = max<float>(twist.linear.z - sensitivity_right_, -1.0);
             break;
         case 'l':
         case 'L':
-            inputs_.rx = min<float>(inputs_.rx + sensitivity_right_, 1.0);
+            twist.angular.z = max<float>(twist.angular.z - sensitivity_right_, -1.0);
             break;
         case 'j':
         case 'J':
-            inputs_.rx = max<float>(inputs_.rx - sensitivity_right_, -1.0);
+            twist.angular.z = min<float>(twist.angular.z + sensitivity_right_, 1.0);
             break;
         default:
             break;
@@ -140,8 +144,7 @@ bool KeyboardInput::kbhit() {
     return select(STDIN_FILENO + 1, &fds, NULL, NULL, &tv);
 }
 
-
-int main(int argc, char *argv[]) {
+int main(int argc, char* argv[]) {
     rclcpp::init(argc, argv);
     auto node = std::make_shared<KeyboardInput>();
     spin(node);

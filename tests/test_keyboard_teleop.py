@@ -57,7 +57,7 @@ def test_10_keyboard_input_teleop(stack: MujocoStack):
         time.sleep(3.0)             # FIXEDDOWN -> FIXEDSTAND
         _send(proc, '4')
         time.sleep(1.0)             # FIXEDSTAND -> TROTTING
-        for _ in range(10):         # W x 10 -> ly = 0.5
+        for _ in range(10):         # W x 10 -> vx = 0.5
             _send(proc, 'w', 0.10)
         time.sleep(2.5)             # forward trot
         _send(proc, ' ')

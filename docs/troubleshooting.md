@@ -69,7 +69,7 @@ keyframe 0 中（因为 hinge 实际角度是 `qpos − ref`，不能用 joint `
 [validation/v0.0.6/README.md](validation/v0.0.6/README.md) §6.3。
 
 **Guide 键盘转向死区 / 长时 TROTTING / 速度锁存**
-`|rx| ≲ 0.4` 时 guide 可能不转向；长时大输入 TROTTING 已知偶发失稳；键盘速度锁存，空格清零；
+`|rz| ≲ 0.4` 时 guide 可能不转向；长时大输入 TROTTING 已知偶发失稳；键盘速度锁存，空格清零；
 详见 [../todo.md](../todo.md) 与 [../tests/README.md](../tests/README.md)。
 
 **Webots 启动失败 / 找不到 `webots` / external controller 连不上**

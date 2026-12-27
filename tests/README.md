@@ -1,6 +1,6 @@
 # 测试套件
 
-从仓库根目录通过 `scripts/run_tests.sh` 运行 pytest：**30 项 = 18 项静态/契约 + 12 项 MuJoCo
+从仓库根目录通过 `scripts/run_tests.sh` 运行 pytest：**31 项 = 19 项静态/契约 + 12 项 MuJoCo
 4.2.0 集成**（集成需要 WSLg）。另有两包 C++ gtest（**38 cases / colcon 45 tests**）。
 
 默认关节/腿顺序为 **FL, FR, RL, RR**。静态测试断言 xacro、`ros2_control` 接口、guide
@@ -26,12 +26,12 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
 |---|---|
 | `conftest.py` | 会话级 `stack` fixture：一次性启动/停止 MuJoCo 4.2.0 + 控制栈；失败清理 |
 | `harness.py` | `MujocoStack`：启停、`control_executor=single|multi`、`/control_input` 发布、`/joint_states`/IMU 采样、FSM 日志解析、`rt/sportmodestate` 只读探针、安全复位/重启、measurements |
-| `test_static_config.py` | 17 项：xacro/URDF、hardware 接口/传感器、controller_manager 与 guide 参数、IMU broadcaster、plugin XML、launch 参数、MuJoCo 4.2.0、外部 Go2 配置、4.2.0 patch；以及 RL/状态机/rqt 契约（见下） |
+| `test_static_config.py` | 19 项：xacro/URDF、hardware 接口/传感器、controller_manager 与 guide 参数、IMU broadcaster、plugin XML、launch 参数、MuJoCo 4.2.0、外部 Go2 配置、4.2.0 patch；以及 RL/状态机/rqt/统一控制输入契约（见下） |
 | `test_mujoco_e2e.py` | 9 个测试函数（11 收集项）：PASSIVE→FIXEDDOWN→FIXEDSTAND、FREE STAND、SWING TEST、BALANCE TEST、TROTTING 前进/后退/侧移×2/转向×2；含启动/版本/接口/话题频率、默认 SingleThreadedExecutor 与接口顺序 |
 | `test_keyboard_teleop.py` | 真实 `keyboard_input` 节点经伪终端：`2,2,4,W×10,Space,2`，验证 FSM 与前进位移 |
 | `../pytest.ini` | `testpaths`、Markers（`integration`） |
 
-## 静态 / 契约断言（`test_static_config.py`，17 项）
+## 静态 / 契约断言（`test_static_config.py`，19 项）
 
 - Go2 xacro/URDF 关节与 link（默认 FL, FR, RL, RR）、12 关节 hardware 命令/状态接口与
   IMU/足力/里程计传感器接口、guide 参数（`joints`/`down_pos`/`feet_names`/`foot_force` 顺序）、
@@ -49,6 +49,11 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
   joints`、类型分组 `joint_order`、42 维/term 历史、`action_scale=0.5`、EMA 0.6、
   `auto_stand_to_rl=true`；`fall_recovery` 默认 enabled=true / gz=-0.5 / hold=0.4 /
   damping=0.6。
+- **统一控制输入契约**：`test_unified_control_input_contract` 断言 `Inputs.msg` 精确为
+  `std_msgs/Header header` + `uint8 command` + `geometry_msgs/Twist twist`（旧 `lx/ly/rx/ry`
+  字段不存在）、CMake/package 依赖 `std_msgs`+`geometry_msgs`、RL `PolicyState.cpp` 直接读取
+  `twist.linear.x/y` + `twist.angular.z`（无轴翻转），以及 rqt/keyboard/joystick/unitree
+  joystick/probe/random demo/verify/harness 都填 `header.stamp`/`frame_id` 并使用 `twist` 字段。
 - **3 状态 + Action 契约**：控制器源码不含 `FSMStateName::FIXEDSTAND`；RL 包无
   `StateFixedStand.{h,cpp}` 且有 `StateRL.cpp`；`/rl_quadruped_controller/stand_up` action
   server 与 `/rl_quadruped_controller/rl_phase` 发布；`control_input_msgs/action/StandUp.action`
@@ -73,12 +78,18 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
 - **模式**：`/control_input` 发 FSM 命令，等待 `unitree_guide_controller` 日志
   `Switched from ... to ...`；对照 `/joint_states` 12 关节姿态/速度、IMU rpy、odometry 位移与
   高度。每次开始前 `ensure_fixed_stand()`，结束后回 FIXEDSTAND。
-- **TROT 方向**：记录 `rt/sportmodestate` 位姿/IMU yaw 作参考，TROTTING 下发 `ly=±0.25`
-  （3 s）、`lx=±0.35`（1.8 s）、`rx=±0.45`（1.2 s），检查位移（初始 body frame）、yaw 响应
+- **TROT 方向**：记录 `rt/sportmodestate` 位姿/IMU yaw 作参考，TROTTING 下发标准 body twist
+  `vx=±0.25`（3 s）、`vy=±0.35`（1.8 s，+左）、`rz=±0.45`（1.2 s，+逆时针），检查位移
+  （初始 body frame）、yaw 响应
   符号、平均关节速度、高度/倾角；随后 `command=2` 回 FIXEDSTAND。
-- **安全包络**：`rx` 需 >~0.4 才越过步态转向死区；长时/高速转向和侧移偶发失稳，所以测试用
+- **安全包络**：`rz` 需 >~0.4 才越过步态转向死区；长时/高速转向和侧移偶发失稳，所以测试用
   已验证包络。**六个 trot 方向测试各自 `stack.restart()`**（全新仿真 + 控制器），日志为
   `control_runN.log` / `mujoco_runN.log`。这不证明任意输入/连续运动稳定（见 `../todo.md`）。
+- **v0.0.8 统一输入后的集成回归（2026-12-27）**：`test_mujoco_e2e.py` 11/11（guide 前进/后退/
+  侧移×2/转向×2 + FreeStand/SwingTest/BalanceTest + 启动/固定站）与
+  `test_keyboard_teleop.py` 1/1 均通过；此时 `/control_input` 已是 Header+command+标准
+  body Twist（vx/vy/vz/rz），旧 lx/ly/rx 映射已删除。rqt GUI 点击未重测（其发布字段由上述静态
+  契约检查）；OCS2 未运行（optional 未验收模块）。
 - **RL 当前端到端**不在 pytest 内：由 `scripts/run_rl_pipeline_probe.sh`（Action 流程，500/50 Hz）
   与 `docs/validation/v0.0.6/` 记录；随机摔倒演示由 `scripts/run_random_pose_demo.sh`；
   Webots R2025a 的 RL stand-up smoke 由 `scripts/run_webots_smoke.sh` 手工验证（v0.0.7，非 pytest）。

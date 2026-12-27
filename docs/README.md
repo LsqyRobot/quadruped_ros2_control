@@ -35,7 +35,7 @@
 |---|---|
 | [当前验证记录（v0.0.6）](validation/v0.0.6/README.md) | Action/rqt/自动恢复/随机摔倒演示、测试计数、完整实测与限制 |
 | [验证索引](validation/README.md) | 当前版本验证记录入口 |
-| [tests/README.md](../tests/README.md) | pytest 30 项、gtest 38 cases、断言清单、测试产物与限制 |
+| [tests/README.md](../tests/README.md) | pytest 31 项、gtest 38 cases、断言清单、测试产物与限制 |
 | [conan/README.md](../conan/README.md) | Conan 2 recipes/consumer/lock/toolchain 与集成说明 |
 | [tests/test_static_config.py](../tests/test_static_config.py) | 接口/plugin/xacro/模型/FSM 的静态契约测试源码 |
 | [todo.md](../todo.md) | 当前未解决问题 / 未验收项（RL、rqt、AS2-W、guide、测试/Conan） |

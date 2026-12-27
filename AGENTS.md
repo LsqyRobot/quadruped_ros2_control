@@ -9,7 +9,7 @@
 > `walk_natural`（`rl` 槽，225 维/5 帧 term-major 观测，per-leg FL,FR,RL,RR 关节顺序，
 > `action_scale=0.25`，kp=25/kd=0.5；见
 > [walk_natural README](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)）。
-> 其余限制见 [todo.md](todo.md) §4/§8/§9/§10。
+> 其余限制见 [todo.md](todo.md) §4/§8/§9/§10/§11。
 > 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支 **`main`**。
 > 行为以代码 + [docs/state_machine/README.md](docs/state_machine/README.md) 为准。
@@ -74,7 +74,12 @@ RL 控制器 FSM **只有 `PASSIVE` / `FIXEDDOWN` / `RL`**，没有 `FIXEDSTAND`
 - 状态反馈（transient_local，切换 + 5 Hz）：`/rl_quadruped_controller/fsm_state`
   （`passive`/`fixed down`/`rl`）、`/rl_quadruped_controller/rl_phase`
   （`stand_up`/`locomotion`，非 RL 为空）。
-- 控制输入：`/control_input`（`control_input_msgs/msg/Inputs`，command + lx/ly/rx），值锁存；
+- 控制输入：`/control_input`（统一 `control_input_msgs/msg/Inputs`：`std_msgs/Header header`
+  （stamp + frame_id `base`）+ `uint8 command` + `geometry_msgs/Twist twist`），值锁存。
+  **标准 body frame**：`twist.linear.x=vx` 前进、`linear.y=vy` 左、`linear.z=vz` 上
+  （guide debug/OCS2；RL 忽略）、`angular.z=rz` 逆时针/左转；`angular.x/y` 仅 guide FreeStand
+  roll/pitch。**没有 lx/ly/rx/ry，也没有轴翻转映射**；RL `commands` 观测=[vx,vy,rz] 直接取值。
+  所有发布者填 header.stamp；当前不做 stale timeout；
   进入 PASSIVE/FIXEDDOWN 清 command=0；开始 stand_up 前 controller 清 command 与速度。
 - rqt 页：绿色 **StandUp Action** 按钮、阻尼/趴下/停止取消、仅 `RL · locomotion` 时可发速度；
   没有“进入 RL”按钮/旧一键宏。
@@ -112,8 +117,8 @@ cd /home/lsqy_robot/quadruped_ros2_control
 source scripts/env.sh          # ROS2 Humble + workspace + FastDDS + Conan runtime（必须）
 
 bash scripts/build.sh          # 12 个包（含 rqt、webots_quadruped_hardware、g1_description）
-bash scripts/run_tests.sh -m "not integration"   # 快速静态/契约 18 项（~2 s）
-bash scripts/run_tests.sh                       # 完整 pytest 30 项；需要 WSLg；会自启停 sim/ctrl
+bash scripts/run_tests.sh -m "not integration"   # 快速静态/契约 19 项（~2 s）
+bash scripts/run_tests.sh                       # 完整 pytest 31 项；需要 WSLg；会自启停 sim/ctrl
 colcon test --packages-select rl_inference rl_quadruped_controller --event-handlers console_direct+
 colcon test-result --verbose                    # 当前 45 tests / 38 gtest cases
 bash scripts/run_rl_pipeline_probe.sh           # domain 43；build/rl_pipeline_probe/
@@ -143,15 +148,16 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 - `scripts/build.sh` 用 `--symlink-install`，12 包包含 `rqt_rl_fsm_control`、
   `webots_quadruped_hardware` 与 `g1_description`，不要漏（Webots ROS 包由 `setup_env.sh` apt
   安装；Webots 本体需单独安装 R2025a）。
-- 修改 FSM 的最低验证：build + 静态 18 + colcon 45 + probe + Action from FIXEDDOWN/PASSIVE/
+- 修改 FSM 的最低验证：build + 静态 19 + colcon 45 + probe + Action from FIXEDDOWN/PASSIVE/
   RL locomotion + cancel + 强制摔倒阈值循环；涉及 rqt 时实机点一次并保存当前版本截图；
   涉及随机演示时跑 `run_random_pose_demo.sh`。
-- 全量 pytest 30 项（12 项 MuJoCo 集成）当前版本未重跑；改 guide/common 时必须跑全量。
+- 全量 pytest 31 项（19 静态 + 12 MuJoCo 集成）v0.0.8 本轮已全部分项通过：静态 19；guide
+  `tests/test_mujoco_e2e.py` 11/11；keyboard 1/1。改 guide/common 时仍必须重跑全量。
 - 当前基线：12 packages（v0.0.6 验证时 10，v0.0.7 新增 Webots package，v0.0.8 新增
   `g1_description`）/ 45 colcon tests / 38 gtest cases（model_manager 8、observation 6、
-  policy_state 4、rl_inference 20）/ 静态 18 / pytest 30 items。v0.0.7 的 Webots 有
+  policy_state 4、rl_inference 20）/ 静态 19 / pytest 31 items。v0.0.7 的 Webots 有
   `scripts/run_webots_smoke.sh`（headless + RL StandUp → locomotion，手工运行，非 pytest/CI
-  门禁）；静态 18 已含 Webots 与 G1 的 plugin/xacro 契约。
+  门禁）；静态 19 已含 Webots/G1 契约与统一 `/control_input` 契约。
 
 ### WSL / 本机小贴士
 
@@ -181,8 +187,8 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 - **Go2 walk_natural 的坑（v0.0.8）**：默认 `rl=walk_natural`；它的训练侧关节顺序是 per-leg
   FL,FR,RL,RR，**不是** `stand_up` 的 joint-type-major（getup 强制 physx 顺序；walk 用 Newton
   默认顺序）。若照抄 stand_up 的 `joint_order`，机器人会立刻塌掉/倒退。换模型先核对训练日志的
-  `Resolved joint names for the action term JointPositionAction`；`ly=0.15` 几乎不动是策略在
-  小命令下步幅小，用 `ly=0.5` 验收（6 s ~1.3 m，~0.22 m/s）。
+  `Resolved joint names for the action term JointPositionAction`；`vx=0.15` 几乎不动是策略在
+  小命令下步幅小，用 `vx=0.5` 验收（6 s ~1.3 m，~0.22 m/s）。
 - **Webots 适配的坑（v0.0.7）**：本机 Webots 是 WSL 内 Linux R2025a（`/usr/local/webots/webots`），
   必须用 `webots-controller --protocol=ipc`（`webots_ros2_driver` 的默认 WSL 逻辑假设 Windows
   Webots/TCP，不能直接用）；`webots_ros2_control::Ros2Control` 内嵌 controller_manager，
@@ -254,8 +260,16 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   **关节顺序是 per-leg FL,FR,RL,RR（与 controller `joints` 相同），不是 `stand_up` 的
   joint-type-major**（walk 任务 `joint_ordering: null` → Newton 默认；训练日志的
   `Resolved joint names ... JointPositionAction` 是 per-leg）。`stand_up` 仍是 type-major。
-  `run_rl_pipeline_probe.sh` 前进命令已改为 `ly=0.5`（`ly=0.15` 几乎不动）；实测 0.5 命令下
+  `run_rl_pipeline_probe.sh` 前进命令已改为 `vx=0.5`（`vx=0.15` 几乎不动）；实测 0.5 命令下
   base 约 0.22 m/s、6 s 前进 ~1.3 m。`himloco` 资产保留为 legacy/后端测试，不再默认加载。
+- **统一 `/control_input`（v0.0.8）**：`Inputs.msg = std_msgs/Header header + uint8 command +
+  geometry_msgs/Twist twist`。标准 body frame：linear.x=vx 前后（+前进）、linear.y=vy 左右
+  （+左）、linear.z=vz 上（guide debug/OCS2；RL 忽略）、angular.x/y=roll/pitch（仅 guide
+  FreeStand）、angular.z=rz 旋转（+左转/CCW）。旧 `lx/ly/rx/ry` 与 `x=ly,y=-lx,yaw=-rx`
+  已消失；RL `commands` 观测直接取 `[twist.linear.x, twist.linear.y, twist.angular.z]`。
+  rqt/probe/keyboard/joystick 全部填 `header.stamp` + `frame_id="base"`。guide TROTTING 直接
+  用 vx/vy/rz；FreeStand 用 angular x/y/z + vz；BALANCETEST/SWINGTEST 用 vx/vy/vz。
+  静态契约 `test_unified_control_input_contract`；集成测试也迁到 vx/vy/vz/rz。
 - stand_up manifest 要点：42 维/帧 × 5 帧 **term-major**（210），`history_order: "term"`；
   训练侧按关节类型分组的 `joint_order` 与控制器按腿顺序的 `controller_joint_order` 做 name
   remap；`action_scale=0.5`、clip ±5、EMA 0.6、kp=25/kd=0.5；改 config 时 onnx/pytorch 同步。
@@ -287,7 +301,7 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   限制）；历史版本资料只在 git 历史，不在工作树。
 - 改完检查：`git diff --check`、`python3 /tmp/check_all_md_links.py`（若在）、静态测试。
 - 当前基线：12 packages（v0.0.6 为 10，v0.0.7 加 Webots，v0.0.8 加 G1 description）/ 45 colcon /
-  38 gtest / 静态 18 / pytest 30 items。
+  38 gtest / 静态 19 / pytest 31 items。
 - **G1**：改 `g1_description`、`HardwareUnitreeG1`、`passive_only` 或 `run_g1_passive.sh` 时，同步
   [g1_description README](descriptions/unitree/g1_description/README.md)、
   [docs/quickstart.md](docs/quickstart.md) §9、[docs/architecture.md](docs/architecture.md)、

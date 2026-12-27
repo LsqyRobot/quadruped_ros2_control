@@ -83,8 +83,8 @@
 - `FIXEDDOWN` 配置 `down` 槽时走 `PolicyState(DOWN)`：dwell 后同样只认 `command 1 → PASSIVE`，
   其它 command 保持 FIXEDDOWN（`PolicyTransition::DOWN` 已没有 FIXEDSTAND 目标）。
 - **RL 是复合状态**：内部有两个 `PolicyState` runner，没有对应的 FSM 状态切换：
-  - `stand_up` phase：`stand` 槽；进入时清空 command 与 lx/ly/rx/ry；跑 stand_up 模型；
-  - `locomotion` phase：`rl` 槽（主运动模型）；进入时从零速度开始；接受 `lx/ly/rx`；
+  - `stand_up` phase：`stand` 槽；进入时清空 command 与整条 body twist（vx/vy/vz/roll/pitch/rz）；跑 stand_up 模型；
+  - `locomotion` phase：`rl` 槽（主运动模型）；进入时从零速度开始；接受统一 twist 的 `vx/vy/rz`；
   - `StateRL::checkChange()` 对两个 phase 都用 RL 的 command 映射。
 - **主运动模型可替换**：stand_up 稳定后自动切到 `policy_models.rl.folder` 指向的模型
   （现在 `walk_natural`）。以后把 `rl` 槽换成别的模型/文件夹即可，FSM 不新增状态；`stand` 槽仍是
@@ -109,7 +109,7 @@
 
 - `/control_input` 的最后一条值锁存；`StatePassive::enter`、`StateFixedDown::enter` 会把
   `command` 清 0；进入 RL 时 controller/StateRL 会在开始 stand_up 前**清 command 与
-  lx/ly/rx/ry**（防止旧的行走速度在站立后立即生效）。
+  整条 twist（vx/vy/vz/roll/pitch/rz）**（防止旧的行走速度在站立后立即生效）。
 - **操作员 command 1/2 优先于正在进行的 StandUp Action**：会 abort Action 并走手动切换
   （`1 → PASSIVE`；在 RL/PASSIVE 下 `2 → FIXEDDOWN`）。`command 3/0` 不改变状态。
 - 取消 StandUp Action（action cancel）会回到 `PASSIVE` 阻尼，并 abort 该 goal。
@@ -255,7 +255,7 @@ fall_recovery:
 
 ```text
 RL locomotion
-  │  WARN Fall detected → 清 lx/ly/rx/ry、command=0
+  │  WARN Fall detected → 清 twist（vx/vy/vz/roll/pitch/rz）、command=0
   ▼
 PASSIVE 阻尼（kp=0、kd=1；pending=true、damping_ticks 从 0 计）
   │  0.6 s（≈300 ticks），期间 command 1/2 会取消 pending 回到手动
@@ -290,7 +290,7 @@ StandUp action goal (accepted)
   → 1.8 s stand_up（gate 满足，实测 joint_error≈0.09 rad，gz≈−1.0）
   → RL phase stand_up -> locomotion
   → StandUp action succeeded（result.success=true）
-  → forward ly=0.15: 500 Hz updates / 50 Hz inference / 300 runs; backend=onnx
+  → forward vx=0.5: 500 Hz updates / 50 Hz inference / 300 runs; backend=onnx
 ```
 
 **StandUp Action（从启动 PASSIVE）**：
@@ -365,7 +365,7 @@ RL locomotion → Fall detected → Switched rl→passive → 0.6 s
 - 页面现在**没有“一键翻身站立”宏、没有“进入 RL”按钮**：顶部绿色按钮直接发
   **StandUp Action goal**；`阻尼 PASSIVE (command 1)`、`趴下 FIXEDDOWN (command 2)` 只发一条
   command；`停止移动 / 取消站立` 取消 action（controller 回 PASSIVE）并清零。
-- 速度 `ly/lx/rx` 只在 `RL · locomotion` 且无 action pending 时允许发送；RL stand_up 期间禁用。
+- 速度 `vx/vy/rz`（标准 body twist）只在 `RL · locomotion` 且无 action pending 时允许发送；RL stand_up 期间禁用。
 - 实机测试（v0.0.6，MuJoCo）：从 PASSIVE 页面点击绿色 StandUp 按钮 →
   `PASSIVE → FIXEDDOWN → RL stand_up → RL locomotion`，action success，页面显示
   「RL · locomotion 主运动模型（walk_natural）」；点击 `阻尼` 后回到 PASSIVE；单独 action 的

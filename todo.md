@@ -133,13 +133,13 @@
 
 ## 6. Guide 控制器 / 控制安全 / 其它控制器
 
-- [ ] **TROTTING 长时/高速侧移与转向偶发失稳**：`lx=±0.45 × 2.0 s`、`rx=±0.45 × 2.0 s` 等
+- [ ] **TROTTING 长时/高速侧移与转向偶发失稳**：`vy=±0.45 × 2.0 s`、`rz=±0.45 × 2.0 s` 等
   较大输入偶发倒地；同一输入不同前置动作结果不一致。当前回归只用安全包络（yaw
-  `rx=±0.45 × 1.2 s`、lateral `lx=±0.35 × 1.8 s`），六个方向各自重启；需要扫参、足端滑动
+  `rz=±0.45 × 1.2 s`、lateral `vy=±0.35 × 1.8 s`），六个方向各自重启；需要扫参、足端滑动
   检查、跌倒检测与安全停控。
 - [ ] **TROTTING→FIXEDSTAND 基座 yaw 漂移**：回站可观察到约 0.3 rad yaw 变化（FIXEDSTAND 仅
   关节位置控制，无姿态闭环）；需姿态保持或过渡平滑。
-- [ ] **yaw 指令死区**：`|d_yaw_cmd| > 0.20` 才起步；`|rx| < ~0.4` 时不转向；需要文档化或
+- [ ] **yaw 指令死区**：`|d_yaw_cmd| > 0.20` 才起步；`|rz| < ~0.4` 时不转向；需要文档化或
   改输入映射/阈值。
 - [ ] **连续模式切换/启动瞬态**：同一组输入在不同前置模式后不稳定；FIXEDSTAND 时热重启
   unitree_mujoco 曾观察到基座初始倒地；建议先起仿真器再起控制栈（默认 PASSIVE）。
@@ -246,12 +246,36 @@
 - [x] **部署**：用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`（`go2_walk_natural_final.pt` /
   `exported/policy.pt`）→ `config/onnx/walk_natural/walk_natural.onnx` + `pytorch/.../walk_natural.pt`
   + `config.yaml`；`robot_control.yaml` 的 `rl.folder` 改为 `walk_natural`，`stand=stand_up` 不变。
-  静态 18 / gtest 45 / 38 通过；MuJoCo probe（ly=0.5，6 s）base x -0.03→+1.29 m（~0.22 m/s）、
+  静态 19 / gtest 45 / 38 通过；MuJoCo probe（vx=0.5，6 s）base x -0.03→+1.29 m（~0.22 m/s）、
   z 0.385–0.394 m、无跌倒；详见 `descriptions/unitree/go2_description/config/onnx/walk_natural/README.md`。
 - [ ] **真机/Webots/长时**：本轮只验证 MuJoCo 前向 0.5 m/s；真机、Webots、长时耐久、横向/转向
   闭环（只做训练契约核对）未验收；没做速度标定（0.5 命令实测 0.22 m/s）。
-- [ ] **低命令/行为**：`ly=0.15` 几乎不动（~1 cm/6 s），probe 已改为 ly=0.5；更低命令/零速
+- [ ] **低命令/行为**：`vx=0.15` 几乎不动（~1 cm/6 s），probe 已改为 vx=0.5；更低命令/零速
   周边的步态与停止行为、摔倒恢复在新策略下的鲁棒性未测。
 - [ ] **legacy himloco**：资产未删除，仍供 `rl_inference` 后端测试与回退；默认已不加载。
 - [ ] **replay/probe 自动化**：位移是靠 `sportmode_probe` 手工只读测量，尚未纳入 pytest/probe
   断言；`GO2-Walk-Natural` 的 IsaacLab 训练/评估不在本仓库。
+
+
+## 11. 统一 `/control_input`（v0.0.8：header + command + body Twist）
+
+- [x] `control_input_msgs/msg/Inputs` 改为 `std_msgs/Header header` + `uint8 command` +
+  `geometry_msgs/Twist twist`；`header.stamp` 为命令时间戳、`frame_id="base"`。标准 body 坐标：
+  `linear.x=vx`（+前进）、`linear.y=vy`（+左）、`linear.z=vz`（guide debug/OCS2；RL 忽略）、
+  `angular.z=rz`（+左转/CCW）、`angular.x/y` 仅 guide FreeStand roll/pitch；旧 `lx/ly/rx/ry`
+  与 `x=ly,y=-lx,yaw=-rx` 映射已删除。
+- [x] RL `PolicyState` 的 `commands` 观测直接取 `[twist.linear.x, twist.linear.y,
+  twist.angular.z]`；walk_natural probe（`vx=0.5`, 6 s）base x -0.03→+1.29 m、z 0.385–0.394 m、
+  无跌倒；静态 19（`test_unified_control_input_contract`）/gtest 45/38 通过。
+- [x] 发布者：rqt（vx/vy/rz 输入框，默认 vx=0.50，header.stamp）、keyboard/joystick/
+  unitree_joystick（标准轴映射，FreeStand 用 angular x/y 保留旧 roll/pitch）、probe/random demo/
+  verify/harness 均迁移；guide TROTTING/BALANCETEST/FREESTAND/SWINGTEST 与 OCS2 TargetManager
+  用标准轴；集成测试参数改为 vx/vy/vz/rz。
+- [ ] **timestamp 目前只携带/锁存，未做 stale timeout、乱序丢弃或 watchdog**；需要时再设计
+  （与现有“速度锁存无 deadman”的行为要一起定）。
+- [x] guide 集成回归：`tests/test_mujoco_e2e.py` 11/11 通过（含 TROTTING 前进/后退/侧移×2/转向×2、
+  FreeStand/SwingTest/BalanceTest、启动/固定站）；`tests/test_keyboard_teleop.py` 1/1 通过
+  （真实 keyboard_input 节点 W→vx 前进）。全量 pytest 31 项（19 静态 + 12 集成）本轮全部分项通过。
+- [ ] OCS2 输出映射（TargetManager 用 linear.x/y/z + angular.z）只通过编译，未运行（OCS2 本来
+  就是未验收模块）；rqt GUI 本轮未点击，只做静态契约/文本检查。
+- [ ] `docs/validation/v0.0.6` 里的 `lx/ly/rx` 为历史记录；当前工作树/新测试均为 vx/vy/rz。

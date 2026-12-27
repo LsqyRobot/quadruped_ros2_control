@@ -117,7 +117,7 @@ python3 scripts/cpu_monitor.py --duration 30
   + ros2_control + 配置）、`hardware_unitree_sdk2/HardwareUnitreeG1`（`unitree_hg` LowCmd/
   LowState，29 关节 + IMU）、RL 控制器 `passive_only: true`（无策略、仅 PASSIVE，忽略
   `/control_input` 与 StandUp）与 `scripts/run_g1_passive.sh`；Build **12 packages**。
-- 静态 pytest **18 passed**（新增 `test_g1_passive_description_contract` + plugin 双类检查）；
+- 静态 pytest **19 passed**（新增 `test_g1_passive_description_contract` + plugin 双类检查；v0.0.8 后续加 `test_unified_control_input_contract`）；
   gtest 仍为 45 tests / 38 cases（未改 RL 观测/推理代码）；静态无 G1 运行态单测。
 - G1 passive smoke（MuJoCo `-r g1` + `eth4`，2026-12-27）：3 控制器 active、
   `fsm_state=passive`、`/joint_states` 29 个关节有非零位置、IMU 四元数/角速度/加速度有效；
@@ -139,21 +139,39 @@ python3 scripts/cpu_monitor.py --duration 30
   `Resolved joint names ... JointPositionAction`），不要照抄 stand_up 的 type-major。
 - 验证（2026-12-27，MuJoCo，`rl=walk_natural, stand=stand_up`，`run_rl_pipeline_probe.sh`）：
   3 控制器 active；stand_up 稳定（gz=-1.000、err=0.093 rad）→ Action success → RL locomotion；
-  500 Hz / 50 Hz / 300 次推理；前进 **ly=0.5 m/s、6 s** 时 `rt/sportmodestate` base x
+  500 Hz / 50 Hz / 300 次推理；前进 **vx=0.5 m/s、6 s** 时 `rt/sportmodestate` base x
   -0.03 → +1.29 m（约 0.22 m/s），z 0.385–0.394 m，无跌倒/无 inference error。
-  `ly=0.15` 时几乎不动（~1 cm/6 s），probe 前进命令由 0.15 改为 0.5。
-- 测试：静态 18 passed、gtest 45 tests / 38 cases（`LoadsWalkNaturalDefaults` 覆盖新 manifest；
+  `vx=0.15` 时几乎不动（~1 cm/6 s），probe 前进命令由 0.15 改为 0.5。
+- 测试：静态 19 passed、gtest 45 tests / 38 cases（`LoadsWalkNaturalDefaults` 覆盖新 manifest；
   `LoadsHimlocoWithEveryCompiledBackend` 仍保留 himloco 作 legacy 后端测试）。
 - 未验收：真机、Webots、长时稳定性、横向/转向闭环（本轮只测前向 0.5）；`himloco` 资产未删除，
   保留作 legacy/fallback。详见
   [../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md](../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 
+## 3.5 v0.0.8 追加：统一 `/control_input`（Header + command + body Twist）
+
+- `control_input_msgs/msg/Inputs` 改为 `std_msgs/Header header`（`stamp` + `frame_id="base"`）+
+  `uint8 command` + `geometry_msgs/Twist twist`；旧 `lx/ly/rx/ry` 字段与
+  `x=ly, y=-lx, yaw=-rx` 映射删除。Twist：`linear.x=vx` 前后（+前进）、`linear.y=vy` 左右
+  （+左）、`linear.z=vz` 上（guide debug / OCS2；RL 忽略）、`angular.z=rz` 旋转（+左转/CCW）、
+  `angular.x/y` 仅 guide FreeStand roll/pitch。RL `PolicyState` 的 commands 观测直接取
+  `[twist.linear.x, twist.linear.y, twist.angular.z]`。
+- 迁移：rqt（输入框改为 vx/vy/rz，默认 vx=0.50，发布 header.stamp + Twist）、keyboard/joystick/
+  unitree_joystick、rl_pipeline_probe、random_pose_standup_demo、verify_mujoco_sim、tests/harness；
+  guide TROTTING/BALANCETEST/FREESTAND/SWINGTEST 与 OCS2 TargetManager 改用标准轴；集成测试
+  参数改为 vx/vy/vz/rz（+左/CCW 为正）。
+- 验证：静态 **19 passed**（新增 `test_unified_control_input_contract`）；gtest 45 tests /
+  38 cases；`run_rl_pipeline_probe.sh`（`vx=0.5`, 6 s）base x -0.03→+1.29 m、z 0.385–0.394 m、
+  无跌倒；guide 集成 11/11 + keyboard 1/1 通过（全量 pytest 31 项分项全部通过）。
+- 未做：timestamp 目前只携带/锁存，无 stale timeout/乱序过滤；rqt GUI 本轮未点击；OCS2 未运行。
+  详见 [../commands/README.md](../commands/README.md) 与 [todo.md](../todo.md) §11。
+
 ## 4. 维护约定
 
-- 改 FSM/Action/模型/硬件接口后：先跑静态 18 → 至少 build + 相关 probe/集成；再更新
+- 改 FSM/Action/模型/硬件接口后：先跑静态 19 → 至少 build + 相关 probe/集成；再更新
   [state_machine/README.md](state_machine/README.md)、[../hardwares/README.md](../hardwares/README.md)
   （若接口变化）、验证记录与 [../todo.md](../todo.md)。
 - 验证记录只保留当前版本：`docs/validation/v0.0.x/`；旧版本在 git 历史中，不要留在工作树。
 - 新增测试/断言时同步 [tests/README.md](../tests/README.md) 与基线计数；当前基线：
   12 packages（v0.0.6 为 10，v0.0.7 新增 Webots，v0.0.8 新增 G1 description）/ 45 colcon /
-  38 gtest / 静态 18 / pytest 30 items。
+  38 gtest / 静态 19 / pytest 31 items。

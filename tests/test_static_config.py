@@ -456,6 +456,65 @@ def test_g1_passive_description_contract():
     assert cfg['imu_sensor_broadcaster']['ros__parameters']['frame_id'] == 'pelvis'
 
 
+def test_unified_control_input_contract():
+    """`/control_input` = Header(stamp) + FSM command + standard body-frame Twist.
+
+    vx=linear.x (forward), vy=linear.y (left), rz=angular.z (CCW/left); no legacy
+    lx/ly/rx/ry fields or sign-flipping map remain in the active control path.
+    """
+    msg = (REPO_ROOT / 'commands' / 'control_input_msgs' / 'msg' / 'Inputs.msg').read_text()
+    fields = [line.strip() for line in msg.splitlines()
+              if line.strip() and not line.strip().startswith('#')]
+    assert fields == [
+        'std_msgs/Header header',
+        'uint8 command',
+        'geometry_msgs/Twist twist',
+    ]
+    assert not re.search(r'^\s*float32\s+(lx|ly|rx|ry)\b', msg, re.M)
+
+    cmake = (REPO_ROOT / 'commands' / 'control_input_msgs' / 'CMakeLists.txt').read_text()
+    pkg = (REPO_ROOT / 'commands' / 'control_input_msgs' / 'package.xml').read_text()
+    for dep in ('std_msgs', 'geometry_msgs'):
+        assert f'find_package({dep} REQUIRED)' in cmake
+        assert f'<depend>{dep}</depend>' in pkg
+    assert 'DEPENDENCIES action_msgs std_msgs geometry_msgs' in cmake
+
+    # RL observation commands come straight from the body twist, with no axis flips.
+    policy_src = (REPO_ROOT / 'controllers' / 'rl_quadruped_controller' / 'src' / 'FSM' / 'PolicyState.cpp').read_text()
+    for expr in ('twist.linear.x', 'twist.linear.y', 'twist.angular.z'):
+        assert expr in policy_src
+    assert 'x=ly' not in policy_src
+    assert '-ctrl_interfaces_.control_inputs_.lx' not in policy_src
+
+    # Every producer fills the timestamp and publishes through the Twist fields.
+    producer_files = [
+        REPO_ROOT / 'commands/rqt_rl_fsm_control/rqt_rl_fsm_control/fsm_control.py',
+        REPO_ROOT / 'commands/keyboard_input/src/KeyboardInput.cpp',
+        REPO_ROOT / 'commands/joystick_input/src/JoystickInput.cpp',
+        REPO_ROOT / 'commands/unitree_joystick_input/src/JoystickInput.cpp',
+        REPO_ROOT / 'scripts/tools/rl_pipeline_probe.py',
+        REPO_ROOT / 'scripts/tools/random_pose_standup_demo.py',
+        REPO_ROOT / 'scripts/verify_mujoco_sim.py',
+        REPO_ROOT / 'tests/harness.py',
+    ]
+    for path in producer_files:
+        src = path.read_text()
+        assert 'header.stamp' in src, f'{path.name}: missing header.stamp'
+        assert 'header.frame_id' in src, f'{path.name}: missing header.frame_id'
+        for legacy in ('msg.lx', 'msg.ly', 'msg.rx', 'inputs_.lx', 'inputs_.ly', 'inputs_.rx'):
+            assert legacy not in src, f'{path.name}: legacy field {legacy} remains'
+        assert 'twist' in src, f'{path.name}: missing twist fields'
+
+    rqt = producer_files[0].read_text()
+    for expr in ('msg.twist.linear.x', 'msg.twist.linear.y', 'msg.twist.angular.z'):
+        assert expr in rqt
+    assert '_vx' in rqt and '_vy' in rqt and '_rz' in rqt
+
+    probe = (REPO_ROOT / 'scripts/tools/rl_pipeline_probe.py').read_text()
+    assert 'send_for(6.0, 0, vx=0.5)' in probe
+    assert 'send_for(6.0, 0, ly=' not in probe
+
+
 # ---------------------------------------------------------------------------
 # Launch arguments
 # ---------------------------------------------------------------------------

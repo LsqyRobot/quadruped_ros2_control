@@ -235,14 +235,18 @@ class TeleopDriver:
                 return
         raise RuntimeError(f'timeout waiting for {what}')
 
-    def send_for(self, seconds, command=0, lx=0.0, ly=0.0, rx=0.0, ry=0.0, rate=50.0):
+    def send_for(self, seconds, command=0, vx=0.0, vy=0.0, vz=0.0, rz=0.0, rate=50.0):
+        self.msg.header.frame_id = 'base'
         self.msg.command = command
-        self.msg.lx = lx
-        self.msg.ly = ly
-        self.msg.rx = rx
-        self.msg.ry = ry
+        twist = self.msg.twist
+        twist.linear.x = vx
+        twist.linear.y = vy
+        twist.linear.z = vz
+        twist.angular.x = twist.angular.y = 0.0
+        twist.angular.z = rz
         end = time.monotonic() + seconds
         while time.monotonic() < end:
+            self.msg.header.stamp = self.node.get_clock().now().to_msg()
             self.pub.publish(self.msg)
             self.spin_once(timeout_sec=0.005)
             time.sleep(1.0 / rate)
@@ -439,10 +443,10 @@ def main():
         # FIXEDSTAND -> TROTTING, slow forward trot (~0.1 m/s) then stop.
         driver.send_for(0.6, command=4)
         driver.reset_qdot_stats()
-        driver.send_for(3.0, command=0, ly=0.25)
+        driver.send_for(3.0, command=0, vx=0.25)
         trot_qdot = driver.recent_qdot()
         trot_js_count = driver.js_count
-        driver.send_for(0.8, command=0, ly=0.0)
+        driver.send_for(0.8, command=0, vx=0.0)
         metrics['trot_qdot_mean'] = round(trot_qdot, 3)
         metrics['trot_joint_state_messages'] = trot_js_count
         final_pos, _ = read_odometry(probe, 1.2)

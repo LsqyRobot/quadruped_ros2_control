@@ -106,10 +106,7 @@ std::string LeggedGymController::standupStageName() const {
 
 void LeggedGymController::zeroStandupControlInputs() {
     ctrl_interfaces_.control_inputs_.command = 0;
-    ctrl_interfaces_.control_inputs_.lx = 0.0;
-    ctrl_interfaces_.control_inputs_.ly = 0.0;
-    ctrl_interfaces_.control_inputs_.rx = 0.0;
-    ctrl_interfaces_.control_inputs_.ry = 0.0;
+    zeroControlTwist(ctrl_interfaces_.control_inputs_);
 }
 
 void LeggedGymController::beginStandUpInRL() {
@@ -601,12 +598,8 @@ controller_interface::CallbackReturn LeggedGymController::on_configure(const rcl
     }
 
     control_input_subscription_ = get_node()->create_subscription<control_input_msgs::msg::Inputs>("/control_input", 10, [this](const control_input_msgs::msg::Inputs::SharedPtr msg) {
-        // Handle message
-        ctrl_interfaces_.control_inputs_.command = msg->command;
-        ctrl_interfaces_.control_inputs_.lx = msg->lx;
-        ctrl_interfaces_.control_inputs_.ly = msg->ly;
-        ctrl_interfaces_.control_inputs_.rx = msg->rx;
-        ctrl_interfaces_.control_inputs_.ry = msg->ry;
+        // Unified Inputs message: header(timestamp) + FSM command + body-frame Twist.
+        ctrl_interfaces_.control_inputs_ = *msg;
     });
 
     return CallbackReturn::SUCCESS;

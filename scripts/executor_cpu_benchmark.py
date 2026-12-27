@@ -7,7 +7,7 @@ we start the real Go2 MuJoCo stack headlessly, bring the robot to FIXEDSTAND,
 then sample once per second during two phases:
 
   * stand : 8 s in FIXEDSTAND, zero input
-  * trot  : 8 s in TROTTING, ly=0.25 forward input
+  * trot  : 8 s in TROTTING, vx=0.25 forward input
 
 Each sample logs controller / simulator / robot_state_publisher / launch /
 whole-stack CPU usage plus host busy% and the controller thread count. Per-second
@@ -70,7 +70,7 @@ def main():
     ap.add_argument('--stand-seconds', type=int, default=8,
                     help='seconds sampled in FIXEDSTAND (default: 8)')
     ap.add_argument('--trot-seconds', type=int, default=8,
-                    help='seconds sampled in TROTTING forward ly=0.25 (default: 8)')
+                    help='seconds sampled in TROTTING forward vx=0.25 (default: 8)')
     ap.add_argument('--output-dir', default=str(REPO_ROOT / 'build' / 'executor_cpu'),
                     help='output directory for logs/summary (default: build/executor_cpu)')
     args = ap.parse_args()
@@ -146,16 +146,16 @@ def main():
                     ('stand', args.stand_seconds, 0.0),
                     ('trot', args.trot_seconds, 0.25),
                 ]
-                for phase, seconds, ly in phases:
+                for phase, seconds, vx in phases:
                     if phase == 'trot':
                         stack.publish_until_state(4, 'trotting')
                         stack.send_for(0.2, 0)
                     sampler.reset()
                     trial_log(trial_lines,
                               f'--- phase={phase} seconds={seconds} '
-                              f'{"ly=0.25 forward" if phase == "trot" else "zero input"} ---')
+                              f'{"vx=0.25 forward" if phase == "trot" else "zero input"} ---')
                     for second in range(1, seconds + 1):
-                        stack.send_for(1.0, 0, ly=ly)
+                        stack.send_for(1.0, 0, vx=vx)
                         sample = sampler.sample()
                         sample.update({'executor': executor, 'run': run_idx,
                                        'phase': phase, 'second': second})
@@ -211,7 +211,7 @@ def main():
         'workload': {
             'stand_seconds': args.stand_seconds,
             'trot_seconds': args.trot_seconds,
-            'trot_input': 'ly=0.25 (forward)',
+            'trot_input': 'vx=0.25 (forward)',
             'sample_interval_target_s': 1.0,
             'phases': ['stand', 'trot'],
         },
@@ -275,7 +275,7 @@ def main():
     md.append(f'- finished: {finished_at}')
     md.append(f'- host logical CPUs: {NCPU}')
     md.append(f'- trials per executor: {args.runs}; workload: {args.stand_seconds}s FIXEDSTAND + '
-              f'{args.trot_seconds}s TROTTING forward (ly=0.25), one sample per second')
+              f'{args.trot_seconds}s TROTTING forward (vx=0.25), one sample per second')
     md.append('- units: process/controller/stack = % of one logical CPU; host = % of all CPUs')
     md.append('- same executable for both arms: repository-built `quadruped_control_node` '
               '(controller_manager 2.54.4 runner) with `--executor single|multi`')

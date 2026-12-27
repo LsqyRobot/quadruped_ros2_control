@@ -30,7 +30,7 @@ StandUp Action 的 v0.0.6 验证见 [v0.0.6 验证记录](docs/validation/v0.0.6
 | 看当前实测 | [v0.0.6 验证记录](docs/validation/v0.0.6/README.md) | Action、rqt、自动恢复、随机摔倒演示、测试计数与限制 |
 | 了解环境/架构/边界 | [系统架构](docs/architecture.md) | 版本环境、两套 DDS、数据流、策略槽位、能力边界、模块地图 |
 | 排错 | [Troubleshooting](docs/troubleshooting.md) | ROS/Conan/spawner/DDS/rqt/WSLg/随机演示/guide 限制 |
-| 看测试断言 | [tests/README.md](tests/README.md) | 30 项 pytest、38 gtest cases、断言清单、产物 |
+| 看测试断言 | [tests/README.md](tests/README.md) | 31 项 pytest、38 gtest cases、断言清单、产物 |
 | 看 Conan 细节 | [conan/README.md](conan/README.md) | recipes/consumer/lock/toolchain 与集成 |
 | 看未完成项/接手 | [todo.md](todo.md) · [AGENTS.md](AGENTS.md) | 未验收项与风险；当前状态/命令/代码地图 |
 
@@ -144,6 +144,12 @@ bash scripts/run_g1_passive.sh
   纯本体历史；`action_scale=0.25`、kp=25/kd=0.5；**训练侧关节顺序是 per-leg FL,FR,RL,RR（不是
   `stand_up` 的 joint-type-major）**。MuJoCo probe 实测 0.5 m/s 前进约 0.22 m/s（6 s 位移
   ~1.3 m）、无跌倒；`himloco` 资产保留为 legacy/backend 测试，不再默认加载。
+- **统一 `/control_input`（v0.0.8）**：`control_input_msgs/msg/Inputs` = `std_msgs/Header
+  header`（stamp + frame_id `base`）+ `uint8 command` + `geometry_msgs/Twist twist`。标准 body
+  坐标：`linear.x=vx` 前后（+前进）、`linear.y=vy` 左右（+左）、`angular.z=rz` 旋转（+左转/CCW）；
+  `linear.z=vz` / `angular.x/y` 只用于 guide debug/OCS2 或 FreeStand roll/pitch。旧 `lx/ly/rx/ry`
+  和 `x=ly,y=-lx,yaw=-rx` 映射已删除；RL `walk_natural` 的 commands 观测直接取 `[vx,vy,rz]`。
+  rqt/keyboard/joystick/probe/guide/OCS2 已迁移；静态 19 项 / 全量 pytest 31 项本轮通过。
 - **G1 29-DoF 人形 passive-only（v0.0.8）**：新增 `g1_description` + `HardwareUnitreeG1`
   （`unitree_hg`）+ `passive_only` 控制器模式 + `scripts/run_g1_passive.sh`。MuJoCo 下三控制器
   active、`fsm_state=passive`、29 关节与 IMU 有真实数据；PASSIVE 零刚度下会逐步倒地，

@@ -226,7 +226,7 @@ rl_quadruped_controller:
     `/rl_quadruped_controller/rl_phase` 发布 `stand_up` / `locomotion`（非 RL 为空）。
     `stand_up` 与 `locomotion` 各有一个 `PolicyState` runner（各自 500 Hz 观测 / 50 Hz
     inference / 100 帧队列）；切换 phase 时不发生 FSM 转移，进入 stand_up 时清 command 与
-    lx/ly/rx，locomotion 以零速度起步。
+    整条 twist（vx/vy/vz/roll/pitch/rz），locomotion 以零速度起步。
   - `FIXEDDOWN`：默认 PD 轨迹（无 `down` 槽；tanh 1.2 s 插值 → `down_pos`，1.8 s dwell 后才
     接受切换）。dwell 后只有 `command 1 → PASSIVE`，`0/2/3` 保持 FIXEDDOWN（command 2 不再
     去站立）；进入时清 command=0。若配置 `down` 槽，走 `PolicyState(DOWN)`，command 映射相同。
@@ -313,8 +313,10 @@ rl_quadruped_controller:
 - `action_scale=0.25`、`rl_kp=25`、`rl_kd=0.5`、无 action clip、无 EMA；
   `default_dof_pos=[0.1,0.8,-1.5, -0.1,0.8,-1.5, 0.1,0.8,-1.5, -0.1,0.8,-1.5]`。
 - `stand_up` 仍是 type-major；两块模型的顺序由各自 manifest 映射，互不影响。
-- MuJoCo probe（`ly=0.5`、6 s）：base x 约 -0.03 → +1.29 m（~0.22 m/s），z 约 0.385–0.394 m，
-  未跌倒；`ly=0.15` 时几乎不动（~1 cm/6 s），所以 probe 的前进命令改为 **0.5 m/s**。
+- MuJoCo probe（`vx=0.5`、`vy=0`、`rz=0`、6 s，统一 Header+Twist 消息）：base x 约 -0.03 → +1.29 m
+  （~0.22 m/s），z 约 0.385–0.394 m，未跌倒；`vx=0.15` 时几乎不动（~1 cm/6 s），所以 probe 的
+  前进命令改为 **vx=0.5**。RL `commands` 观测就是 `[twist.linear.x, twist.linear.y,
+  twist.angular.z]`（vx/vy/rz），不再有轴翻转。
 - 来源、SHA-256、完整契约与限制见
   [../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md](../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 - 回退：把 `policy_models.rl.folder` 改回 `"himloco"`；himloco 资产仍在（legacy/backend tests）。
@@ -385,7 +387,7 @@ bash scripts/run_rqt_control.sh
   Plugins → Robot Control → RL FSM Control 添加）。说明见其 README。
 - 页面：绿色 **「调用站立 StandUp Action」**（发 `/rl_quadruped_controller/stand_up` goal）、
   `阻尼 PASSIVE (command 1)`、`趴下 FIXEDDOWN (command 2)`、`停止移动 / 取消站立`、
-  RL locomotion 速度 `ly/lx/rx` 的发送/停止。**没有“进入 RL”按钮 / 没有一键 command 宏。**
+  RL locomotion 速度 `vx/vy/rz`（标准 body twist）的发送/停止。**没有“进入 RL”按钮 / 没有一键 command 宏。**
 - 状态反馈：`/rl_quadruped_controller/fsm_state`（`passive` / `fixed down` / `rl`）与
   `/rl_quadruped_controller/rl_phase`（`stand_up` / `locomotion` / 空）；on_activate +
   每次变化 + 5 Hz，`transient_local` QoS。页面状态条合并显示两者。
@@ -432,7 +434,7 @@ bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契�
 当前验证：Build 12 packages 成功（v0.0.6 验收时 10；v0.0.7 Webots；v0.0.8 G1 description）；`test_model_manager` 8 cases
 （含 4-DOF 动态关节数/配置不匹配拒绝、stand_up 类型分组 joint_order/term 历史/EMA/自动交接配置断言）、
 `test_policy_state` **4 cases**（含 StandUpIsInternalPhase / NoFixedStandTarget）、observation 6 cases、
-`rl_inference` 20 cases（共 7 gtest 套件/**38 cases**）；静态 18 passed；colcon 45 tests 通过。
+`rl_inference` 20 cases（共 7 gtest 套件/**38 cases**）；静态 19 passed；colcon 45 tests 通过。
 G1 的 `passive_only` 静态契约与 MuJoCo passive smoke 见
 [../../descriptions/unitree/g1_description/README.md](../../descriptions/unitree/g1_description/README.md)。
 默认 probe（v0.0.8：`configured slots: [rl=walk_natural, stand=stand_up]`，ONNX）：

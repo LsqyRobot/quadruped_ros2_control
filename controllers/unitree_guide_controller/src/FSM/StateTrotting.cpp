@@ -9,14 +9,9 @@
 #include <unitree_guide_controller/control/Estimator.h>
 #include <unitree_guide_controller/gait/WaveGenerator.h>
 
-StateTrotting::StateTrotting(CtrlInterfaces &ctrl_interfaces,
-                             CtrlComponent &ctrl_component) : FSMState(FSMStateName::TROTTING, "trotting",
-                                                                       ctrl_interfaces),
-                                                              estimator_(ctrl_component.estimator_),
-                                                              robot_model_(ctrl_component.robot_model_),
-                                                              balance_ctrl_(ctrl_component.balance_ctrl_),
-                                                              wave_generator_(ctrl_component.wave_generator_),
-                                                              gait_generator_(ctrl_component) {
+StateTrotting::StateTrotting(CtrlInterfaces &ctrl_interfaces, CtrlComponent &ctrl_component)
+    : FSMState(FSMStateName::TROTTING, "trotting", ctrl_interfaces), estimator_(ctrl_component.estimator_), robot_model_(ctrl_component.robot_model_), balance_ctrl_(ctrl_component.balance_ctrl_),
+      wave_generator_(ctrl_component.wave_generator_), gait_generator_(ctrl_component) {
     gait_height_ = 0.08;
     Kpp = Vec3(70, 70, 70).asDiagonal();
     Kdp = Vec3(10, 10, 10).asDiagonal();
@@ -46,7 +41,7 @@ void StateTrotting::enter() {
     gait_generator_.restart();
 }
 
-void StateTrotting::run(const rclcpp::Time &/*time*/, const rclcpp::Duration &/*period*/) {
+void StateTrotting::run(const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/) {
     pos_body_ = estimator_->getPosition();
     vel_body_ = estimator_->getVelocity();
 
@@ -77,9 +72,7 @@ void StateTrotting::run(const rclcpp::Time &/*time*/, const rclcpp::Duration &/*
     calcGain();
 }
 
-void StateTrotting::exit() {
-    wave_generator_->status_ = WaveStatus::SWING_ALL;
-}
+void StateTrotting::exit() { wave_generator_->status_ = WaveStatus::SWING_ALL; }
 
 FSMStateName StateTrotting::checkChange() {
     switch (ctrl_interfaces_.control_inputs_.command) {
@@ -93,13 +86,14 @@ FSMStateName StateTrotting::checkChange() {
 }
 
 void StateTrotting::getUserCmd() {
-    /* Movement */
-    v_cmd_body_(0) = invNormalize(ctrl_interfaces_.control_inputs_.ly, v_x_limit_(0), v_x_limit_(1));
-    v_cmd_body_(1) = -invNormalize(ctrl_interfaces_.control_inputs_.lx, v_y_limit_(0), v_y_limit_(1));
+    /* Movement: standard body frame (vx forward, vy left, rz CCW) */
+    const auto &twist = ctrl_interfaces_.control_inputs_.twist;
+    v_cmd_body_(0) = invNormalize(twist.linear.x, v_x_limit_(0), v_x_limit_(1));
+    v_cmd_body_(1) = invNormalize(twist.linear.y, v_y_limit_(0), v_y_limit_(1));
     v_cmd_body_(2) = 0;
 
     /* Turning */
-    d_yaw_cmd_ = -invNormalize(ctrl_interfaces_.control_inputs_.rx, w_yaw_limit_(0), w_yaw_limit_(1));
+    d_yaw_cmd_ = invNormalize(twist.angular.z, w_yaw_limit_(0), w_yaw_limit_(1));
     d_yaw_cmd_ = 0.9 * d_yaw_cmd_past_ + (1 - 0.9) * d_yaw_cmd_;
     d_yaw_cmd_past_ = d_yaw_cmd_;
 }
@@ -108,15 +102,11 @@ void StateTrotting::calcCmd() {
     /* Movement */
     vel_target_ = B2G_RotMat * v_cmd_body_;
 
-    vel_target_(0) =
-            saturation(vel_target_(0), Vec2(vel_body_(0) - 0.2, vel_body_(0) + 0.2));
-    vel_target_(1) =
-            saturation(vel_target_(1), Vec2(vel_body_(1) - 0.2, vel_body_(1) + 0.2));
+    vel_target_(0) = saturation(vel_target_(0), Vec2(vel_body_(0) - 0.2, vel_body_(0) + 0.2));
+    vel_target_(1) = saturation(vel_target_(1), Vec2(vel_body_(1) - 0.2, vel_body_(1) + 0.2));
 
-    pcd_(0) = saturation(pcd_(0) + vel_target_(0) * dt_,
-                         Vec2(pos_body_(0) - 0.05, pos_body_(0) + 0.05));
-    pcd_(1) = saturation(pcd_(1) + vel_target_(1) * dt_,
-                         Vec2(pos_body_(1) - 0.05, pos_body_(1) + 0.05));
+    pcd_(0) = saturation(pcd_(0) + vel_target_(0) * dt_, Vec2(pos_body_(0) - 0.05, pos_body_(0) + 0.05));
+    pcd_(1) = saturation(pcd_(1) + vel_target_(1) * dt_, Vec2(pos_body_(1) - 0.05, pos_body_(1) + 0.05));
 
     vel_target_(2) = 0;
 
@@ -131,8 +121,7 @@ void StateTrotting::calcTau() {
     vel_error_ = vel_target_ - vel_body_;
 
     Vec3 dd_pcd = Kpp * pos_error_ + Kdp * vel_error_;
-    Vec3 d_wbd = kp_w_ * rotMatToExp(Rd * G2B_RotMat) +
-                 Kd_w_ * (w_cmd_global_ - estimator_->getGyroGlobal());
+    Vec3 d_wbd = kp_w_ * rotMatToExp(Rd * G2B_RotMat) + Kd_w_ * (w_cmd_global_ - estimator_->getGyroGlobal());
 
     dd_pcd(0) = saturation(dd_pcd(0), Vec2(-3, 3));
     dd_pcd(1) = saturation(dd_pcd(1), Vec2(-3, 3));
@@ -143,18 +132,14 @@ void StateTrotting::calcTau() {
     d_wbd(2) = saturation(d_wbd(2), Vec2(-10, 10));
 
     const Vec34 pos_feet_body_global = estimator_->getFeetPos2Body();
-    Vec34 force_feet_global =
-            -balance_ctrl_->calF(dd_pcd, d_wbd, B2G_RotMat, pos_feet_body_global, wave_generator_->contact_);
-
+    Vec34 force_feet_global = -balance_ctrl_->calF(dd_pcd, d_wbd, B2G_RotMat, pos_feet_body_global, wave_generator_->contact_);
 
     Vec34 pos_feet_global = estimator_->getFeetPos();
     Vec34 vel_feet_global = estimator_->getFeetVel();
 
     for (int i(0); i < 4; ++i) {
         if (wave_generator_->contact_(i) == 0) {
-            force_feet_global.col(i) =
-                    Kp_swing_ * (pos_feet_global_goal_.col(i) - pos_feet_global.col(i)) +
-                    Kd_swing_ * (vel_feet_global_goal_.col(i) - vel_feet_global.col(i));
+            force_feet_global.col(i) = Kp_swing_ * (pos_feet_global_goal_.col(i) - pos_feet_global.col(i)) + Kd_swing_ * (vel_feet_global_goal_.col(i) - vel_feet_global.col(i));
         }
     }
 
@@ -205,9 +190,7 @@ void StateTrotting::calcGain() const {
 }
 
 bool StateTrotting::checkStepOrNot() {
-    if (fabs(v_cmd_body_(0)) > 0.03 || fabs(v_cmd_body_(1)) > 0.03 ||
-        fabs(pos_error_(0)) > 0.08 || fabs(pos_error_(1)) > 0.08 ||
-        fabs(vel_error_(0)) > 0.05 || fabs(vel_error_(1)) > 0.05 ||
+    if (fabs(v_cmd_body_(0)) > 0.03 || fabs(v_cmd_body_(1)) > 0.03 || fabs(pos_error_(0)) > 0.08 || fabs(pos_error_(1)) > 0.08 || fabs(vel_error_(0)) > 0.05 || fabs(vel_error_(1)) > 0.05 ||
         fabs(d_yaw_cmd_) > 0.20) {
         return true;
     }

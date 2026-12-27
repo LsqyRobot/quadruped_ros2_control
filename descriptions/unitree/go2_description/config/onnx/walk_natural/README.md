@@ -26,7 +26,7 @@ Torch 2.11 + onnxruntime 1.26）。
 | 观测（5 帧 × 45 = **225**） | 每帧 `[ang_vel(3), gravity_vec(3), commands(3), dof_pos_rel(12), dof_vel(12), actions(12)]` |
 | 历史 | `history_order: term`，`observations_history: [4,3,2,1,0]`（每 term 连续、oldest→newest）；IsaacLab 3.1 默认 `history_newest_first=false` |
 | 无观测项 | 没有 `height_scan`、没有 `base_lin_vel`（训练时移除） |
-| 命令 | `velocity_commands` 原始值，无缩放：`[lin_vel_x, lin_vel_y, ang_vel_z]`，范围 ±1.0；本控制器映射仍是 `x=ly, y=-lx, yaw=-rx`，所以 rqt 的「前进 ly」就是策略的 +x 前进 |
+| 命令 | `velocity_commands` 原始值，无缩放：`[lin_vel_x, lin_vel_y, ang_vel_z]`，范围 ±1.0。v0.0.8 统一 `/control_input`：`twist.linear.x/y/angular.z` = `vx/vy/rz` 直接作为策略命令（无轴翻转）；rqt 的「前后 vx」就是策略的 +x 前进。 |
 | 动作 | `JointPositionAction(scale=0.25, use_default_offset=true)`；PPO `clip_actions=null` → **无 action clip**；无 EMA（`action_ema_alpha` 缺省 1.0） |
 | 关节顺序 | **per-leg FL, FR, RL, RR**：`FL_hip, FL_thigh, FL_calf, FR_hip, ... RR_calf`，与 `robot_control.yaml` 的 `joints` 相同（映射是恒等）。 |
 | 默认姿态 | `[0.1, 0.8, -1.5, -0.1, 0.8, -1.5, 0.1, 0.8, -1.5, -0.1, 0.8, -1.5]`（per-leg，来自 `UNITREE_GO2_CFG.init_state`） |
@@ -56,7 +56,7 @@ Torch 2.11 + onnxruntime 1.26）。
 
 ```bash
 source scripts/env.sh
-bash scripts/run_rl_pipeline_probe.sh   # 现在 rl=walk_natural，前进命令 ly=0.5 m/s 6 s
+bash scripts/run_rl_pipeline_probe.sh   # 现在 rl=walk_natural，前进命令 vx=0.5 m/s 6 s
 ```
 
 2026-12-27 实测（WSL2，`unitree_mujoco` Go2，domain 1 / `lo`，ONNX，`rl=walk_natural`）：
@@ -64,11 +64,11 @@ bash scripts/run_rl_pipeline_probe.sh   # 现在 rl=walk_natural，前进命令 
 - 启动加载：`configured slots: [rl=walk_natural, stand=stand_up]`；`walk_natural.onnx` 1 输入/1 输出。
 - `PASSIVE → FIXEDDOWN → StandUp → RL stand_up → RL locomotion`：stand_up 稳定
   `gravity_z=-1.000, joint_error=0.093 rad`；Action success；500 Hz updates / 50 Hz inference。
-- 前向命令 `ly=0.5` 的 `rt/sportmodestate` 读数：约 6 s 内 base x 从 -0.03 m 到 +1.29 m
+- 前向命令 `vx=0.5` 的 `rt/sportmodestate` 读数：约 6 s 内 base x 从 -0.03 m 到 +1.29 m
   （约 **0.22 m/s**，训练命令是 0.5 m/s；接近部署实测速度），base z 全程约 0.385–0.394 m，
   无跌倒/恢复；没有 `Fall detected`/inference error。
-- 备注：`ly=0.15` 时几乎原地站立（位移 ~1 cm/6 s）；这不是部署故障，本模型在很小命令下
-  步幅很小。所以 `rl_pipeline_probe.py` 的前进命令改成了 **0.5 m/s**。 `ly=0.5` 是
+- 备注：`vx=0.15` 时几乎原地站立（位移 ~1 cm/6 s）；这不是部署故障，本模型在很小命令下
+  步幅很小。所以 `rl_pipeline_probe.py` 的前进命令改成了 **0.5 m/s**。 `vx=0.5` 是
   训练命令范围 ±1.0 内的合法命令，不要用 0.15 的速度来验收。
 - PyTorch fallback：临时在 `rl` 槽加 `inference_backend: "pytorch"` 后，WSL 的 libtorch
   成功加载 `pytorch/walk_natural/walk_natural.pt`（stand_up 仍走 ONNX），probe 通过、

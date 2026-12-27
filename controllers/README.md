@@ -37,7 +37,7 @@ smoke；`unitree_guide_controller` 尚未在 Webots 验证，详见
    时到 `ResourceManager` 里 claim；只有接口存在且未被占用才激活。
 4. `update(time, period)` 中通过 loaned interface 读状态、写命令；硬件 `read()` /
    `write()` 由 controller_manager 在同一周期调用（`read → 各 controller update → write`）。
-5. `/control_input`（command/lx/ly/rx，锁存）、StandUp Action 等是**控制器外部输入**；
+5. `/control_input`（统一 Header + command + body Twist：vx/vy/rz，锁存）、StandUp Action 等是**控制器外部输入**；
    `/joint_states` / IMU 话题是 broadcaster 的输出。控制器不会去订阅这些话题拿反馈。
 
 ## 3. RL 与 guide 的边界（最容易混）

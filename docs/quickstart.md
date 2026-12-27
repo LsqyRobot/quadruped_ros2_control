@@ -45,9 +45,12 @@ ros2 launch rl_quadruped_controller mujoco.launch.py \
   `command 3` 进入。完整状态机见 [state_machine/README.md](state_machine/README.md)。
 
 > v0.0.8 起主运动模型为自训的 **walk_natural**（替换 himloco；225 维纯本体历史，per-leg
-> 关节顺序）。前进速度用 `ly`（m/s）发送，**建议 0.5**；`0.15` 时几乎原地不动。详见
-> [walk_natural README](../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
-> 健康检查仍用 `bash scripts/run_rl_pipeline_probe.sh`（现在前进命令是 `ly=0.5`、6 s）。
+> 关节顺序）。`/control_input` 统一为 `header(stamp) + command + body Twist`：`vx` 前后
+> （+前进）、`vy` 左右（+左）、`rz` 旋转（+左转/CCW）。前进速度用 `vx`（m/s），**建议 0.5**；
+> `0.15` 时几乎原地不动。详见
+> [walk_natural README](../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)
+> 与 [commands/README.md](../commands/README.md)。
+> 健康检查仍用 `bash scripts/run_rl_pipeline_probe.sh`（现在前进命令是 `vx=0.5`、6 s）。
 
 ## 3. 无手柄操作：rqt 或 Action
 
@@ -63,7 +66,7 @@ rqt 页面（详见 [../commands/rqt_rl_fsm_control/README.md](../commands/rqt_r
 - 绿色 **调用站立 StandUp Action**：发真实 Action goal（feedback/result/cancel）；
   没有“进入 RL”按钮/旧一键 command 宏。
 - `阻尼 PASSIVE(1)`、`趴下 FIXEDDOWN(2)`、`停止移动 / 取消站立`；RL locomotion 速度
-  ly/lx/rx 的发送/停止（仅 locomotion 且无 Action pending 时可发，值锁存）。
+  vx/vy/rz 的发送/停止（仅 locomotion 且无 Action pending 时可发，值锁存）。
 - **PASSIVE 的 Action 会先走安全路线**：FIXEDDOWN → 1.8 s dwell → `RL stand_up` →
   `RL locomotion`（约 3.7 s）；已经 FIXEDDOWN 时约 1.8 s；RL locomotion 调 Action 先
   PASSIVE 阻尼 0.6 s。

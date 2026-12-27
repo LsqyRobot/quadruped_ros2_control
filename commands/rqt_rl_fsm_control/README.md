@@ -12,7 +12,7 @@ PASSIVE --command 2--> FIXEDDOWN --StandUp Action（等 dwell）--> RL stand_up
 
 | 接口 | 说明 |
 |---|---|
-| `/control_input`（发布） | `control_input_msgs/msg/Inputs`：`command 1`=PASSIVE，`2`=FIXEDDOWN；RL 下 `lx/ly/rx` 速度；`command 3` 不再使用 |
+| `/control_input`（发布） | 统一 `control_input_msgs/msg/Inputs`：`header.stamp` + `command` + body `twist`。`command 1`=PASSIVE，`2`=FIXEDDOWN；RL 下 `twist.linear.x/y`=vx/vy、`twist.angular.z`=rz；`command 3` 不再使用 |
 | `/rl_quadruped_controller/stand_up`（Action 客户端） | `control_input_msgs/action/StandUp`（空 Goal；带 feedback/result/cancel） |
 | `/rl_quadruped_controller/fsm_state`（订阅） | `std_msgs/String`：`passive` / `fixed down` / `rl`（切换 + 5 Hz，transient_local） |
 | `/rl_quadruped_controller/rl_phase`（订阅） | `std_msgs/String`：RL 时 `stand_up` / `locomotion`，非 RL 为空（切换 + 5 Hz，transient_local） |
@@ -63,9 +63,10 @@ bash scripts/run_rqt_control.sh
   的 dwell 1.8 s 内命令不会生效；要站立用绿色 Action 按钮（不要用 command 3/旧 2-2-3 流程）。
 - **停止移动 / 取消站立**：若有进行中的 StandUp goal → `cancel_goal_async()`，controller
   回 PASSIVE 阻尼；同时发 command=0 与零速度。
-- **RL locomotion 速度**：`ly` 前进、`lx` 横向、`rx` 转向；**仅当** `fsm_state=rl` 且
-  `rl_phase=locomotion` 且无 action pending 时按钮/输入框才启用；发送一次即锁存；
-  **停止移动** 清零。不是连续摇杆，也没有 deadman/看门狗。
+- **RL locomotion 速度**：标准 body 坐标系：`vx` 前后（+ 前进）、`vy` 左右（+ 左）、`rz` 旋转
+  （+ 逆时针/左转）。**仅当** `fsm_state=rl` 且 `rl_phase=locomotion` 且无 action pending 时
+  按钮/输入框才启用；发送一次即锁存；**停止移动** 清零。每次发布都填 `header.stamp`
+  （`frame_id="base"`）；`vx` 默认 0.50。不是连续摇杆，也没有 deadman/看门狗。
 - 顶部状态条同时显示 `fsm_state` 与 `rl_phase`；日志显示 StandUp feedback/result、状态和
   phase 切换。**没有“进入 RL”按钮**：进入 RL 只能由 StandUp Action（稳定后自动）或摔倒
   自动恢复触发。

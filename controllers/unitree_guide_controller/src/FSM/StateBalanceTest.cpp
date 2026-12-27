@@ -9,16 +9,9 @@
 #include "unitree_guide_controller/common/mathTools.h"
 #include "unitree_guide_controller/gait/WaveGenerator.h"
 
-StateBalanceTest::StateBalanceTest(CtrlInterfaces &ctrl_interfaces,
-                                   CtrlComponent &ctrl_component)
-    : FSMState(FSMStateName::BALANCETEST,
-               "balance test",
-               ctrl_interfaces),
-      estimator_(ctrl_component.estimator_),
-      robot_model_(ctrl_component.robot_model_),
-      balance_ctrl_(ctrl_component.balance_ctrl_),
-      wave_generator_(
-          ctrl_component.wave_generator_) {
+StateBalanceTest::StateBalanceTest(CtrlInterfaces &ctrl_interfaces, CtrlComponent &ctrl_component)
+    : FSMState(FSMStateName::BALANCETEST, "balance test", ctrl_interfaces), estimator_(ctrl_component.estimator_), robot_model_(ctrl_component.robot_model_),
+      balance_ctrl_(ctrl_component.balance_ctrl_), wave_generator_(ctrl_component.wave_generator_) {
     _xMax = 0.05;
     _xMin = -_xMax;
     _yMax = 0.05;
@@ -42,12 +35,13 @@ void StateBalanceTest::enter() {
     wave_generator_->status_ = WaveStatus::STANCE_ALL;
 }
 
-void StateBalanceTest::run(const rclcpp::Time &/*time*/, const rclcpp::Duration &/*period*/) {
-    pcd_(0) = pcd_init_(0) + invNormalize(ctrl_interfaces_.control_inputs_.ly, _xMin, _xMax);
-    pcd_(1) = pcd_init_(1) - invNormalize(ctrl_interfaces_.control_inputs_.lx, _yMin, _yMax);
-    pcd_(2) = pcd_init_(2) + invNormalize(ctrl_interfaces_.control_inputs_.ry, _zMin, _zMax);
+void StateBalanceTest::run(const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/) {
+    const auto &twist = ctrl_interfaces_.control_inputs_.twist;
+    pcd_(0) = pcd_init_(0) + invNormalize(twist.linear.x, _xMin, _xMax);
+    pcd_(1) = pcd_init_(1) + invNormalize(twist.linear.y, _yMin, _yMax);
+    pcd_(2) = pcd_init_(2) + invNormalize(twist.linear.z, _zMin, _zMax);
 
-    const float yaw = -invNormalize(ctrl_interfaces_.control_inputs_.rx, _yawMin, _yawMax);
+    const float yaw = invNormalize(twist.angular.z, _yawMin, _yawMax);
     Rd_ = rotz(yaw) * init_rotation_;
 
     for (int i = 0; i < 12; i++) {
@@ -58,9 +52,7 @@ void StateBalanceTest::run(const rclcpp::Time &/*time*/, const rclcpp::Duration 
     calcTorque();
 }
 
-void StateBalanceTest::exit() {
-    wave_generator_->status_ = WaveStatus::SWING_ALL;
-}
+void StateBalanceTest::exit() { wave_generator_->status_ = WaveStatus::SWING_ALL; }
 
 FSMStateName StateBalanceTest::checkChange() {
     switch (ctrl_interfaces_.control_inputs_.command) {
@@ -84,13 +76,11 @@ void StateBalanceTest::calcTorque() {
     dd_pcd_ = Kp_p_ * (pcd_ - pose_body) + Kd_p_ * (Vec3(0, 0, 0) - vel_body);
 
     // expected body angular acceleration
-    d_wbd_ = kp_w_ * rotMatToExp(Rd_ * G2B_Rotation) +
-             Kd_w_ * (Vec3(0, 0, 0) - estimator_->getGyroGlobal());
+    d_wbd_ = kp_w_ * rotMatToExp(Rd_ * G2B_Rotation) + Kd_w_ * (Vec3(0, 0, 0) - estimator_->getGyroGlobal());
 
     // calculate foot force
     const Vec34 pos_feet_2_body_global = estimator_->getFeetPos2Body();
-    const Vec34 force_feet_global = -balance_ctrl_->calF(dd_pcd_, d_wbd_, B2G_Rotation,
-                                                         pos_feet_2_body_global, wave_generator_->contact_);
+    const Vec34 force_feet_global = -balance_ctrl_->calF(dd_pcd_, d_wbd_, B2G_Rotation, pos_feet_2_body_global, wave_generator_->contact_);
     const Vec34 force_feet_body = G2B_Rotation * force_feet_global;
 
     std::vector<KDL::JntArray> current_joints = robot_model_->current_joint_pos_;
@@ -98,8 +88,7 @@ void StateBalanceTest::calcTorque() {
         KDL::JntArray torque = robot_model_->getTorque(force_feet_body.col(i), i);
         for (int j = 0; j < 3; j++) {
             ctrl_interfaces_.joint_torque_command_interface_[i * 3 + j].get().set_value(torque(j));
-            ctrl_interfaces_.joint_position_command_interface_[i * 3 + j].get().set_value(
-                current_joints[i](j));
+            ctrl_interfaces_.joint_position_command_interface_[i * 3 + j].get().set_value(current_joints[i](j));
         }
     }
 }

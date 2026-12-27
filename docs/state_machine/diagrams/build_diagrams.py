@@ -326,7 +326,7 @@ def build_overview():
         '• 实线 = command 手动触发；绿色 = stand_up 稳定 → locomotion 自动切换（phase 内，非 FSM 转移）',
         '• 红色虚线 = 摔倒检测 / 自动恢复（无 StandUp Action goal）',
         '• command 3 不再使用；FIXEDDOWN 的 command 2 也不再去站立。',
-        '• 进入 PASSIVE/FIXEDDOWN 会清 command=0；stand_up 开始前清 command 与 lx/ly/rx；RL locomotion 零速度起步。',
+        '• 进入 PASSIVE/FIXEDDOWN 会清 command=0；stand_up 开始前清 command 与 twist（vx/vy/rz）；RL locomotion 零速度起步。',
     ], fill='#f8f9fa', stroke='#868e96', title_fs=15, body_fs=12.5, pad=12)
 
     # StandUp Action callout (top-right)
@@ -365,7 +365,7 @@ def build_overview():
         'policy slot: rl = 主运动模型',
         '当前 walk_natural（换 folder 即换模型）',
         'command 1/2 离开 RL；其它保持',
-        '速度 lx/ly/rx；自动摔倒检测',
+        '速度 vx/vy/rz；自动摔倒检测',
     ], '#d3f9d8', '#2b8a3e', title_fs=19, body_fs=13, title_gap=10, line_gap=3)
     s.arrow([(1320, 430), (1440, 430)], color='#2b8a3e', stroke_width=2.6)
     s.text(1378, 388, 'gate 满足\n1.8 s + 0.3 s', fs=12.5, color='#2b8a3e')
@@ -414,7 +414,7 @@ def build_overview():
     s.note(60, 945, 1720, 140, '读图要点', [
         '• 3 个 FSM 状态：PASSIVE / FIXEDDOWN / RL；stand_up 与 locomotion 是 RL 的内部 phase（rl_phase），不是 FSM 状态。',
         '• FIXEDDOWN dwell 1.8 s 后只认 command 1 回 PASSIVE；要进入 RL 必须用 StandUp Action 或摔倒恢复（图 2 / 图 3）。',
-        '• 进入 PASSIVE / FIXEDDOWN 会清 command=0；开始 stand_up 前清 command 与 lx/ly/rx；RL locomotion 以零速度起步。',
+        '• 进入 PASSIVE / FIXEDDOWN 会清 command=0；开始 stand_up 前清 command 与 twist（vx/vy/rz）；RL locomotion 以零速度起步。',
         '• command 1/2 在 dwell 外始终优先；正在进行的 StandUp Action 会被 abort（1 → PASSIVE；RL/PASSIVE 下 2 → FIXEDDOWN）。',
     ], fill='#f8f9fa', stroke='#868e96', title_fs=14.5, body_fs=12.5, pad=12)
     return s
@@ -491,7 +491,7 @@ def build_standup_entry():
     s.rect(400, 835, 880, 108, '#d3f9d8', '#2b8a3e', rounded=True, stroke_width=2.2)
     s.text(840, 861, 'RL locomotion phase（fsm_state = rl · rl_phase = locomotion）', fs=18, color='#2b8a3e')
     s.text(840, 892, 'policy slot: rl = 主运动模型（当前 walk_natural；更换 folder 即更换模型，FSM 不变）', fs=13, color=GRAY)
-    s.text(840, 919, '零速度起步；之后由 /control_input 的 lx/ly/rx 控制', fs=13, color=GRAY)
+    s.text(840, 919, '零速度起步；之后由 /control_input 的 twist vx/vy/rz 控制', fs=13, color=GRAY)
     s.arrow([(840, 943), (840, 973)], color=GRAY, stroke_width=2)
 
     # success
@@ -563,7 +563,7 @@ def build_standup_action():
         ('⑤ Action success → 页面', [
             'result.success = true',
             '页面：RL · locomotion',
-            '允许发送 ly / lx / rx',
+            '允许发送 vx / vy / rz',
             '取消/停止 → PASSIVE 阻尼',
             'goal 结束（10 Hz feedback）',
         ], '#fff3bf', '#e67700'),
