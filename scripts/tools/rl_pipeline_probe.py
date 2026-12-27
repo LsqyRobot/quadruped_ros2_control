@@ -10,7 +10,7 @@ RL observation pipeline stats (500 Hz updates, ~50 Hz sampled/inference,
 
 v0.0.6 design: FSM = PASSIVE / FIXEDDOWN / RL (no FIXEDSTAND state).  RL is a
 composite state with internal phases stand_up (policy slot `stand`) and
-locomotion (policy slot `rl`, currently himloco; replaceable via
+locomotion (policy slot `rl`, currently walk_natural; replaceable via
 policy_models.rl.folder).  Stand-up is requested with:
   action: /rl_quadruped_controller/stand_up  (control_input_msgs/action/StandUp)
 The action succeeds when stand_up is stable and the main motion model is active.
@@ -101,27 +101,30 @@ def main():
         pub = node.create_publisher(Inputs, '/control_input', 10)
         msg = Inputs()
 
-        def send_for(seconds, cmd, ly=0.0):
+        def publish(cmd=0, vx=0.0, vy=0.0, rz=0.0):
+            # Unified Inputs: Header(stamp) + command + body-frame Twist (vx/vy/rz).
+            msg.header.stamp = node.get_clock().now().to_msg()
+            msg.header.frame_id = 'base'
             msg.command = cmd
-            msg.lx = 0.0
-            msg.ly = ly
-            msg.rx = 0.0
-            msg.ry = 0.0
+            msg.twist.linear.x = vx
+            msg.twist.linear.y = vy
+            msg.twist.linear.z = 0.0
+            msg.twist.angular.x = 0.0
+            msg.twist.angular.y = 0.0
+            msg.twist.angular.z = rz
+            pub.publish(msg)
+
+        def send_for(seconds, cmd, vx=0.0, vy=0.0, rz=0.0):
             end = time.monotonic() + seconds
             while time.monotonic() < end:
-                pub.publish(msg)
+                publish(cmd, vx, vy, rz)
                 rclpy.spin_once(node, timeout_sec=0.01)
                 time.sleep(0.02)
 
         def wait_transition(needle, timeout=10, cmd=0):
             end = time.monotonic() + timeout
             while time.monotonic() < end:
-                msg.command = cmd
-                msg.lx = 0.0
-                msg.ly = 0.0
-                msg.rx = 0.0
-                msg.ry = 0.0
-                pub.publish(msg)
+                publish(cmd)
                 rclpy.spin_once(node, timeout_sec=0.01)
                 time.sleep(0.02)
                 if needle in (OUT / 'control.log').read_text(errors='replace'):
@@ -166,9 +169,11 @@ def main():
 
         wait_transition('RL phase stand_up -> locomotion', timeout=5, cmd=0)
 
-        # Stay in RL locomotion with a small forward command for 6 s so at least
-        # two stats lines (2 s interval) are emitted.
-        send_for(6.0, 0, ly=0.15)
+        # Stay in RL locomotion with a forward 0.5 m/s command for 6 s so at least
+        # two stats lines (2 s interval) are emitted and the main policy actually
+        # walks. (walk_natural barely moves at 0.15 m/s; verified displacement at
+        # 0.5 m/s via rt/sportmodestate.)
+        send_for(6.0, 0, vx=0.5)
         text = (OUT / 'control.log').read_text(errors='replace')
         assert 'Switched from fixed down to fixed stand' not in text, 'FIXEDSTAND state still present!'
         assert 'Switched from fixed stand' not in text, 'FIXEDSTAND state still present!'

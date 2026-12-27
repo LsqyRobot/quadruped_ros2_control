@@ -4,12 +4,12 @@ The FSM has only three states: PASSIVE / FIXEDDOWN / RL.  Model-based stand-up
 is no longer an FSM state: this page sends a StandUp action goal
 (control_input_msgs/action/StandUp) to /rl_quadruped_controller/stand_up.
 The controller starts RL in its internal stand_up phase and automatically
-switches to the main motion model (policy slot `rl`, currently himloco) when
+switches to the main motion model (policy slot `rl`, currently walk_natural) when
 stand_up is stable.  All state comes from:
   /rl_quadruped_controller/fsm_state   std_msgs/String  passive|fixed down|rl
   /rl_quadruped_controller/rl_phase    std_msgs/String  stand_up|locomotion|""
 Commands still use /control_input (command 1 = PASSIVE, 2 = FIXEDDOWN; other
-values stay in RL).  Velocity lx/ly/rx is sent only in RL locomotion.
+values stay in RL).  Body-frame twist (vx/vy/rz) is sent only in RL locomotion.
 """
 
 import threading
@@ -102,7 +102,7 @@ class FsmControlWidget(QWidget):
         layout.addWidget(title)
         hint = QLabel(
             'FSM 只有 <b>PASSIVE / FIXEDDOWN / RL</b>；没有 FIXEDSTAND。'
-            '站立由 <b>StandUp Action</b> 触发（控制器在 RL 内部先跑 stand_up，稳定后自动切主运动模型 himloco）。'
+            '站立由 <b>StandUp Action</b> 触发（控制器在 RL 内部先跑 stand_up，稳定后自动切主运动模型 walk_natural）。'
         )
         hint.setWordWrap(True)
         hint.setStyleSheet('color: #555;')
@@ -125,7 +125,7 @@ class FsmControlWidget(QWidget):
         # ---- Stand-up action + FSM commands --------------------------------
         ctrl_group = QGroupBox('站立（Action）与状态命令')
         ctrl_layout = QVBoxLayout(ctrl_group)
-        self._standup_btn = QPushButton('调用站立  StandUp Action  (stand_up → 自动 himloco)')
+        self._standup_btn = QPushButton('调用站立  StandUp Action  (stand_up → 自动 walk_natural)')
         self._standup_btn.setMinimumHeight(48)
         self._standup_btn.setStyleSheet(
             'QPushButton { background:#2e7d32; color:white; font-weight:bold; font-size:14px; border-radius:4px; padding:8px; }'
@@ -158,22 +158,23 @@ class FsmControlWidget(QWidget):
         # ---- RL locomotion velocity ---------------------------------------
         vel_group = QGroupBox('RL locomotion 速度指令（只在 RL · locomotion 生效）')
         vel_layout = QGridLayout(vel_group)
-        self._ly = self._spin_box(-0.60, 0.60, 0.05, 0.15)
-        self._lx = self._spin_box(-0.40, 0.40, 0.05, 0.00)
-        self._rx = self._spin_box(-0.60, 0.60, 0.05, 0.00)
-        vel_layout.addWidget(QLabel('前进 ly (m/s):'), 0, 0)
-        vel_layout.addWidget(self._ly, 0, 1)
-        vel_layout.addWidget(QLabel('横向 lx (m/s):'), 0, 2)
-        vel_layout.addWidget(self._lx, 0, 3)
-        vel_layout.addWidget(QLabel('转向 rx (rad/s):'), 1, 0)
-        vel_layout.addWidget(self._rx, 1, 1)
+        self._vx = self._spin_box(-0.60, 0.60, 0.05, 0.50)
+        self._vy = self._spin_box(-0.40, 0.40, 0.05, 0.00)
+        self._rz = self._spin_box(-0.60, 0.60, 0.05, 0.00)
+        vel_layout.addWidget(QLabel('前后 vx (m/s，+前进):'), 0, 0)
+        vel_layout.addWidget(self._vx, 0, 1)
+        vel_layout.addWidget(QLabel('左右 vy (m/s，+左):'), 0, 2)
+        vel_layout.addWidget(self._vy, 0, 3)
+        vel_layout.addWidget(QLabel('旋转 rz (rad/s，+左转/CCW):'), 1, 0)
+        vel_layout.addWidget(self._rz, 1, 1)
         self._send_vel_btn = QPushButton('发送移动')
         self._stop_vel_btn = QPushButton('停止移动')
         self._send_vel_btn.clicked.connect(self._on_send_velocity)
         self._stop_vel_btn.clicked.connect(self._on_stop_velocity)
         vel_layout.addWidget(self._send_vel_btn, 1, 2)
         vel_layout.addWidget(self._stop_vel_btn, 1, 3)
-        vel_hint = QLabel('控制映射：x=ly，y=−lx，yaw=−rx；速度是锁存的，停车请点停止。')
+        vel_hint = QLabel('标准 body 坐标系：vx 前后（+ 前进）、vy 左右（+ 左）、rz 旋转（+ 逆时针/左转）。'
+                          '消息 = header(stamp) + command + geometry_msgs/Twist；速度锁存，停车请点停止。')
         vel_hint.setWordWrap(True)
         vel_hint.setStyleSheet('color: #555;')
         vel_layout.addWidget(vel_hint, 2, 0, 1, 4)
@@ -198,13 +199,14 @@ class FsmControlWidget(QWidget):
         return box
 
     # --------------------------------------------------------------- helpers
-    def _publish(self, command=0, lx=0.0, ly=0.0, rx=0.0):
+    def _publish(self, command=0, vx=0.0, vy=0.0, rz=0.0):
         msg = Inputs()
+        msg.header.stamp = self._node.get_clock().now().to_msg()
+        msg.header.frame_id = 'base'
         msg.command = int(command)
-        msg.lx = float(lx)
-        msg.ly = float(ly)
-        msg.rx = float(rx)
-        msg.ry = 0.0
+        msg.twist.linear.x = float(vx)
+        msg.twist.linear.y = float(vy)
+        msg.twist.angular.z = float(rz)
         self._pub.publish(msg)
 
     def _log(self, text):
@@ -252,7 +254,7 @@ class FsmControlWidget(QWidget):
             if self._phase == 'stand_up':
                 return 'RL · stand_up 翻身站立中（stand_up 模型）'
             if self._phase == 'locomotion':
-                return 'RL · locomotion 主运动模型（himloco）'
+                return 'RL · locomotion 主运动模型（walk_natural）'
             return 'RL（等待 phase）'
         return 'UNKNOWN（等待 controller）'
 
@@ -276,9 +278,9 @@ class FsmControlWidget(QWidget):
             and not self._standup_pending
         )
         self._send_vel_btn.setEnabled(can_move)
-        self._ly.setEnabled(can_move)
-        self._lx.setEnabled(can_move)
-        self._rx.setEnabled(can_move)
+        self._vx.setEnabled(can_move)
+        self._vy.setEnabled(can_move)
+        self._rz.setEnabled(can_move)
         if self._state == 'unknown':
             self._set_status('未收到 controller 状态；请确认 rl_quadruped_controller 已启动。', '#c62828')
         elif self._status_label.text().startswith('未收到 controller 状态'):
@@ -339,7 +341,7 @@ class FsmControlWidget(QWidget):
     def _handle_action_event(self, kind, payload):
         if kind == 'accepted':
             self._log('StandUp goal 已接受')
-            self._set_status('调用站立中：等待 stand_up 稳定后自动进入 himloco…')
+            self._set_status('调用站立中：等待 stand_up 稳定后自动进入 walk_natural…')
         elif kind == 'rejected':
             self._standup_pending = False
             self._refresh_ui()
@@ -366,7 +368,7 @@ class FsmControlWidget(QWidget):
             self._refresh_ui()
             if success:
                 self._log('✓ StandUp Action 成功：' + message)
-                self._set_status('✓ 站立稳定 → 已自动进入 himloco（RL locomotion）。', '#2e7d32')
+                self._set_status('✓ 站立稳定 → 已自动进入 walk_natural（RL locomotion）。', '#2e7d32')
             else:
                 self._log('⚠ StandUp Action 结束：status=%s success=%s message=%s'
                           % (status, success, message))
@@ -390,7 +392,7 @@ class FsmControlWidget(QWidget):
         if goal is not None:
             goal.cancel_goal_async()
             self._log('取消 StandUp goal（controller 将回 PASSIVE 阻尼）')
-        for box in (self._ly, self._lx, self._rx):
+        for box in (self._vx, self._vy, self._rz):
             box.setValue(0.0)
         self._publish(0)
         self._set_status('已发 command=0、零速度' + ('；StandUp 取消中…' if goal is not None else '。'))
@@ -400,7 +402,7 @@ class FsmControlWidget(QWidget):
     def _on_send_velocity(self):
         if self._state != 'rl' or self._phase != 'locomotion':
             self._set_status(
-                '当前不是 RL locomotion（%s）；请先调用站立并等自动进入 himloco。'
+                '当前不是 RL locomotion（%s）；请先调用站立并等自动进入 walk_natural。'
                 % self._state_name(),
                 '#c62828',
             )
@@ -409,15 +411,15 @@ class FsmControlWidget(QWidget):
         if self._standup_pending:
             self._set_status('StandUp Action 进行中，暂不发送速度。', '#c62828')
             return
-        ly = self._ly.value()
-        lx = self._lx.value()
-        rx = self._rx.value()
-        self._publish(0, lx=lx, ly=ly, rx=rx)
-        self._set_status('已发送 RL locomotion 速度: ly=%.2f lx=%.2f rx=%.2f' % (ly, lx, rx))
-        self._log('速度指令: ly=%.2f lx=%.2f rx=%.2f' % (ly, lx, rx))
+        vx = self._vx.value()
+        vy = self._vy.value()
+        rz = self._rz.value()
+        self._publish(0, vx=vx, vy=vy, rz=rz)
+        self._set_status('已发送 RL locomotion 速度: vx=%.2f vy=%.2f rz=%.2f' % (vx, vy, rz))
+        self._log('速度指令（body）: vx=%.2f vy=%.2f rz=%.2f' % (vx, vy, rz))
 
     def _on_stop_velocity(self):
-        for box in (self._ly, self._lx, self._rx):
+        for box in (self._vx, self._vy, self._rz):
             box.setValue(0.0)
         self._publish(0)
         self._set_status('已停止移动（零速度，command=0）。')
@@ -425,11 +427,11 @@ class FsmControlWidget(QWidget):
 
     # --------------------------------------------------------------- settings
     def save_settings(self, instance_settings):
-        for key, box in (('ly', self._ly), ('lx', self._lx), ('rx', self._rx)):
+        for key, box in (('vx', self._vx), ('vy', self._vy), ('rz', self._rz)):
             instance_settings.set_value(key, str(box.value()))
 
     def restore_settings(self, instance_settings):
-        for key, box in (('ly', self._ly), ('lx', self._lx), ('rx', self._rx)):
+        for key, box in (('vx', self._vx), ('vy', self._vy), ('rz', self._rz)):
             try:
                 value = instance_settings.value(key)
                 if value is not None:

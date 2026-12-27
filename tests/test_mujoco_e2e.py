@@ -198,33 +198,33 @@ def test_03_free_stand_height_pitch_roll_yaw(stack: MujocoStack):
     _assert_upright(base, 'free-stand base')
     assert base['z'] > 0.30, base['z']
 
-    # Height: positive ry raises the body, negative ry lowers it.
-    stack.send_for(1.2, 0, ry=0.3)
+    # Height: positive vz (twist.linear.z) raises the body, negative lowers it.
+    stack.send_for(1.2, 0, vz=0.3)
     z_up = stack.odometry(0.7)[2]
-    stack.send_for(1.2, 0, ry=-0.3)
+    stack.send_for(1.2, 0, vz=-0.3)
     z_down = stack.odometry(0.7)[2]
     assert z_up > base['z'] + 0.01, f'height up {z_up:.3f} vs {base["z"]:.3f}'
     assert z_down < z_up - 0.02, f'height down {z_down:.3f} vs up {z_up:.3f}'
 
-    # Pitch: ly drives forward/backward body pitch.
-    stack.send_for(1.1, 0, ly=0.35)
+    # Pitch: twist.angular.y drives body pitch (FreeStand debug target).
+    stack.send_for(1.1, 0, pitch=0.35)
     plus = stack.snapshot()
-    stack.send_for(1.1, 0, ly=-0.35)
+    stack.send_for(1.1, 0, pitch=-0.35)
     minus = stack.snapshot()
     assert plus['pitch'] > base['pitch'] + 0.02, (plus['pitch'], base['pitch'])
     assert minus['pitch'] < base['pitch'] - 0.02, (minus['pitch'], base['pitch'])
     _assert_upright(plus, 'free pitch+')
     _assert_upright(minus, 'free pitch-')
 
-    # Roll: lx changes body roll.
-    stack.send_for(1.1, 0, lx=0.35)
+    # Roll: twist.angular.x changes body roll (FreeStand debug target).
+    stack.send_for(1.1, 0, roll=0.35)
     rolled = stack.snapshot()
     _assert_upright(rolled, 'free roll')
     assert abs(rolled['roll'] - base['roll']) > 0.03, (rolled['roll'], base['roll'])
 
-    # Yaw: rx changes body yaw.
+    # Yaw: rz changes body yaw (positive = CCW/left).
     yaw_before = rolled['yaw']
-    stack.send_for(1.2, 0, rx=0.35)
+    stack.send_for(1.2, 0, rz=0.35)
     yawed = stack.snapshot()
     dyaw = normalize_angle(yawed['yaw'] - yaw_before)
     assert abs(dyaw) > 0.03, f'free-stand yaw did not respond ({dyaw:+.3f} rad)'
@@ -247,35 +247,35 @@ def test_04_swing_test_front_right_leg(stack: MujocoStack):
     base = stack.snapshot()
     _assert_upright(base, 'swing base')
 
-    # ly moves FR foot forward/back: FR thigh/calf should move, other legs stay put.
-    stack.send_for(2.0, 0, ly=1.0)
+    # vx moves FR foot forward/back: FR thigh/calf should move, other legs stay put.
+    stack.send_for(2.0, 0, vx=1.0)
     moved = stack.snapshot()
-    _assert_upright(moved, 'swing ly')
+    _assert_upright(moved, 'swing vx')
     assert abs(moved['q']['FR_thigh_joint'] - base['q']['FR_thigh_joint']) > 0.08, (
         moved['q']['FR_thigh_joint'], base['q']['FR_thigh_joint'])
     other_legs = [n for n in JOINT_ORDER if not n.startswith('FR_')]
     assert _max_joint_delta(base['q'], moved['q'], other_legs) < 0.08, (
-        'swing ly moved non-FR legs too')
+        'swing vx moved non-FR legs too')
     assert stack.state() == 'swing test'
 
-    # lx moves the FR foot laterally: FR hip must change.
+    # vy moves the FR foot laterally: FR hip must change.
     prev = moved['q']
-    stack.send_for(2.0, 0, lx=1.0)
+    stack.send_for(2.0, 0, vy=1.0)
     moved = stack.snapshot()
     assert abs(moved['q']['FR_hip_joint'] - prev['FR_hip_joint']) > 0.08, (
         moved['q']['FR_hip_joint'], prev['FR_hip_joint'])
     assert _max_joint_delta(prev, moved['q'], other_legs) < 0.08
-    _assert_upright(moved, 'swing lx')
+    _assert_upright(moved, 'swing vy')
 
-    # ry raises/lowers the FR foot: FR calf/thigh change from the previous pose.
+    # vz raises/lowers the FR foot: FR calf/thigh change from the previous pose.
     prev = moved['q']
-    stack.send_for(2.0, 0, ry=1.0)
+    stack.send_for(2.0, 0, vz=1.0)
     moved = stack.snapshot()
     assert abs(moved['q']['FR_calf_joint'] - prev['FR_calf_joint']) > 0.10 or \
            abs(moved['q']['FR_thigh_joint'] - prev['FR_thigh_joint']) > 0.08, (
         moved['q']['FR_calf_joint'], prev['FR_calf_joint'])
     assert _max_joint_delta(prev, moved['q'], other_legs) < 0.08
-    _assert_upright(moved, 'swing ry')
+    _assert_upright(moved, 'swing vz')
     assert stack.state() == 'swing test'
 
     stack.return_to_fixed_stand()
@@ -296,21 +296,21 @@ def test_05_balance_test_body_control(stack: MujocoStack):
 
     # Shift target body pose forward/back, then sideways, then height; the
     # balance controller must keep the robot upright and responsive.
-    stack.send_for(1.2, 0, ly=0.6)
+    stack.send_for(1.2, 0, vx=0.6)
     fwd = stack.snapshot()
-    _assert_upright(fwd, 'balance ly')
-    assert _max_joint_delta(base['q'], fwd['q']) > 0.08, 'balance ly produced no joint response'
+    _assert_upright(fwd, 'balance vx')
+    assert _max_joint_delta(base['q'], fwd['q']) > 0.08, 'balance vx produced no joint response'
     assert stack.state() == 'balance test'
 
-    stack.send_for(1.2, 0, lx=0.6)
+    stack.send_for(1.2, 0, vy=0.6)
     side = stack.snapshot()
-    _assert_upright(side, 'balance lx')
-    assert _max_joint_delta(fwd['q'], side['q']) > 0.06, 'balance lx produced no joint response'
+    _assert_upright(side, 'balance vy')
+    assert _max_joint_delta(fwd['q'], side['q']) > 0.06, 'balance vy produced no joint response'
 
-    stack.send_for(1.2, 0, ry=0.6)
+    stack.send_for(1.2, 0, vz=0.6)
     height = stack.snapshot()
-    _assert_upright(height, 'balance ry')
-    assert _max_joint_delta(side['q'], height['q']) > 0.06, 'balance ry produced no joint response'
+    _assert_upright(height, 'balance vz')
+    assert _max_joint_delta(side['q'], height['q']) > 0.06, 'balance vz produced no joint response'
 
     z = stack.odometry(0.6)[2]
     assert z > 0.30, f'balance test should stay upright, z={z:.3f}'
@@ -367,7 +367,7 @@ def test_06_trotting_forward(stack: MujocoStack):
     stack.restart()
     stack.ensure_fixed_stand()
     before, snap0 = _start_trot(stack)
-    stack.send_for(3.0, 0, ly=0.25)
+    stack.send_for(3.0, 0, vx=0.25)
     st = stack.stats()
     after, snap, dxb, dyb, st = _finish_trot(stack, before, snap0, st, 'trotting forward')
     assert st['avg_abs_qdot'] > 0.5, f'forward trot qdot mean={st["avg_abs_qdot"]:.3f}'
@@ -380,16 +380,16 @@ def test_07_trotting_backward(stack: MujocoStack):
     stack.restart()
     stack.ensure_fixed_stand()
     before, snap0 = _start_trot(stack)
-    stack.send_for(3.0, 0, ly=-0.25)
+    stack.send_for(3.0, 0, vx=-0.25)
     st = stack.stats()
     after, snap, dxb, dyb, st = _finish_trot(stack, before, snap0, st, 'trotting backward')
     assert st['avg_abs_qdot'] > 0.5, f'backward trot qdot mean={st["avg_abs_qdot"]:.3f}'
     assert dxb < -0.18, f'backward displacement dx_body={dxb:+.3f} m, dy={dyb:+.3f} m'
 
 
-@pytest.mark.parametrize('lx, expected_sign', [(0.35, -1), (-0.35, 1)],
-                         ids=['right', 'left'])
-def test_08_trotting_lateral(stack: MujocoStack, lx, expected_sign):
+@pytest.mark.parametrize('vy, expected_sign', [(0.35, 1), (-0.35, -1)],
+                         ids=['left', 'right'])
+def test_08_trotting_lateral(stack: MujocoStack, vy, expected_sign):
     # Start each direction from a pristine MuJoCo/controller state.
     stack.restart()
     stack.ensure_fixed_stand()
@@ -397,12 +397,12 @@ def test_08_trotting_lateral(stack: MujocoStack, lx, expected_sign):
     # Moderate lateral command: the v0.0.1 gait is sensitive to long/high-speed
     # lateral and yaw bursts, so the regression test stays in the verified safe
     # envelope while still covering both directions (see todo.md for the limit).
-    stack.send_for(1.8, 0, lx=lx)
+    stack.send_for(1.8, 0, vy=vy)
     st = stack.stats()
-    after, snap, dxb, dyb, st = _finish_trot(stack, before, snap0, st, f'trotting lateral lx={lx}')
+    after, snap, dxb, dyb, st = _finish_trot(stack, before, snap0, st, f'trotting lateral vy={vy}')
     assert st['avg_abs_qdot'] > 0.35, f'lateral trot qdot mean={st["avg_abs_qdot"]:.3f}'
     assert expected_sign * dyb > 0.10, (
-        f'lateral lx={lx:+.2f} displacement: dx_body={dxb:+.3f}, dy_body={dyb:+.3f} m; '
+        f'lateral vy={vy:+.2f} displacement: dx_body={dxb:+.3f}, dy_body={dyb:+.3f} m; '
         f'yaw {snap0["yaw"]:+.3f}->{snap["yaw"]:+.3f}, roll={snap["roll"]:+.3f}, '
         f'pitch={snap["pitch"]:+.3f}')
     assert abs(dxb) < 0.20, (
@@ -411,26 +411,26 @@ def test_08_trotting_lateral(stack: MujocoStack, lx, expected_sign):
         f'pitch={snap["pitch"]:+.3f}, before={before}, after={after}')
 
 
-@pytest.mark.parametrize('rx, expected_sign', [(0.45, -1), (-0.45, 1)],
+@pytest.mark.parametrize('rz, expected_sign', [(0.45, 1), (-0.45, -1)],
                          ids=['left', 'right'])
-def test_09_trotting_yaw(stack: MujocoStack, rx, expected_sign):
+def test_09_trotting_yaw(stack: MujocoStack, rz, expected_sign):
     # Start each direction from a pristine MuJoCo/controller state.
     stack.restart()
     stack.ensure_fixed_stand()
     before, snap0 = _start_trot(stack)
-    # |rx| must exceed ~0.4 to leave the gait dead-band (|d_yaw_cmd| > 0.20),
+    # |rz| must exceed ~0.4 to leave the gait dead-band (|d_yaw_cmd| > 0.20),
     # hence 0.45 is the smallest useful yaw command. Use a 1.2 s burst: long
     # yaw commands (2 s+) were unstable in some runs (tracked in todo.md).
-    stack.send_for(1.2, 0, rx=rx)
+    stack.send_for(1.2, 0, rz=rz)
     st = stack.stats()
     moving = stack.snapshot()
     dyaw = normalize_angle(moving['yaw'] - snap0['yaw'])
-    after, snap, dxb, dyb, st = _finish_trot(stack, before, snap0, st, f'trotting yaw rx={rx}')
+    after, snap, dxb, dyb, st = _finish_trot(stack, before, snap0, st, f'trotting yaw rz={rz}')
     # Mean yaw rate while the commanded turn is active must have the expected sign.
     assert expected_sign * st['avg_gyro_z'] > 0.02, (
-        f'yaw rx={rx:+.2f}: mean gyro z={st["avg_gyro_z"]:+.3f} rad/s; '
+        f'yaw rz={rz:+.2f}: mean gyro z={st["avg_gyro_z"]:+.3f} rad/s; '
         f'yaw {snap0["yaw"]:+.3f} -> {moving["yaw"]:+.3f} -> {snap["yaw"]:+.3f}')
     assert expected_sign * dyaw > 0.02, (
-        f'yaw rx={rx:+.2f} did not turn in the expected direction: '
+        f'yaw rz={rz:+.2f} did not turn in the expected direction: '
         f'{snap0["yaw"]:+.3f} -> {moving["yaw"]:+.3f} (delta {dyaw:+.3f} rad)')
     assert st['avg_abs_qdot'] > 0.4, f'yaw trot qdot mean={st["avg_abs_qdot"]:.3f}'

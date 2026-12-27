@@ -25,6 +25,9 @@ CONTROL_YAML = GO2_DIR / 'config' / 'robot_control.yaml'
 HARDWARE_XML = REPO_ROOT / 'hardwares' / 'hardware_unitree_sdk2' / 'HardwareUnitree.xml'
 WEBOTS_HARDWARE_XML = REPO_ROOT / 'hardwares' / 'webots_quadruped_hardware' / 'webots_quadruped_hardware.xml'
 CONTROLLER_XML = REPO_ROOT / 'controllers' / 'unitree_guide_controller' / 'unitree_guide_controller.xml'
+G1_DIR = REPO_ROOT / 'descriptions' / 'unitree' / 'g1_description'
+G1_XACRO_FILE = G1_DIR / 'xacro' / 'robot.xacro'
+G1_CONTROL_YAML = G1_DIR / 'config' / 'robot_control.yaml'
 
 # v0.0.2 default joint/leg order: FL, FR, RL, RR (config/xacro/controller
 # interface order; stock joint_state_broadcaster message order is not ordered).
@@ -165,7 +168,7 @@ def test_controller_manager_configuration(control_cfg):
     assert rl['observation_queue_size'] == 100
     assert rl['inference_backend'] == 'onnx'
     assert rl['inference_model'] == ''
-    assert rl['policy_models']['rl']['folder'] == 'himloco'
+    assert rl['policy_models']['rl']['folder'] == 'walk_natural'
     assert rl['policy_models']['stand']['folder'] == 'stand_up'
     assert 'model_request_topic' not in rl
 
@@ -209,7 +212,7 @@ def test_controller_manager_configuration(control_cfg):
     config_root = GO2_DIR / 'config'
     for backend_dir in ('onnx', 'pytorch', 'mnn'):
         assert (config_root / backend_dir).is_dir(), backend_dir
-    for model_id in ('himloco', 'legged_gym', 'robot_lab', 'stand_up'):
+    for model_id in ('walk_natural', 'himloco', 'legged_gym', 'robot_lab', 'stand_up'):
         manifest = yaml.safe_load(
             (config_root / 'onnx' / model_id / 'config.yaml').read_text())
         assert len(manifest['joint_order']) == 12, model_id
@@ -237,6 +240,32 @@ def test_controller_manager_configuration(control_cfg):
     assert stand_up['action_scale'] == 0.5
     assert stand_up['action_ema_alpha'] == 0.6
     assert stand_up['auto_stand_to_rl'] is True
+
+    # v0.0.8 Go2 natural walk replaces himloco as the main `rl` slot.  It was
+    # trained on Go2-Walk-Natural-Proprio (IsaacLab 3.1 / Newton MJWarp); the
+    # walk task leaves joint_ordering at the Newton default (per-leg FL,FR,RL,RR
+    # order), unlike getup which forces physx joint-type-major order.
+    walk = yaml.safe_load(
+        (config_root / 'onnx' / 'walk_natural' / 'config.yaml').read_text())
+    assert walk['controller_joint_order'] == rl['joints']
+    assert walk['joint_order'] == rl['joints']
+    assert walk['num_observations'] == 45
+    assert walk['observations'] == [
+        'ang_vel', 'gravity_vec', 'commands', 'dof_pos', 'dof_vel', 'actions',
+    ]
+    assert walk['history_order'] == 'term'
+    assert walk['observations_history'] == [4, 3, 2, 1, 0]
+    assert walk['action_scale'] == 0.25
+    assert walk['rl_kp'] == [25] * 12
+    assert walk['rl_kd'] == [0.5] * 12
+    assert walk['lin_vel_scale'] == 1.0
+    assert walk['ang_vel_scale'] == 1.0
+    assert walk['dof_pos_scale'] == 1.0
+    assert walk['dof_vel_scale'] == 1.0
+    assert walk['default_dof_pos'] == [
+        0.1, 0.8, -1.5, -0.1, 0.8, -1.5,
+        0.1, 0.8, -1.5, -0.1, 0.8, -1.5,
+    ]
 
     # Fall recovery defaults: fall in RL locomotion -> PASSIVE damping ->
     # RL stand_up phase (slot 'stand') -> automatic RL locomotion.
@@ -272,6 +301,13 @@ def test_controller_manager_configuration(control_cfg):
         assert not (include_root / rel).exists(), f'legacy header still present: {rel}'
 
     config_root = REPO_ROOT / 'descriptions/unitree/go2_description/config'
+    for policy_file in (
+        'onnx/walk_natural/walk_natural.onnx',
+        'pytorch/walk_natural/walk_natural.pt',
+    ):
+        assert (config_root / policy_file).is_file(), f'missing walk_natural policy asset: {policy_file}'
+    # himloco stays as a legacy/fallback asset used by backend tests; it is no
+    # longer referenced by robot_control.yaml's `rl` slot.
     for policy_file in (
         'onnx/himloco/himloco.onnx',
         'pytorch/himloco/himloco.pt',
@@ -319,10 +355,18 @@ def test_imu_broadcaster_configuration(control_cfg):
 def test_plugin_descriptions():
     hw_root = ET.parse(HARDWARE_XML).getroot()
     assert local(hw_root.tag) == 'library'
-    hw_class = child_by_tag(hw_root, 'class')
-    assert hw_class.attrib['name'] == 'hardware_unitree_sdk2/HardwareUnitree'
+    hw_classes = children_by_tag(hw_root, 'class')
+    hw_by_name = {c.attrib['name']: c for c in hw_classes}
+    assert set(hw_by_name) == {
+        'hardware_unitree_sdk2/HardwareUnitree',
+        'hardware_unitree_sdk2/HardwareUnitreeG1',
+    }
+    hw_class = hw_by_name['hardware_unitree_sdk2/HardwareUnitree']
     assert hw_class.attrib['type'] == 'HardwareUnitree'
     assert hw_class.attrib['base_class_type'] == 'hardware_interface::SystemInterface'
+    g1_hw_class = hw_by_name['hardware_unitree_sdk2/HardwareUnitreeG1']
+    assert g1_hw_class.attrib['type'] == 'HardwareUnitreeG1'
+    assert g1_hw_class.attrib['base_class_type'] == 'hardware_interface::SystemInterface'
 
     ctrl_root = ET.parse(CONTROLLER_XML).getroot()
     ctrl_class = child_by_tag(ctrl_root, 'class')
@@ -354,6 +398,192 @@ def test_plugin_descriptions():
     webots_sensors = children_by_tag(webots_control, 'sensor')
     assert [s.attrib['name'] for s in webots_sensors] == ['imu_sensor']
     assert [i.attrib['name'] for i in children_by_tag(webots_sensors[0], 'state_interface')] == IMU_INTERFACES
+
+
+G1_JOINT_NAMES = [
+    'left_hip_pitch_joint', 'left_hip_roll_joint', 'left_hip_yaw_joint',
+    'left_knee_joint', 'left_ankle_pitch_joint', 'left_ankle_roll_joint',
+    'right_hip_pitch_joint', 'right_hip_roll_joint', 'right_hip_yaw_joint',
+    'right_knee_joint', 'right_ankle_pitch_joint', 'right_ankle_roll_joint',
+    'waist_yaw_joint', 'waist_roll_joint', 'waist_pitch_joint',
+    'left_shoulder_pitch_joint', 'left_shoulder_roll_joint',
+    'left_shoulder_yaw_joint', 'left_elbow_joint', 'left_wrist_roll_joint',
+    'left_wrist_pitch_joint', 'left_wrist_yaw_joint',
+    'right_shoulder_pitch_joint', 'right_shoulder_roll_joint',
+    'right_shoulder_yaw_joint', 'right_elbow_joint', 'right_wrist_roll_joint',
+    'right_wrist_pitch_joint', 'right_wrist_yaw_joint',
+]
+
+
+def test_g1_passive_description_contract():
+    """G1 is a passive-only 29-DoF bringup: static description + config contract."""
+    g1_root = ET.fromstring(xacro.process_file(str(G1_XACRO_FILE)).toxml())
+    g1_controls = children_by_tag(g1_root, 'ros2_control')
+    assert len(g1_controls) == 1
+    g1_control = g1_controls[0]
+    assert g1_control.attrib['name'] == 'G1System'
+    g1_hardware = child_by_tag(g1_control, 'hardware')
+    assert text_of(g1_hardware, 'plugin') == 'hardware_unitree_sdk2/HardwareUnitreeG1'
+    assert [p.attrib['name'] for p in children_by_tag(g1_hardware, 'param')] == ['network_interface']
+
+    g1_joints = children_by_tag(g1_control, 'joint')
+    assert [j.attrib['name'] for j in g1_joints] == G1_JOINT_NAMES
+    for joint in g1_joints:
+        assert {i.attrib['name'] for i in children_by_tag(joint, 'command_interface')} == set(COMMAND_TYPES)
+        assert {i.attrib['name'] for i in children_by_tag(joint, 'state_interface')} == set(STATE_TYPES)
+    g1_sensors = children_by_tag(g1_control, 'sensor')
+    assert [s.attrib['name'] for s in g1_sensors] == ['imu_sensor']
+    assert [i.attrib['name'] for i in children_by_tag(g1_sensors[0], 'state_interface')] == IMU_INTERFACES
+
+    # The 29 revolute URDF joints must match the exposed controller order.
+    urdf_revolute = [j.attrib['name'] for j in children_by_tag(g1_root, 'joint')
+                     if j.attrib.get('type') == 'revolute']
+    assert urdf_revolute == G1_JOINT_NAMES
+
+    cfg = yaml.safe_load(G1_CONTROL_YAML.read_text())
+    params = cfg['rl_quadruped_controller']['ros__parameters']
+    assert params['passive_only'] is True
+    assert params['robot_pkg'] == 'g1_description'
+    assert params['joints'] == G1_JOINT_NAMES
+    assert 'policy_models' not in params
+    assert 'stand_pos' not in params and 'down_pos' not in params
+    assert params['imu_name'] == 'imu_sensor'
+    assert params['imu_interfaces'] == IMU_INTERFACES
+    cm = cfg['controller_manager']['ros__parameters']
+    assert cm['joint_state_broadcaster']['type'] == 'joint_state_broadcaster/JointStateBroadcaster'
+    assert cm['imu_sensor_broadcaster']['type'] == 'imu_sensor_broadcaster/IMUSensorBroadcaster'
+    assert cm['rl_quadruped_controller']['type'] == 'rl_quadruped_controller/LeggedGymController'
+    assert cfg['imu_sensor_broadcaster']['ros__parameters']['frame_id'] == 'pelvis'
+
+
+def test_unified_control_input_contract():
+    """`/control_input` = Header(stamp) + FSM command + standard body-frame Twist.
+
+    vx=linear.x (forward), vy=linear.y (left), rz=angular.z (CCW/left); no legacy
+    lx/ly/rx/ry fields or sign-flipping map remain in the active control path.
+    """
+    msg = (REPO_ROOT / 'commands' / 'control_input_msgs' / 'msg' / 'Inputs.msg').read_text()
+    fields = [line.strip() for line in msg.splitlines()
+              if line.strip() and not line.strip().startswith('#')]
+    assert fields == [
+        'std_msgs/Header header',
+        'uint8 command',
+        'geometry_msgs/Twist twist',
+    ]
+    assert not re.search(r'^\s*float32\s+(lx|ly|rx|ry)\b', msg, re.M)
+
+    cmake = (REPO_ROOT / 'commands' / 'control_input_msgs' / 'CMakeLists.txt').read_text()
+    pkg = (REPO_ROOT / 'commands' / 'control_input_msgs' / 'package.xml').read_text()
+    for dep in ('std_msgs', 'geometry_msgs'):
+        assert f'find_package({dep} REQUIRED)' in cmake
+        assert f'<depend>{dep}</depend>' in pkg
+    assert 'DEPENDENCIES action_msgs std_msgs geometry_msgs' in cmake
+
+    # RL observation commands come straight from the body twist, with no axis flips.
+    policy_src = (REPO_ROOT / 'controllers' / 'rl_quadruped_controller' / 'src' / 'FSM' / 'PolicyState.cpp').read_text()
+    for expr in ('twist.linear.x', 'twist.linear.y', 'twist.angular.z'):
+        assert expr in policy_src
+    assert 'x=ly' not in policy_src
+    assert '-ctrl_interfaces_.control_inputs_.lx' not in policy_src
+
+    # Every producer fills the timestamp and publishes through the Twist fields.
+    producer_files = [
+        REPO_ROOT / 'commands/rqt_rl_fsm_control/rqt_rl_fsm_control/fsm_control.py',
+        REPO_ROOT / 'commands/keyboard_input/src/KeyboardInput.cpp',
+        REPO_ROOT / 'commands/joystick_input/src/JoystickInput.cpp',
+        REPO_ROOT / 'commands/unitree_joystick_input/src/JoystickInput.cpp',
+        REPO_ROOT / 'scripts/tools/rl_pipeline_probe.py',
+        REPO_ROOT / 'scripts/tools/random_pose_standup_demo.py',
+        REPO_ROOT / 'scripts/verify_mujoco_sim.py',
+        REPO_ROOT / 'tests/harness.py',
+    ]
+    for path in producer_files:
+        src = path.read_text()
+        assert 'header.stamp' in src, f'{path.name}: missing header.stamp'
+        assert 'header.frame_id' in src, f'{path.name}: missing header.frame_id'
+        for legacy in ('msg.lx', 'msg.ly', 'msg.rx', 'inputs_.lx', 'inputs_.ly', 'inputs_.rx'):
+            assert legacy not in src, f'{path.name}: legacy field {legacy} remains'
+        assert 'twist' in src, f'{path.name}: missing twist fields'
+
+    rqt = producer_files[0].read_text()
+    for expr in ('msg.twist.linear.x', 'msg.twist.linear.y', 'msg.twist.angular.z'):
+        assert expr in rqt
+    assert '_vx' in rqt and '_vy' in rqt and '_rz' in rqt
+
+    probe = (REPO_ROOT / 'scripts/tools/rl_pipeline_probe.py').read_text()
+    assert 'send_for(6.0, 0, vx=0.5)' in probe
+    assert 'send_for(6.0, 0, ly=' not in probe
+
+
+def test_ps5_control_contract():
+    """PS5 DualSense -> Windows HID bridge -> WSL UDP node -> unified /control_input.
+
+    L2+Cross(X) is a state-aware stand/down toggle (PASSIVE/FIXEDDOWN -> StandUp Action;
+    RL -> FIXEDDOWN command=2); sticks map to standard body vx/vy/rz.
+    """
+    node_path = REPO_ROOT / 'scripts' / 'tools' / 'ps5_control_node.py'
+    bridge_path = REPO_ROOT / 'scripts' / 'ps5_bridge_windows.py'
+    doc_path = REPO_ROOT / 'docs' / 'joystick' / 'ps5_joystick_contol.md'
+    assert (REPO_ROOT / 'docs' / 'joystick' / 'README.md').is_file()
+    assert node_path.is_file() and bridge_path.is_file() and doc_path.is_file()
+    assert (REPO_ROOT / 'scripts' / 'run_ps5_control.sh').is_file()
+    assert (REPO_ROOT / 'scripts' / 'run_ps5_bridge_windows.cmd').is_file()
+    onecmd_path = REPO_ROOT / 'scripts' / 'run_ps5_joystick.sh'
+    assert onecmd_path.is_file()
+    onecmd = onecmd_path.read_text()
+    for needle in ('--no-stack', '--no-bridge', '--rviz', 'mujoco.launch.py',
+                   'StandUp action server ready', 'run_ps5_control.sh',
+                   'ps5_bridge_windows.py', 'WSL_IP', 'cleanup'):
+        assert needle in onecmd, f'run_ps5_joystick.sh missing: {needle}'
+    doc = doc_path.read_text()
+    assert 'run_ps5_joystick.sh' in doc and '--no-stack' in doc and '--no-bridge' in doc
+
+    node = node_path.read_text()
+    for needle in (
+        "DEFAULT_UDP_PORT = 39876",
+        "BUTTON_SQUARE = 0x10",
+        "BUTTON_CROSS = 0x20",
+        "BUTTON_CIRCLE = 0x40",
+        "BUTTON_TRIANGLE = 0x80",
+        "BUTTON_HIGH_L2 = 0x04",
+        "StandUp.Goal()",
+        "/rl_quadruped_controller/stand_up",
+        "/control_input",
+        "from std_msgs.msg import String",
+        "/rl_quadruped_controller/fsm_state",
+        "/rl_quadruped_controller/rl_phase",
+        "DurabilityPolicy.TRANSIENT_LOCAL",
+        "L2+X -> StandUp Action goal",
+        "L2+X in RL%s -> FIXEDDOWN (command=2, down)",
+        "if fsm_state in ('passive', 'fixed down'):",
+        "elif fsm_state == 'rl':",
+        "L2+O -> PASSIVE (command=1)",
+        "L2+Square -> FIXEDDOWN (command=2)",
+        "vx = ly * self.vx_max",
+        "vy = -lx * self.vy_max",
+        "rz = -rx * self.rz_max",
+        "msg.twist.linear.x = float(vx)",
+        "msg.twist.angular.z = float(rz)",
+    ):
+        assert needle in node, f'PS5 node missing: {needle}'
+
+    bridge = bridge_path.read_text()
+    for needle in (
+        "setupapi",
+        "HidD_GetPreparsedData",
+        "default=0x054C",
+        "default=0x0CE6",
+        "data[0] != 0x01",
+        "buttons_low = data[8]",
+        "buttons_high = data[9]",
+        "buttons_misc = data[10]",
+        "Cross(X)",
+        "default=39876",
+    ):
+        assert needle in bridge, f'PS5 bridge missing: {needle}'
+
+    assert 'docs/joystick/ps5_joystick_contol.md' in (REPO_ROOT / 'commands' / 'README.md').read_text()
+    assert 'docs/joystick/ps5_joystick_contol.md' in (REPO_ROOT / 'README.md').read_text()
 
 
 # ---------------------------------------------------------------------------

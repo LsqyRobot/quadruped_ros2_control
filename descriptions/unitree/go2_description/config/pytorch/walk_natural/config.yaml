@@ -1,0 +1,92 @@
+# Go2 natural diagonal-trot policy — main `rl` slot deployment (v0.0.8).
+#
+# Source: IsaacLab 3.1.0 task Go2-Walk-Natural-Proprio
+#   checkpoint: artifacts/checkpoints/walk_natural_proprio/go2_walk_natural_final.pt
+#   deployment: exported/policy.pt (TorchScript) -> walk_natural.onnx (opset 17)
+#   training docs: docs/WALK_NATURAL_V5.md, logs/.../2026-12-27_19-11-46_walk_natural_s1
+# The final `.pt` is an RSL-RL training checkpoint (actor/critic/optimizer), not
+# directly loadable; deployment uses the exported TorchScript actor.
+#
+# Observation (5 frames x 45 dims = 225, term-major, oldest -> newest):
+#   base_ang_vel(3), projected_gravity(3), velocity_commands(3),
+#   joint_pos_rel(12), joint_vel_rel(12), last_action(12)
+# The official rough-env PolicyCfg also had base_lin_vel + height_scan; both were
+# removed in Go2ProprioHistoryObservationsCfg, so only the six terms below remain.
+num_of_dofs: 12
+model_name: "walk_natural.pt"
+framework: "isaaclab"
+decimation: 4
+num_observations: 45
+observations: ["ang_vel", "gravity_vec", "commands", "dof_pos", "dof_vel", "actions"]
+# IsaacLab 3.1 ObservationGroupCfg: history_order="term", history_length=5,
+# history_newest_first=false, flatten_history_dim=true. Each term's 5 frames are
+# contiguous oldest -> newest (0 = newest; list below is in emit order).
+observations_history: [4, 3, 2, 1, 0]
+history_order: "term"
+clip_obs: 100.0
+
+# JointPositionAction(scale=0.25, offset=0.0, use_default_offset=true);
+# PPO clip_actions=null -> no action clip (leave clip_actions_* unset).
+action_scale: 0.25
+hip_scale_reduction: 1.0
+hip_scale_reduction_indices: [0, 3, 6, 9]
+
+# Go2 DCMotorCfg (IsaacLab 3.1 UNITREE_GO2_CFG): stiffness=25, damping=0.5;
+# effort limits hip/thigh 23.7 Nm, calf 45.43 Nm (per-leg order, see joint_order).
+rl_kp: [25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25]
+rl_kd: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
+torque_limits: [23.7, 23.7, 45.43,
+                23.7, 23.7, 45.43,
+                23.7, 23.7, 45.43,
+                23.7, 23.7, 45.43]
+
+# Raw (unscaled) observations in training; all ObsTerm scales are null/1.0.
+lin_vel_scale: 1.0
+ang_vel_scale: 1.0
+dof_pos_scale: 1.0
+dof_vel_scale: 1.0
+commands_scale: [1.0, 1.0, 1.0]
+
+# Controller/default order (robot_control.yaml `joints`): FL, FR, RL, RR per leg.
+controller_joint_order:
+  - FL_hip_joint
+  - FL_thigh_joint
+  - FL_calf_joint
+  - FR_hip_joint
+  - FR_thigh_joint
+  - FR_calf_joint
+  - RL_hip_joint
+  - RL_thigh_joint
+  - RL_calf_joint
+  - RR_hip_joint
+  - RR_thigh_joint
+  - RR_calf_joint
+
+# Training-side order for Go2-Walk-Natural-Proprio: the walk task leaves
+# `joint_ordering = None` (Newton/MJWarp default), unlike the getup task which
+# forced `physx` type-major order. Training log line:
+#   "Resolved joint names for the action term JointPositionAction:
+#    ['FL_hip_joint','FL_thigh_joint','FL_calf_joint','FR_hip_joint', ...]"
+# -> per-leg FL, FR, RL, RR, same as controller_joint_order (identity mapping).
+joint_order:
+  - FL_hip_joint
+  - FL_thigh_joint
+  - FL_calf_joint
+  - FR_hip_joint
+  - FR_thigh_joint
+  - FR_calf_joint
+  - RL_hip_joint
+  - RL_thigh_joint
+  - RL_calf_joint
+  - RR_hip_joint
+  - RR_thigh_joint
+  - RR_calf_joint
+
+# UNITREE_GO2_CFG.init_state.joint_pos, in joint_order (FL left hip +0.1 / right -0.1).
+default_dof_pos: [0.1, 0.8, -1.5,
+                  -0.1, 0.8, -1.5,
+                  0.1, 0.8, -1.5,
+                  -0.1, 0.8, -1.5]
+
+input_name: "observations"
+output_name: "actions"

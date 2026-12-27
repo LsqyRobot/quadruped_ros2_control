@@ -158,7 +158,7 @@ GUI 模式、不同地面/摩擦、长时间稳定性或与 MuJoCo 的数值一�
 ## 7. 已知限制与后续
 
 - **仅 RL stand-up smoke**：`unitree_guide_controller` 尚未在 Webots 跑通；速度指令（`/control_input`
-  lx/ly/rx）、自动摔倒恢复、随机摔倒演示、StandUp cancel 尚未在 Webots 验证。
+  vx/vy/rz）、自动摔倒恢复、随机摔倒演示、StandUp cancel 尚未在 Webots 验证。
 - **只测 headless**：`gui:=true` 的 WSLg Webots 窗口未完整验证；Windows 侧 Webots/TCP 未适配。
 - **无 `/clock` / 仿真时间同步**：`use_sim_time=false`，控制器时间来自 wall clock；Webots fast 模式
   或比实时慢时 FSM/门限的 wall 时间与仿真时间可能偏离。需要可复现长时运行时，应接

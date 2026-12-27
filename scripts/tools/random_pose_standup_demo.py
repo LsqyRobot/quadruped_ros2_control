@@ -28,6 +28,7 @@ from rclpy.action import ActionClient
 from rclpy.node import Node
 from control_input_msgs.action import StandUp
 from control_input_msgs.msg import Inputs
+from geometry_msgs.msg import Twist
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / 'build' / 'random_pose_demo'
@@ -116,21 +117,24 @@ def main():
         pub = node.create_publisher(Inputs, '/control_input', 10)
         msg = Inputs()
 
-        def send_for(seconds, cmd):
+        def publish(cmd=0):
+            msg.header.stamp = node.get_clock().now().to_msg()
+            msg.header.frame_id = 'base'
             msg.command = cmd
-            msg.lx = msg.ly = msg.rx = msg.ry = 0.0
+            msg.twist = Twist()
+            pub.publish(msg)
+
+        def send_for(seconds, cmd):
             end = time.monotonic() + seconds
             while time.monotonic() < end:
-                pub.publish(msg)
+                publish(cmd)
                 rclpy.spin_once(node, timeout_sec=0.01)
                 time.sleep(0.02)
 
         def wait_transition(needle, timeout=10, cmd=0, start=0):
             end = time.monotonic() + timeout
             while time.monotonic() < end:
-                msg.command = cmd
-                msg.lx = msg.ly = msg.rx = msg.ry = 0.0
-                pub.publish(msg)
+                publish(cmd)
                 rclpy.spin_once(node, timeout_sec=0.01)
                 time.sleep(0.02)
                 if needle in ctrl_path.read_text(errors='replace')[start:]:

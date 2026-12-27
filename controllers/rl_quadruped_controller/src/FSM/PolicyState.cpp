@@ -480,11 +480,12 @@ void PolicyState::captureProprioceptiveFrame(rl_quadruped_controller::Propriocep
         frame.joint_velocity[i] = static_cast<float>(joint_vel[i].get().get_value());
     }
 
-    // Match the original state RL convention: x=ly, y=-lx, yaw=-rx.
+    // Standard body-frame twist: vx forward, vy left, rz CCW/left (no axis flipping).
+    const auto& twist = ctrl_interfaces_.control_inputs_.twist;
     frame.commands_xyz = {
-        static_cast<float>(ctrl_interfaces_.control_inputs_.ly),
-        static_cast<float>(-ctrl_interfaces_.control_inputs_.lx),
-        static_cast<float>(-ctrl_interfaces_.control_inputs_.rx),
+        static_cast<float>(twist.linear.x),
+        static_cast<float>(twist.linear.y),
+        static_cast<float>(twist.angular.z),
     };
 
     {

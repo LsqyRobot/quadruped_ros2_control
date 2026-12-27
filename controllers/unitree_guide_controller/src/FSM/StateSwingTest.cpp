@@ -2,19 +2,16 @@
 // Created by biao on 24-9-12.
 //
 
-#include <iostream>
 #include "unitree_guide_controller/FSM/StateSwingTest.h"
 
 #include <unitree_guide_controller/control/CtrlComponent.h>
 
+#include <iostream>
+
 #include "unitree_guide_controller/common/mathTools.h"
 
-StateSwingTest::StateSwingTest(CtrlInterfaces &ctrl_interfaces,
-                            CtrlComponent &ctrl_component)
-    : FSMState(
-          FSMStateName::SWINGTEST, "swing test",
-          ctrl_interfaces),
-      robot_model_(ctrl_component.robot_model_) {
+StateSwingTest::StateSwingTest(CtrlInterfaces &ctrl_interfaces, CtrlComponent &ctrl_component)
+    : FSMState(FSMStateName::SWINGTEST, "swing test", ctrl_interfaces), robot_model_(ctrl_component.robot_model_) {
     _xMin = -0.15;
     _xMax = 0.10;
     _yMin = -0.15;
@@ -46,35 +43,30 @@ void StateSwingTest::enter() {
     fr_goal_pos_ = fr_init_pos_;
 }
 
-void StateSwingTest::run(const rclcpp::Time &/*time*/, const rclcpp::Duration &/*period*/) {
-    if (ctrl_interfaces_.control_inputs_.ly > 0) {
-        fr_goal_pos_.p.x(invNormalize(ctrl_interfaces_.control_inputs_.ly, fr_init_pos_.p.x(),
-                                      fr_init_pos_.p.x() + _xMax, 0, 1));
+void StateSwingTest::run(const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/) {
+    // Debug foot-target mode: standard body-frame translation (x forward, y left, z up).
+    const auto &twist = ctrl_interfaces_.control_inputs_.twist;
+    if (twist.linear.x > 0) {
+        fr_goal_pos_.p.x(invNormalize(twist.linear.x, fr_init_pos_.p.x(), fr_init_pos_.p.x() + _xMax, 0, 1));
     } else {
-        fr_goal_pos_.p.x(invNormalize(ctrl_interfaces_.control_inputs_.ly, fr_init_pos_.p.x() + _xMin,
-                                      fr_init_pos_.p.x(), -1, 0));
+        fr_goal_pos_.p.x(invNormalize(twist.linear.x, fr_init_pos_.p.x() + _xMin, fr_init_pos_.p.x(), -1, 0));
     }
-    if (ctrl_interfaces_.control_inputs_.lx > 0) {
-        fr_goal_pos_.p.y(invNormalize(ctrl_interfaces_.control_inputs_.lx, fr_init_pos_.p.y(),
-                                      fr_init_pos_.p.y() + _yMax, 0, 1));
+    if (twist.linear.y > 0) {
+        fr_goal_pos_.p.y(invNormalize(twist.linear.y, fr_init_pos_.p.y(), fr_init_pos_.p.y() + _yMax, 0, 1));
     } else {
-        fr_goal_pos_.p.y(invNormalize(ctrl_interfaces_.control_inputs_.lx, fr_init_pos_.p.y() + _yMin,
-                                      fr_init_pos_.p.y(), -1, 0));
+        fr_goal_pos_.p.y(invNormalize(twist.linear.y, fr_init_pos_.p.y() + _yMin, fr_init_pos_.p.y(), -1, 0));
     }
-    if (ctrl_interfaces_.control_inputs_.ry > 0) {
-        fr_goal_pos_.p.z(invNormalize(ctrl_interfaces_.control_inputs_.ry, fr_init_pos_.p.z(),
-                                      fr_init_pos_.p.z() + _zMax, 0, 1));
+    if (twist.linear.z > 0) {
+        fr_goal_pos_.p.z(invNormalize(twist.linear.z, fr_init_pos_.p.z(), fr_init_pos_.p.z() + _zMax, 0, 1));
     } else {
-        fr_goal_pos_.p.z(invNormalize(ctrl_interfaces_.control_inputs_.ry, fr_init_pos_.p.z() + _zMin,
-                                      fr_init_pos_.p.z(), -1, 0));
+        fr_goal_pos_.p.z(invNormalize(twist.linear.z, fr_init_pos_.p.z() + _zMin, fr_init_pos_.p.z(), -1, 0));
     }
 
     positionCtrl();
     torqueCtrl();
 }
 
-void StateSwingTest::exit() {
-}
+void StateSwingTest::exit() {}
 
 FSMStateName StateSwingTest::checkChange() {
     switch (ctrl_interfaces_.control_inputs_.command) {

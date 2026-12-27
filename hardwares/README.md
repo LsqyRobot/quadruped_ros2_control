@@ -188,7 +188,10 @@ hardware.read(time, period)
 （`FR_` → 0、`FL_` → 1、`RR_` → 2、`RL_` → 3；hip/thigh/calf → 0/1/2）映射，不是按列表顺序
 直接用；foot force 同样按名字映射。新增/改接口顺序时不要破坏这层 name mapping。
 
-> 其他机型：当前插件/映射只验证 Go2；AS2-W 需要不同 DOF（12 腿 + 4 轮）与 `unitree_hg` 硬件
+> 其他机型：**v0.0.8 新增 G1 29-DoF 的 `HardwareUnitreeG1`**（同包的第二个 pluginlib 类，
+> `unitree_hg`，仅 PASSIVE/MuJoCo，见
+> [g1_description README](../descriptions/unitree/g1_description/README.md)）。Go2 的
+> `HardwareUnitree`/映射仍只验证 Go2；AS2-W 需要不同 DOF（12 腿 + 4 轮）与 `unitree_hg` 硬件
 > 接口，见 [todo.md](../todo.md)。Go1/A1/Aliengo 等描述包未接入当前硬件/仿真验收。
 
 ## 3. 非 ROS 话题的通信：MuJoCo 与真机怎么共用一个硬件插件

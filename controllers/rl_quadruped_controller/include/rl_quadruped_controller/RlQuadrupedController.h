@@ -117,13 +117,17 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     double stand_kd_ = 3.5;
 
     // Eager policy loading: robot_control.yaml `policy_models.<slot>` -> model folder.
-    // Slots: `rl` = main locomotion model (replaceable; himloco now);
+    // Slots: `rl` = main locomotion model (replaceable; walk_natural now);
     //        `stand` = model-based getup used inside RL's stand_up phase;
     //        `down` = optional model for FIXEDDOWN (legacy PD when absent).
     std::string robot_pkg_ = "go2_description";
     std::map<std::string, rl_quadruped_controller::PolicyModelSlot> policy_model_slots_;
     std::string default_inference_backend_ = "onnx";
     std::string default_inference_model_;
+
+    // Passive-only bringup (e.g. G1 without a policy): skip policy loading and
+    // stay in PASSIVE; /control_input commands and the StandUp action are ignored.
+    bool passive_only_ = false;
 
     std::unordered_map<std::string, std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface>>*> command_interface_map_ = {
         {"effort", &ctrl_interfaces_.joint_torque_command_interface_},

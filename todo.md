@@ -126,20 +126,20 @@
   `robot_pkg`、default pose、gains、commands。
 - [ ] **训练技能接入**：翻身站立、爬楼梯、跳高台、纯盲走策略的导出模型（TorchScript/ONNX/
   MNN）+ manifest（joint_order、观测/历史、action scale、default pose、kp/kd、torque
-  limits、wheel action 语义）；设计 FSM/skill 切换（与 stand_up→himloco 衔接）并在 AS2-W
+  limits、wheel action 语义）；设计 FSM/skill 切换（与 stand_up→walk_natural 衔接）并在 AS2-W
   仿真/实机验证。
 - [ ] **待用户提供/确认**：训练策略文件与训练配置、AS2-W MJCF/URDF 与 joint order、实机
   SDK/motor 映射；确认是否复用社区参考参数（16 DOF、obs 57、默认姿态等需与用户训练配置核对）。
 
 ## 6. Guide 控制器 / 控制安全 / 其它控制器
 
-- [ ] **TROTTING 长时/高速侧移与转向偶发失稳**：`lx=±0.45 × 2.0 s`、`rx=±0.45 × 2.0 s` 等
+- [ ] **TROTTING 长时/高速侧移与转向偶发失稳**：`vy=±0.45 × 2.0 s`、`rz=±0.45 × 2.0 s` 等
   较大输入偶发倒地；同一输入不同前置动作结果不一致。当前回归只用安全包络（yaw
-  `rx=±0.45 × 1.2 s`、lateral `lx=±0.35 × 1.8 s`），六个方向各自重启；需要扫参、足端滑动
+  `rz=±0.45 × 1.2 s`、lateral `vy=±0.35 × 1.8 s`），六个方向各自重启；需要扫参、足端滑动
   检查、跌倒检测与安全停控。
 - [ ] **TROTTING→FIXEDSTAND 基座 yaw 漂移**：回站可观察到约 0.3 rad yaw 变化（FIXEDSTAND 仅
   关节位置控制，无姿态闭环）；需姿态保持或过渡平滑。
-- [ ] **yaw 指令死区**：`|d_yaw_cmd| > 0.20` 才起步；`|rx| < ~0.4` 时不转向；需要文档化或
+- [ ] **yaw 指令死区**：`|d_yaw_cmd| > 0.20` 才起步；`|rz| < ~0.4` 时不转向；需要文档化或
   改输入映射/阈值。
 - [ ] **连续模式切换/启动瞬态**：同一组输入在不同前置模式后不稳定；FIXEDSTAND 时热重启
   unitree_mujoco 曾观察到基座初始倒地；建议先起仿真器再起控制栈（默认 PASSIVE）。
@@ -172,7 +172,8 @@
   verify domain 42）；无自动波形/报告生成。
 - [ ] **平台覆盖窄**：只在 x86_64 WSL2 + WSLg + 本机 GPU 工作；ARM64、原生 Ubuntu、Docker、
   不同 WSLg/GPU 未验证；`rosdep` 不完整（Conan 包非 rosdep key）。
-- [ ] **构建入口**：`scripts/build.sh` 构建当前 11 个 ROS2 包（含 rqt_rl_fsm_control 与
+- [ ] **构建入口**：`scripts/build.sh` 构建当前 12 个 ROS2 包（含 rqt_rl_fsm_control、
+  `webots_quadruped_hardware` 与 `g1_description`；v0.0.8 新增 G1 description）
   webots_quadruped_hardware）；仓库根
   直接 `colcon build` 仍因缺 OCS2 等可选依赖失败；需 colcon preset/按仿真器拆 workspace。
   测试覆盖的 29 项 pytest 与 20 项 smoke 仍为 guide 回归。
@@ -192,7 +193,7 @@
 
 - [x] **最小适配**：新增 `webots_quadruped_hardware`（`WebotsGo2System`，继承
   `webots_ros2_control::Ros2ControlSystemInterface`）、`xacro/webots_control.xacro`（`WEBOTS=true`）、
-  `Go2.proto` 模板 + 最小 world + launch；`setup_env.sh` 安装 ROS webots 包，`build.sh` 11 包。
+  `Go2.proto` 模板 + 最小 world + launch；`setup_env.sh` 安装 ROS webots 包；`build.sh` 现为 12 包。
   2026-12-27 headless smoke：3 控制器 active，PASSIVE → StandUp Action → `RL locomotion`
   （`success=true`、gz −1.0、joint_error≈0.174 rad、updates≈422 Hz、inference 50 Hz、无 warning）。
 - [ ] **只做了 RL stand-up**：`unitree_guide_controller` 尚未在 Webots 跑通；`/control_input` 速度
@@ -216,3 +217,90 @@
 - [ ] **文档/验证**：`docs/webots.md`、包 README、hardwares §3.5、quickstart §8、troubleshooting
   Webots 小节、AGENTS 已更新；未改 `docs/validation/v0.0.6`（v0.0.6 是 MuJoCo 发布验证）；
   Webots 尚无独立版本化 validation 记录。
+
+
+## 9. G1 29-DoF 人形（v0.0.8 passive-only；详细见 `descriptions/unitree/g1_description/README.md`）
+
+- [x] **最小接入（passive-only）**：新增 `descriptions/unitree/g1_description`（官方 unitree_ros
+  29-DoF URDF + 35 个被引用 STL 子集、xacro/ros2_control、`robot_control.yaml`）、
+  `hardware_unitree_sdk2/HardwareUnitreeG1`（`unitree_hg` LowCmd/LowState，29 关节 + IMU）、
+  RL 控制器 `passive_only: true`（不加载策略、仅 PASSIVE、忽略 command/StandUp）与
+  `scripts/run_g1_passive.sh`。2026-12-27 MuJoCo smoke（eth4）：3 controllers active、
+  `fsm_state=passive`、`/joint_states` 29 个非零关节位置、IMU 有效；PASSIVE 下逐步倒地（预期）。
+- [ ] **G1 策略/动作/观测语义**：`passive_only` 之外还没有 G1 模型、观测项（如 base linear
+  velocity/足接触/高度）、动作组/增益/限幅；需要加入 G1 的 stand/balance/walk/whole-body 策略、
+  manifest 与状态机 profile（`docs/embodiment_profile.md` 仍是设计稿）。
+- [ ] **G1 站立/平衡/行走**：PASSIVE 无刚度，会倒；没有自动弹力带、没有 fall recovery/StandUp；
+  姿态安全、倒地检测、限制、控制频率等均未验证。
+- [ ] **变体/硬件**：只支持 29-DoF（无 hand）；23-DoF、带 Dex3/Inspire 手、Webots G1、真机均未接入；
+  `LowState` CRC 未校验（sim 的 G1Bridge 不填）；`mode_pr=0`、`mode_machine` 从 LowState 取。
+- [ ] **WSL/DDS 坑**：`unitree_hg::LowState_` 2092 B 在 `lo` 上跨进程收不到（Go2 1180 B 正常）；
+  `run_g1_passive.sh` 自动选 default-route 网卡（本机 `eth4`）并导出 `G1_DDS_INTERFACE`；如换机器/
+  换网卡需确认 `ip -br addr`；这属于 WSL/CycloneDDS 传输限制，不是 state 读取逻辑。
+- [ ] **测试**：只有 `test_g1_passive_description_contract` 静态契约；G1 运行态无 pytest/CI；
+  gtest 未覆盖 `HardwareUnitreeG1` 映射。`docs/embodiment_profile.md` 需随后续 FSM profile 更新。
+
+
+## 10. Go2 主运动模型 walk_natural（v0.0.8，替换 himloco）
+
+- [x] **部署**：用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`（`go2_walk_natural_final.pt` /
+  `exported/policy.pt`）→ `config/onnx/walk_natural/walk_natural.onnx` + `pytorch/.../walk_natural.pt`
+  + `config.yaml`；`robot_control.yaml` 的 `rl.folder` 改为 `walk_natural`，`stand=stand_up` 不变。
+  静态 20 / gtest 45 / 38 通过；MuJoCo probe（vx=0.5，6 s）base x -0.03→+1.29 m（~0.22 m/s）、
+  z 0.385–0.394 m、无跌倒；详见 `descriptions/unitree/go2_description/config/onnx/walk_natural/README.md`。
+- [ ] **真机/Webots/长时**：本轮只验证 MuJoCo 前向 0.5 m/s；真机、Webots、长时耐久、横向/转向
+  闭环（只做训练契约核对）未验收；没做速度标定（0.5 命令实测 0.22 m/s）。
+- [ ] **低命令/行为**：`vx=0.15` 几乎不动（~1 cm/6 s），probe 已改为 vx=0.5；更低命令/零速
+  周边的步态与停止行为、摔倒恢复在新策略下的鲁棒性未测。
+- [ ] **legacy himloco**：资产未删除，仍供 `rl_inference` 后端测试与回退；默认已不加载。
+- [ ] **replay/probe 自动化**：位移是靠 `sportmode_probe` 手工只读测量，尚未纳入 pytest/probe
+  断言；`GO2-Walk-Natural` 的 IsaacLab 训练/评估不在本仓库。
+
+
+## 11. 统一 `/control_input`（v0.0.8：header + command + body Twist）
+
+- [x] `control_input_msgs/msg/Inputs` 改为 `std_msgs/Header header` + `uint8 command` +
+  `geometry_msgs/Twist twist`；`header.stamp` 为命令时间戳、`frame_id="base"`。标准 body 坐标：
+  `linear.x=vx`（+前进）、`linear.y=vy`（+左）、`linear.z=vz`（guide debug/OCS2；RL 忽略）、
+  `angular.z=rz`（+左转/CCW）、`angular.x/y` 仅 guide FreeStand roll/pitch；旧 `lx/ly/rx/ry`
+  与 `x=ly,y=-lx,yaw=-rx` 映射已删除。
+- [x] RL `PolicyState` 的 `commands` 观测直接取 `[twist.linear.x, twist.linear.y,
+  twist.angular.z]`；walk_natural probe（`vx=0.5`, 6 s）base x -0.03→+1.29 m、z 0.385–0.394 m、
+  无跌倒；静态 20（`test_unified_control_input_contract`、`test_ps5_control_contract`）/gtest 45/38 通过。
+- [x] 发布者：rqt（vx/vy/rz 输入框，默认 vx=0.50，header.stamp）、keyboard/joystick/
+  unitree_joystick（标准轴映射，FreeStand 用 angular x/y 保留旧 roll/pitch）、probe/random demo/
+  verify/harness 均迁移；guide TROTTING/BALANCETEST/FREESTAND/SWINGTEST 与 OCS2 TargetManager
+  用标准轴；集成测试参数改为 vx/vy/vz/rz。
+- [ ] **timestamp 目前只携带/锁存，未做 stale timeout、乱序丢弃或 watchdog**；需要时再设计
+  （与现有“速度锁存无 deadman”的行为要一起定）。
+- [x] guide 集成回归：`tests/test_mujoco_e2e.py` 11/11 通过（含 TROTTING 前进/后退/侧移×2/转向×2、
+  FreeStand/SwingTest/BalanceTest、启动/固定站）；`tests/test_keyboard_teleop.py` 1/1 通过
+  （真实 keyboard_input 节点 W→vx 前进）。全量 pytest 32 项（20 静态 + 12 集成）本轮全部分项通过。
+- [ ] OCS2 输出映射（TargetManager 用 linear.x/y/z + angular.z）只通过编译，未运行（OCS2 本来
+  就是未验收模块）；rqt GUI 本轮未点击，只做静态契约/文本检查。
+- [ ] `docs/validation/v0.0.6` 里的 `lx/ly/rx` 为历史记录；当前工作树/新测试均为 vx/vy/rz。
+
+
+## 12. PS5 DualSense 手柄控制 Go2（v0.0.8：Windows HID 桥 + WSL node）
+
+- [x] Windows 检测到 DualSense（USB VID_054C/PID_0CE6）；WSL 无 `/dev/input`/usbipd，新增
+  `scripts/ps5_bridge_windows.py`（纯 ctypes HID report 0x01）→ UDP 39876 →
+  `scripts/tools/ps5_control_node.py` + `scripts/run_ps5_control.sh`；文档
+  `docs/joystick/ps5_joystick_contol.md`。**`scripts/run_ps5_joystick.sh` 一键**自动起 RL 栈+Windows 桥+node
+  （Ctrl+C 清理，`--no-stack/--no-bridge/--rviz/--port`），本轮实测启动/清理成功。
+- [x] 映射：**L2+Cross(X) 状态相关站立/趴下共用键**（node 订阅 `fsm_state`/`rl_phase`）：
+  PASSIVE/FIXEDDOWN → StandUp Action；RL（stand_up/locomotion）→ command2 FIXEDDOWN 趴下，
+  FIXEDDOWN 下再按又起立；状态未知 ignore+warning。L2+Circle=PASSIVE；L2+Square=FIXEDDOWN；
+  L2+Triangle=cancel StandUp；左摇杆 vx/vy、右摇杆 X=rz（标准 body frame；deadzone 0.25；
+  vx/vy/rz 最大 0.60/0.40/0.60）；松杆/UDP 0.35s 超时清零 twist。
+- [x] 验证：Windows 实际 HID 打开/读取 + 真实 UDP 到 WSL node；MuJoCo RL 栈上用合成 UDP：
+  PASSIVE L2+X→StandUp→RL locomotion；RL L2+X→FIXEDDOWN；FIXEDDOWN L2+X→再次 StandUp→RL；
+  vx=0.6 4s dx≈1.09m；L2+O → PASSIVE。静态 20 / pytest 32 通过。
+- [ ] **物理按键 L2+X 还没实际按过**（自动测试用同格式合成 UDP；桥的空闲 HID/UDP 已实测）：
+  初始 PASSIVE 按下应打印 `buttons=L2,Cross(X)`，node `L2+X -> StandUp Action goal`；站立后
+  再按应为 `L2+X in RL / locomotion -> FIXEDDOWN (command=2, down)`；趴下再按重新 StandUp。
+  若按键位/状态不符需按实测修改。
+- [ ] 蓝牙模式（report 布局不同）、USB 热插拔、手柄电量/灯/震动/IMU、其它按键（R2 等）未接；
+  guide 控制器无 StandUp Action（L2+O/Square 的 command 1/2 仍可用）；真机未验证。
+- [ ] WSL IP 自动检测用 `wsl.exe -d Ubuntu-22.04 hostname -I`；换 distro/网络改 `--host`。
+  UDP 无认证（本机 loopback/VLAN 使用）；deadman 只清 twist，不主动切 PASSIVE。

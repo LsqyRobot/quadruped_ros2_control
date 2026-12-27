@@ -1,8 +1,13 @@
-# hardware_unitree_sdk2 — Go2 的 `ros2_control` 硬件插件
+# hardware_unitree_sdk2 — Unitree 的 `ros2_control` 硬件插件
 
 把 Unitree Go2（MuJoCo 里的 `unitree_mujoco` 或真机）接到 `ros2_control` 的
 `hardware_interface::SystemInterface`。控制器、rqt、Action、状态机不直接接触 unitree_sdk2，
 只通过 state / command interface 读写本插件暴露的数组。
+
+> **v0.0.8 新增 `HardwareUnitreeG1`**（同包第二个 pluginlib 类）：Unitree G1 29-DoF 人形，
+> `unitree_hg` 的 LowCmd/LowState、29 关节 + IMU，当前仅 **PASSIVE-only** MuJoCo 接入。
+> 配置/限制/WSL eth4 说明见
+> [../../descriptions/unitree/g1_description/README.md](../../descriptions/unitree/g1_description/README.md)。
 
 > **先读 [../README.md](../README.md)**：那里解释 `controller_manager` 如何通过 URDF +
 > pluginlib 找到并调用本模块、接口合同、以及“不用 ROS 话题”时 MuJoCo 与真机如何兼容。
@@ -11,7 +16,8 @@
 
 | 文件 | 作用 |
 |---|---|
-| `include/hardware_unitree_sdk2/HardwareUnitree.h` / `src/HardwareUnitree.cpp` | `HardwareUnitree final : hardware_interface::SystemInterface`；DDS 通道、`on_init`、接口导出、`read`/`write` |
+| `include/hardware_unitree_sdk2/HardwareUnitree.h` / `src/HardwareUnitree.cpp` | Go2 `HardwareUnitree final : hardware_interface::SystemInterface`；DDS 通道、`on_init`、接口导出、`read`/`write` |
+| `include/hardware_unitree_sdk2/HardwareUnitreeG1.h` / `src/HardwareUnitreeG1.cpp` | G1 29-DoF `HardwareUnitreeG1`：`unitree_hg` LowCmd/LowState、按关节名映射、IMU、PASSIVE 默认 kd=1、CRC |
 | `HardwareUnitree.xml` | pluginlib 声明：`name="hardware_unitree_sdk2/HardwareUnitree"`，`base_class_type="hardware_interface::SystemInterface"` |
 | `CMakeLists.txt` | 构建共享库；`pluginlib_export_plugin_description_file(hardware_interface HardwareUnitree.xml)`；安装 XML/头文件/launch |
 | `src/crc32.h` | `LowCmd_` 的 CRC32 |
@@ -69,7 +75,7 @@
 ```bash
 cd ~/quadruped_ros2_control
 source scripts/env.sh
-bash scripts/build.sh        # 11 包；包含本包、webots_quadruped_hardware 与 unitree_sdk2（Conan）
+bash scripts/build.sh        # 12 包；包含本包、webots_quadruped_hardware、g1_description 与 unitree_sdk2（Conan）
 ```
 
 单独验证本包的静态契约：

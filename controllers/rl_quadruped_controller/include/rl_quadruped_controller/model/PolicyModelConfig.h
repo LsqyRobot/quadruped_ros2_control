@@ -23,7 +23,7 @@
 namespace rl_quadruped_controller {
 struct PolicyModelConfig {
     // Identity / files
-    std::string id;          // model folder name, e.g. "himloco"
+    std::string id;          // model folder name, e.g. "walk_natural"
     std::string folder;      // absolute model folder
     std::string model_name;  // default policy filename from config.yaml
     std::string framework = "isaacgym";
@@ -73,7 +73,7 @@ struct PolicyModelConfig {
 
     // Optional stand_up skill handoff: after the policy has held a stable upright
     // orientation for stand_complete_hold_seconds, the STAND state may enter RL
-    // (himloco) automatically. Disabled by default; only the trained getup policy
+    // (the main motion model) automatically. Disabled by default; only the trained getup policy
     // sets it. The training-side success gate also checks height/contacts, which
     // the current controller does not observe, so upright gravity is the
     // deployable subset of that gate.

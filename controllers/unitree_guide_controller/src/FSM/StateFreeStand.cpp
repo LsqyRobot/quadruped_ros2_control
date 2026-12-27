@@ -8,12 +8,8 @@
 
 #include "unitree_guide_controller/common/mathTools.h"
 
-StateFreeStand::StateFreeStand(CtrlInterfaces &ctrl_interfaces,
-                               CtrlComponent &ctrl_component)
-    : FSMState(
-          FSMStateName::FREESTAND, "free stand",
-          ctrl_interfaces),
-      robot_model_(ctrl_component.robot_model_) {
+StateFreeStand::StateFreeStand(CtrlInterfaces &ctrl_interfaces, CtrlComponent &ctrl_component)
+    : FSMState(FSMStateName::FREESTAND, "free stand", ctrl_interfaces), robot_model_(ctrl_component.robot_model_) {
     row_max_ = 20 * M_PI / 180;
     row_min_ = -row_max_;
     pitch_max_ = 15 * M_PI / 180;
@@ -33,24 +29,22 @@ void StateFreeStand::enter() {
     init_joint_pos_ = robot_model_->current_joint_pos_;
     init_foot_pos_ = robot_model_->getFeet2BPositions();
 
-
     fr_init_pos_ = init_foot_pos_[1];  // FR is leg index 1 in FL, FR, RL, RR
-    for (auto &foot_pos: init_foot_pos_) {
+    for (auto &foot_pos : init_foot_pos_) {
         foot_pos.p -= fr_init_pos_.p;
         foot_pos.M = KDL::Rotation::RPY(0, 0, 0);
     }
     ctrl_interfaces_.control_inputs_.command = 0;
 }
 
-void StateFreeStand::run(const rclcpp::Time &/*time*/, const rclcpp::Duration &/*period*/) {
-    calc_body_target(invNormalize(ctrl_interfaces_.control_inputs_.lx, row_min_, row_max_),
-                     invNormalize(ctrl_interfaces_.control_inputs_.ly, pitch_min_, pitch_max_),
-                     invNormalize(ctrl_interfaces_.control_inputs_.rx, yaw_min_, yaw_max_),
-                     invNormalize(ctrl_interfaces_.control_inputs_.ry, height_min_, height_max_));
+void StateFreeStand::run(const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/) {
+    // Debug body-pose mode: angular x/y/z are roll/pitch/yaw targets; linear.z is height.
+    const auto &twist = ctrl_interfaces_.control_inputs_.twist;
+    calc_body_target(invNormalize(twist.angular.x, row_min_, row_max_), invNormalize(twist.angular.y, pitch_min_, pitch_max_), invNormalize(twist.angular.z, yaw_min_, yaw_max_),
+                     invNormalize(twist.linear.z, height_min_, height_max_));
 }
 
-void StateFreeStand::exit() {
-}
+void StateFreeStand::exit() {}
 
 FSMStateName StateFreeStand::checkChange() {
     switch (ctrl_interfaces_.control_inputs_.command) {
@@ -63,12 +57,11 @@ FSMStateName StateFreeStand::checkChange() {
     }
 }
 
-void StateFreeStand::calc_body_target(const float row, const float pitch,
-                                      const float yaw, const float height) {
+void StateFreeStand::calc_body_target(const float row, const float pitch, const float yaw, const float height) {
     KDL::Frame fr_2_body_pos;
     fr_2_body_pos.p = -fr_init_pos_.p;
     fr_2_body_pos.p.z(fr_2_body_pos.p.z() + height);
-    fr_2_body_pos.M = KDL::Rotation::RPY(row, pitch, -yaw);
+    fr_2_body_pos.M = KDL::Rotation::RPY(row, pitch, yaw);
 
     const KDL::Frame body_2_fr_pos = fr_2_body_pos.Inverse();
     std::vector goal_pos(4, KDL::Frame::Identity());
@@ -78,11 +71,8 @@ void StateFreeStand::calc_body_target(const float row, const float pitch,
     target_joint_pos_ = robot_model_->getQ(goal_pos);
 
     for (int i = 0; i < 4; i++) {
-        ctrl_interfaces_.joint_position_command_interface_[i * 3].get().set_value(
-            target_joint_pos_[i](0));
-        ctrl_interfaces_.joint_position_command_interface_[i * 3 + 1].get().set_value(
-            target_joint_pos_[i](1));
-        ctrl_interfaces_.joint_position_command_interface_[i * 3 + 2].get().set_value(
-            target_joint_pos_[i](2));
+        ctrl_interfaces_.joint_position_command_interface_[i * 3].get().set_value(target_joint_pos_[i](0));
+        ctrl_interfaces_.joint_position_command_interface_[i * 3 + 1].get().set_value(target_joint_pos_[i](1));
+        ctrl_interfaces_.joint_position_command_interface_[i * 3 + 2].get().set_value(target_joint_pos_[i](2));
     }
 }

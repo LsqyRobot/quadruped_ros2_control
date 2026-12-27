@@ -2,9 +2,13 @@
 
 [`legubiao/quadruped_ros2_control`](https://github.com/legubiao/quadruped_ros2_control) 的 fork。
 **Unitree Go2 + WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 + ros2_control** 控制栈。
-当前已验证版本 **v0.0.6**（RL 控制器 3 状态 FSM + StandUp Action + 随机摔倒站立演示）。
-`v0.0.7` 迭代中：移除了 Gazebo；新增 **Webots R2025a 基础适配**（RL stand-up smoke 已跑通，见
-[Webots 文档](hardwares/webots_quadruped_hardware/README.md)）。
+当前 `main` 已合并 **v0.0.7**：移除 Gazebo、新增 **Webots R2025a 基础适配**（RL stand-up smoke 已跑通，见
+[Webots 文档](hardwares/webots_quadruped_hardware/README.md)）、配置驱动关节数；RL 3 状态 FSM +
+StandUp Action 的 v0.0.6 验证见 [v0.0.6 验证记录](docs/validation/v0.0.6/README.md)。
+`v0.0.8` 迭代中：新增 **G1 29-DoF 人形 passive-only 接入**（见
+[g1_description](descriptions/unitree/g1_description/README.md)）；**Go2 主运动模型由 `himloco`
+换成用户自训的 `walk_natural`**（225 维纯本体历史、per-leg 关节顺序；见
+[walk_natural README](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)）。
 
 > 根 README 只保留**导航、演示和最短路径**；细节按分类维护在下面链接的文档里。
 > 所有文档索引见 **[docs/README.md](docs/README.md)**；智能体接手见 [AGENTS.md](AGENTS.md)。
@@ -16,7 +20,10 @@
 | 先跑起来 | [Quick Start](docs/quickstart.md) | 首次安装/构建、启动 RL、rqt/Action、guide 键盘、随机摔倒演示 |
 | 理解硬件接口/通信 | **[硬件层说明](hardwares/README.md)** | `ros2_control` 如何加载 `HardwareUnitree`、接口合同、为什么不用 ROS 话题也能兼容 MuJoCo/真机、新增插件清单 |
 | 看 Go2 硬件插件细节 | [hardware_unitree_sdk2](hardwares/hardware_unitree_sdk2/README.md) | DDS 通道、接口/顺序映射、xacro 参数、构建与限制 |
+| 看 Go2 主运动模型（v0.0.8） | [walk_natural](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md) | 自训 Go2 行走策略：训练来源、225 维观测/动作契约、per-leg 关节顺序、实测与限制 |
 | **Webots 仿真（v0.0.7）** | [Webots 适配指南](docs/webots.md) | Webots R2025a：启动、机制摘要、已验证的 RL stand-up smoke、限制与待办（实现细节见 [包 README](hardwares/webots_quadruped_hardware/README.md)） |
+| **G1 人形（v0.0.8 passive-only）** | [g1_description](descriptions/unitree/g1_description/README.md) | G1 29-DoF：unitree_hg 硬件插件、PASSIVE 启动、eth4 接口说明、已验证的 passive smoke 与限制 |
+| **PS5 手柄控制 Go2（v0.0.8）** | [PS5 手柄控制](docs/joystick/ps5_joystick_contol.md) | Windows DualSense HID 桥 → WSL UDP → ROS2：L2+X 状态相关站立/趴下，摇杆 vx/vy/rz，完整启动/排错 |
 | 理解 RL 状态机 | [RL 状态机](docs/state_machine/README.md) | 3 状态、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
 | 选/写控制器 | [控制器索引](controllers/README.md) | RL / guide / OCS2 / leg PD、接口与启动差异、扩展方法 |
 | 用 rqt/键盘/Action | [commands/README.md](commands/README.md) | `/control_input`、StandUp Action、状态话题、rqt 与键盘/手柄 |
@@ -24,7 +31,7 @@
 | 看当前实测 | [v0.0.6 验证记录](docs/validation/v0.0.6/README.md) | Action、rqt、自动恢复、随机摔倒演示、测试计数与限制 |
 | 了解环境/架构/边界 | [系统架构](docs/architecture.md) | 版本环境、两套 DDS、数据流、策略槽位、能力边界、模块地图 |
 | 排错 | [Troubleshooting](docs/troubleshooting.md) | ROS/Conan/spawner/DDS/rqt/WSLg/随机演示/guide 限制 |
-| 看测试断言 | [tests/README.md](tests/README.md) | 29 项 pytest、38 gtest cases、断言清单、产物 |
+| 看测试断言 | [tests/README.md](tests/README.md) | 32 项 pytest、38 gtest cases、断言清单、产物 |
 | 看 Conan 细节 | [conan/README.md](conan/README.md) | recipes/consumer/lock/toolchain 与集成 |
 | 看未完成项/接手 | [todo.md](todo.md) · [AGENTS.md](AGENTS.md) | 未验收项与风险；当前状态/命令/代码地图 |
 
@@ -84,7 +91,7 @@ broadcaster 的输出，不是控制器反馈输入。
 ```bash
 cd ~/quadruped_ros2_control
 bash scripts/setup_env.sh     # 首次：apt/Conan/unitree_mujoco/补丁
-bash scripts/build.sh         # 11 个 ROS2 包（含 rqt 与 webots_quadruped_hardware）
+bash scripts/build.sh         # 12 个 ROS2 包（含 rqt、webots_quadruped_hardware 与 g1_description）
 source scripts/env.sh         # 每个新终端
 ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description use_rviz:=false
 # 另开终端（同 ROS_DOMAIN_ID，默认 0）：
@@ -107,6 +114,16 @@ bash scripts/run_webots_smoke.sh      # 自动 headless smoke（也可 ros2 laun
 详见 [docs/quickstart.md](docs/quickstart.md) §8 与
 [webots_quadruped_hardware/README.md](hardwares/webots_quadruped_hardware/README.md)。
 
+G1 29-DoF 人形（v0.0.8，**仅 PASSIVE**，不加载策略，仅 MuJoCo；WSL 下自动走 `eth4` 而非 `lo`）：
+
+```bash
+source scripts/env.sh
+bash scripts/run_g1_passive.sh
+```
+
+详见 [g1_description/README.md](descriptions/unitree/g1_description/README.md) 与
+[docs/quickstart.md](docs/quickstart.md) §9。
+
 ## 当前版本重点
 
 - **RL 控制器 3 状态 FSM**：`PASSIVE / FIXEDDOWN / RL`，没有 `FIXEDSTAND`；`RL` 内部
@@ -123,6 +140,30 @@ bash scripts/run_webots_smoke.sh      # 自动 headless smoke（也可 ros2 laun
   不再写死 12（Go2 仍为 N=12，MuJoCo probe/Webots smoke 回归通过；4-DOF manifest 单测）。
   状态机 profile/配置化仍是设计稿，见
   [docs/embodiment_profile.md](docs/embodiment_profile.md)。
+- **Go2 主运动模型 `walk_natural`（v0.0.8）**：`policy_models.rl.folder` 从 `himloco` 切到用户自训的
+  `Go2-Walk-Natural-Proprio` 行走策略，保留 `stand=stand_up` 与三状态 FSM。225 维（5×45）term-major
+  纯本体历史；`action_scale=0.25`、kp=25/kd=0.5；**训练侧关节顺序是 per-leg FL,FR,RL,RR（不是
+  `stand_up` 的 joint-type-major）**。MuJoCo probe 实测 0.5 m/s 前进约 0.22 m/s（6 s 位移
+  ~1.3 m）、无跌倒；`himloco` 资产保留为 legacy/backend 测试，不再默认加载。
+- **PS5 DualSense 手柄（v0.0.8）**：检测到 Windows 的 DualSense（USB `VID_054C&PID_0CE6`）；
+  WSL2 不暴露 `/dev/input`，所以新增 Windows 侧 HID 桥 `scripts/ps5_bridge_windows.py` +
+  WSL ROS 节点 `scripts/tools/ps5_control_node.py`（UDP 39876）。**一条命令
+  `bash scripts/run_ps5_joystick.sh`** 会自动起 Go2 RL 栈、Windows bridge 和 WSL node
+  （Ctrl+C 全停；`--no-stack`/`--no-bridge`/`--rviz` 可选）。**L2+X 是站立/趴下共用键**：
+  PASSIVE/FIXEDDOWN → StandUp Action 站立；RL（站立/行走/stand_up）→ FIXEDDOWN 趴下
+  （node 订阅 `fsm_state`/`rl_phase`；趴下后再按 L2+X 会重新起立）；L2+O=PASSIVE、
+  L2+Square=FIXEDDOWN、L2+Triangle=取消站立；左摇杆 vx/vy、右摇杆 X=rz（标准 body 帧，
+  deadzone 0.25，UDP 超时清零 twist）。详见 [docs/joystick/ps5_joystick_contol.md](docs/joystick/ps5_joystick_contol.md)。
+- **统一 `/control_input`（v0.0.8）**：`control_input_msgs/msg/Inputs` = `std_msgs/Header
+  header`（stamp + frame_id `base`）+ `uint8 command` + `geometry_msgs/Twist twist`。标准 body
+  坐标：`linear.x=vx` 前后（+前进）、`linear.y=vy` 左右（+左）、`angular.z=rz` 旋转（+左转/CCW）；
+  `linear.z=vz` / `angular.x/y` 只用于 guide debug/OCS2 或 FreeStand roll/pitch。旧 `lx/ly/rx/ry`
+  和 `x=ly,y=-lx,yaw=-rx` 映射已删除；RL `walk_natural` 的 commands 观测直接取 `[vx,vy,rz]`。
+  rqt/keyboard/joystick/probe/guide/OCS2 已迁移；静态 20 项 / 全量 pytest 32 项本轮通过（含 PS5 契约）。
+- **G1 29-DoF 人形 passive-only（v0.0.8）**：新增 `g1_description` + `HardwareUnitreeG1`
+  （`unitree_hg`）+ `passive_only` 控制器模式 + `scripts/run_g1_passive.sh`。MuJoCo 下三控制器
+  active、`fsm_state=passive`、29 关节与 IMU 有真实数据；PASSIVE 零刚度下会逐步倒地，
+  **没有 G1 站立/行走策略**，G1 的 action/observation 语义与 FSM profile 仍未实现。
 - 独立 guide 控制器（FIXEDSTAND/TROTTING 等）仍保留；与 RL FSM 互不混用；OCS2/AS2-W/
   多技能 FSM 仍为待办，见 [todo.md](todo.md)。
 

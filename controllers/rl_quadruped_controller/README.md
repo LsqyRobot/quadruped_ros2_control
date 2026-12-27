@@ -5,14 +5,15 @@ Unitree Go2 的 RL 控制器插件（`rl_quadruped_controller/LeggedGymControlle
 `FIXEDSTAND`）+ `RL` 内部 `stand_up → locomotion` 两个 phase + StandUp Action。**
 
 - `robot_control.yaml` 的 `policy_models.<slot>` 声明策略：
-  `rl=himloco`（**主运动模型**；之后可换 folder，FSM 不变）、`stand=stand_up`（模型站立
-  getup，仅用于 RL 的 `stand_up` phase）、`down` 未配置（FIXEDDOWN 用 PD 轨迹）。
+  `rl=walk_natural`（**主运动模型**，v0.0.8 自训 Go2 行走策略，替换 himloco；之后可换 folder，
+  FSM 不变）、`stand=stand_up`（模型站立 getup，仅用于 RL 的 `stand_up` phase）、`down` 未配置
+  （FIXEDDOWN 用 PD 轨迹）。
 - Controller 初始化时一次性加载所有配置的模型（Torch/ONNX/MNN 都通过统一的
   `rl_inference::InferenceBackend` 纯虚接口），加载失败直接使 `on_configure` 报错；
   **策略切换在初始化后不重载**。
 - **模型站立通过 ROS2 Action 调用**：`/rl_quadruped_controller/stand_up`
   （`control_input_msgs/action/StandUp`）。`StateRL` 在 `stand_up` phase 跑 `stand` 槽，
-  达到稳定门限后自动在 state 内切到 `locomotion` phase 跑 `rl` 槽（当前 himloco）；
+  达到稳定门限后自动在 state 内切到 `locomotion` phase 跑 `rl` 槽（当前 walk_natural）；
   没有 `FIXEDSTAND` 状态、没有 `StateFixedStand` 文件。
 - 摔倒恢复：`RL locomotion` 检测到摔倒 → `PASSIVE` 阻尼 → `RL stand_up` → 自动
   `RL locomotion`；command 1/2 仍可手动覆盖。
@@ -127,7 +128,7 @@ descriptions/unitree/<robot>_description/
 
 | 字段 | 必填 | 语义 |
 |---|---|---|
-| `model_name` | 是 | 默认策略文件名（如 `himloco.pt`）；ONNX/MNN 且 `inference_model` 为空时自动用同 stem 的 `.onnx`/`.mnn` |
+| `model_name` | 是 | 默认策略文件名（如 `walk_natural.pt`）；ONNX/MNN 且 `inference_model` 为空时自动用同 stem 的 `.onnx`/`.mnn` |
 | `inference_backend` | 否 | 可选 manifest 覆盖（`torch`/`onnx`/`mnn`）；一般由 robot_control 的 slot/global 决定；优先顺序 slot > manifest > global |
 | `inference_model` | 否 | 该模型自己的策略文件；缺省用 slot/global 覆盖/自动转换文件 |
 | `input_name` / `output_name` | 否 | 张量 IO 名；默认 `observations` / `actions` |
@@ -140,7 +141,7 @@ descriptions/unitree/<robot>_description/
 | `hip_scale_reduction_indices` | 否 | 模型顺序的 action 索引 |
 | `action_scale` | 是 | 标量 |
 | `action_ema_alpha` | 否 | 动作目标一阶 EMA α∈(0,1]，缺省 1（关闭）；进入 state 时从当前关节位置初始化；getup 0.6 |
-| `history_order` | 否 | 缺省 `time`（整帧历史，himloco）；`term` = IsaacLab `history_order=term`（每 term 历史连续；getup） |
+| `history_order` | 否 | 缺省 `time`（整帧历史，legacy himloco）；`term` = IsaacLab `history_order=term`（每 term 历史连续；walk_natural 与 getup 都用 `term`） |
 | `controller_joint_order` | 否 | 控制器默认关节顺序（当前 Go2: FL, FR, RL, RR 按腿）；缺省=robot_control `joints`，校验为关节名的排列 |
 | `auto_stand_to_rl` / `stand_complete_*` | 否 | STAND→RL 自动交接（getup 用）：gravity z 阈值、默认姿态平均误差阈值、持续时间；缺省关闭 |
 | `clip_obs`、`lin_vel_scale`、`ang_vel_scale`、`dof_pos_scale`、`dof_vel_scale` | 是 | 观测缩放；`commands_scale` 语义 `[lin, lin, ang]` |
@@ -149,8 +150,11 @@ descriptions/unitree/<robot>_description/
 
 - 所有 per-joint 数组（clip、kp/kd、default pos、hip indices 等）**按 `joint_order` 模型顺序**书写；
   `StateRL` 用 `model_to_robot`/`robot_to_model` 做观测/动作映射。
-- 当前 himloco / legged_gym 的 `joint_order` 为 FL, FR, RL, RR；**robot_lab 为 FR, FL, RR, RL**
-  （FR, FL, RR, RL 顺序），并补 `default_dof_pos` hips=0.0。
+- 当前 **walk_natural / himloco / legged_gym** 的 `joint_order` 为 per-leg FL, FR, RL, RR；
+  **robot_lab 为 FR, FL, RR, RL**，并补 `default_dof_pos` hips=0.0；**`stand_up` 是
+  joint-type-major（hips×4 → thighs×4 → calves×4）**。`walk_natural` 是 Newton 默认顺序（per-leg），
+  不要照抄 `stand_up` 的 type-major；详见 walk_natural 的 README 与训练日志
+  `Resolved joint names ... JointPositionAction`。
 - 一个 `joint_order` 同时描述 action 与 dof 观测顺序；若某个工程二者顺序不同，需要后续拆字段。
 
 ### 关节数（v0.0.7 起由初始化配置决定，不再写死 12）
@@ -178,10 +182,10 @@ rl_quadruped_controller:
     # 启动时一次性加载全部槽位；folder=<robot_pkg>/config/<inference_type>/<folder>
     policy_models:
       rl:
-        folder: "himloco"
+        folder: "walk_natural"
         # 可选 per-slot 覆盖（优先于模型 config.yaml / 全局默认）：
         # inference_backend: "pytorch"  # onnx | pytorch(torch) | mnn；仅初始化时生效
-        # inference_model: "himloco.onnx"
+        # inference_model: "walk_natural.onnx"
       # 翻身站立：训练好的 IsaacLab Go2-GetUp-Mixed 策略 (go2_getup_final.pt)
       stand:
         folder: "stand_up"
@@ -218,11 +222,11 @@ rl_quadruped_controller:
     默认 FIXEDDOWN；`STAND_UP` 是内部 phase（`policyCommandTarget(STAND_UP, …)` 只返回 RL，
     不会被 FSM 使用）。
   - **`StateRL` 是复合状态**：内部 `stand_up` phase（`stand` 槽，stand_up ONNX）→ 稳定后
-    自动切 `locomotion` phase（`rl` 槽 = 主运动模型，当前 himloco）。`fsm_state` 始终是 `rl`；
+    自动切 `locomotion` phase（`rl` 槽 = 主运动模型，当前 walk_natural）。`fsm_state` 始终是 `rl`；
     `/rl_quadruped_controller/rl_phase` 发布 `stand_up` / `locomotion`（非 RL 为空）。
     `stand_up` 与 `locomotion` 各有一个 `PolicyState` runner（各自 500 Hz 观测 / 50 Hz
     inference / 100 帧队列）；切换 phase 时不发生 FSM 转移，进入 stand_up 时清 command 与
-    lx/ly/rx，locomotion 以零速度起步。
+    整条 twist（vx/vy/vz/roll/pitch/rz），locomotion 以零速度起步。
   - `FIXEDDOWN`：默认 PD 轨迹（无 `down` 槽；tanh 1.2 s 插值 → `down_pos`，1.8 s dwell 后才
     接受切换）。dwell 后只有 `command 1 → PASSIVE`，`0/2/3` 保持 FIXEDDOWN（command 2 不再
     去站立）；进入时清 command=0。若配置 `down` 槽，走 `PolicyState(DOWN)`，command 映射相同。
@@ -277,10 +281,11 @@ rl_quadruped_controller:
 - 没有运行时模型切换 topic / pending / preload 接口；所有需要的模型在启动时已加载到内存。
 - **默认 ONNX**：`inference_backend: "onnx"` 为默认值（`robot_control.yaml` 与
   `RlQuadrupedController`/`PolicyModelConfig`/`RLModelManager` 的代码默认值均为 `onnx`）。
-  `himloco`/`legged_gym`/`robot_lab` 的当前 `.pt` 已转换到 `config/onnx/<model>/`（opset 17，
-  `observations` → `actions`），原 `.pt` 放在 `config/pytorch/<model>/`，`himloco.mnn` 在
-  `config/mnn/himloco/`；初始化时按所选类型 eager-load `config/onnx/`。Torch vs ONNX 同 seed
-  最大绝对误差：himloco 1.3e-6、legged_gym 2.4e-6、robot_lab 7.6e-6。
+  `walk_natural`/`himloco`/`legged_gym`/`robot_lab` 的当前 `.pt` 已转换到 `config/onnx/<model>/`
+  （opset 17，`observations` → `actions`），原 `.pt` 放在 `config/pytorch/<model>/`，
+  `himloco.mnn` 在 `config/mnn/himloco/`；初始化时按所选类型 eager-load `config/onnx/`。
+  Torch vs ONNX 同 seed 最大绝对误差：himloco 1.3e-6、legged_gym 2.4e-6、robot_lab 7.6e-6；
+  `walk_natural.onnx` 由导出的 TorchScript 转换，同一输入对比 max abs diff ≤ 8.4e-7。
 - 转换命令（isaaclab 环境；输入来自 `config/pytorch/<model>/`，输出到 `config/onnx/<model>/`）：
   ```bash
   python3 scripts/tools/convert_rl_policy.py \
@@ -288,7 +293,58 @@ rl_quadruped_controller:
     --onnx  descriptions/unitree/go2_description/config/onnx/legged_gym/policy.onnx \
     --obs-dim 45
   # robot_lab 同理；himloco 的 obs-dim 为 270（history 6 × 45）
+  # walk_natural：obs-dim 225（5 × 45），input-name observations，output-name actions
   ```
+
+### 当前主运动模型 `walk_natural`（v0.0.8，替换 himloco）
+
+用户自训的 IsaacLab 3.1.0 任务 `Go2-Walk-Natural-Proprio`，最终 checkpoint
+`go2_walk_natural_final.pt`（RSL-RL 训练检查点，含 critic/optimizer，不能直接加载）；部署用同目录
+`exported/policy.pt` → `config/onnx/walk_natural/walk_natural.onnx`（单文件 opset 17），
+`config/pytorch/walk_natural/walk_natural.pt` 也保留同源 TorchScript。
+
+- 观测 5 帧 × 45 = 225，`history_order: term`，顺序
+  `[ang_vel, gravity_vec, commands, dof_pos, dof_vel, actions]`；`commands` 原始无缩放
+  （`lin_vel_scale=ang_vel_scale=dof_pos_scale=dof_vel_scale=1.0`）。
+- `joint_order` 是 **per-leg FL, FR, RL, RR**，与 `controller_joint_order`/`joints` 相同（恒等映射）。
+  训练日志：`Resolved joint names for the action term JointPositionAction: [FL_hip, FL_thigh, ...]`。
+  **不要用 `stand_up` 的 type-major 顺序**（getup 强制 `joint_ordering=physx`；walk 任务
+  `joint_ordering=null` 走 Newton 默认）。
+- `action_scale=0.25`、`rl_kp=25`、`rl_kd=0.5`、无 action clip、无 EMA；
+  `default_dof_pos=[0.1,0.8,-1.5, -0.1,0.8,-1.5, 0.1,0.8,-1.5, -0.1,0.8,-1.5]`。
+- `stand_up` 仍是 type-major；两块模型的顺序由各自 manifest 映射，互不影响。
+- MuJoCo probe（`vx=0.5`、`vy=0`、`rz=0`、6 s，统一 Header+Twist 消息）：base x 约 -0.03 → +1.29 m
+  （~0.22 m/s），z 约 0.385–0.394 m，未跌倒；`vx=0.15` 时几乎不动（~1 cm/6 s），所以 probe 的
+  前进命令改为 **vx=0.5**。RL `commands` 观测就是 `[twist.linear.x, twist.linear.y,
+  twist.angular.z]`（vx/vy/rz），不再有轴翻转。
+- 来源、SHA-256、完整契约与限制见
+  [../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md](../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
+- 回退：把 `policy_models.rl.folder` 改回 `"himloco"`；himloco 资产仍在（legacy/backend tests）。
+
+## `passive_only`（v0.0.8；无策略本体：只运行 PASSIVE）
+
+给尚未有策略的本体（当前是 G1 29-DoF）使用的模式，避免为了启动一个硬件而伪造
+`policy_models`：
+
+```yaml
+rl_quadruped_controller:
+  ros__parameters:
+    passive_only: true
+    joints: [ ... ]            # 必须；N 个关节
+    command_interfaces: [position, velocity, effort, kp, kd]
+    state_interfaces: [position, velocity, effort]
+    imu_name: imu_sensor
+    imu_interfaces: [ ... ]
+```
+
+- 设置 `passive_only: true` 后：**不加载 `policy_models`**（不需要 `rl`/`stand`/`down` 槽，也不
+  校验 `stand_pos`/`down_pos`）；`on_activate` 只创建 `StatePassive`，不创建 RL/FIXEDDOWN 状态
+  和 StandUp action server；`update()` 只运行 PASSIVE、把 command 清 0 并维持 `fsm_state=passive`。
+  `/control_input` 仍可订阅但命令被忽略；不会进入 FIXEDDOWN/RL/摔倒恢复。
+- 硬件需要有可用的姿态接口；PASSIVE 输出 `kp=0, kd=1`，关节会因重力下垂（G1 会倒地，属预期）。
+  硬件插件应在控制器接管前也处于安全被动阻尼（`HardwareUnitreeG1` 默认 kd=1）。
+- Go2 默认 `passive_only: false`，三状态 FSM/StandUp/fall recovery 行为不变；G1 的完整配置与
+  WSL eth4 说明见 [../../descriptions/unitree/g1_description/README.md](../../descriptions/unitree/g1_description/README.md)。
 
 ## `RLModelManager` API
 
@@ -331,15 +387,16 @@ bash scripts/run_rqt_control.sh
   Plugins → Robot Control → RL FSM Control 添加）。说明见其 README。
 - 页面：绿色 **「调用站立 StandUp Action」**（发 `/rl_quadruped_controller/stand_up` goal）、
   `阻尼 PASSIVE (command 1)`、`趴下 FIXEDDOWN (command 2)`、`停止移动 / 取消站立`、
-  RL locomotion 速度 `ly/lx/rx` 的发送/停止。**没有“进入 RL”按钮 / 没有一键 command 宏。**
+  RL locomotion 速度 `vx/vy/rz`（标准 body twist）的发送/停止。**没有“进入 RL”按钮 / 没有一键 command 宏。**
 - 状态反馈：`/rl_quadruped_controller/fsm_state`（`passive` / `fixed down` / `rl`）与
   `/rl_quadruped_controller/rl_phase`（`stand_up` / `locomotion` / 空）；on_activate +
   每次变化 + 5 Hz，`transient_local` QoS。页面状态条合并显示两者。
 - Action feedback/result 显示在状态行和日志：`waiting_down → stand_up`；gate 满足后自动
   `locomotion`；success 后页面允许速度按钮（`rl_phase=locomotion` 且无 pending）。
 - 实测（MuJoCo）：从 PASSIVE 点击 Action 按钮 → `PASSIVE → FIXEDDOWN → 1.8 s dwell →
-  RL stand_up → 1.8 s → RL locomotion`，action success，页面显示「RL · locomotion 主运动模型
-  （himloco）」；截图 `docs/validation/v0.0.6/rqt_standup_action.png`。另实测 action check
+  RL stand_up → 1.8 s → RL locomotion`，action success，页面当前显示「RL · locomotion 主运动模型
+  （walk_natural）」；v0.0.6 历史截图 `docs/validation/v0.0.6/rqt_standup_action.png` 当时显示的是
+  himloco。另实测 action check
   from FIXEDDOWN / RL locomotion、cancel、自动摔倒恢复（详见 v0.0.6 验证记录）。
 - 没有 `FIXEDSTAND`、没有 `fixed stand` 状态字符串；`command 3` 不再使用。自动摔倒恢复
   不经过 Action，但页面同样用 fsm_state/rl_phase 显示。
@@ -374,13 +431,19 @@ colcon test --packages-select rl_inference rl_quadruped_controller --event-handl
 bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契约
 ```
 
-当前验证：Build 11 packages 成功（v0.0.6 验收时 10；v0.0.7 新增 Webots）；`test_model_manager` 8 cases
+当前验证：Build 12 packages 成功（v0.0.6 验收时 10；v0.0.7 Webots；v0.0.8 G1 description）；`test_model_manager` 8 cases
 （含 4-DOF 动态关节数/配置不匹配拒绝、stand_up 类型分组 joint_order/term 历史/EMA/自动交接配置断言）、
 `test_policy_state` **4 cases**（含 StandUpIsInternalPhase / NoFixedStandTarget）、observation 6 cases、
-`rl_inference` 20 cases（共 7 gtest 套件/**38 cases**）；静态 17 passed；colcon 45 tests 通过。
-默认 probe（`configured slots: [rl=himloco, stand=stand_up]`，ONNX）：
+`rl_inference` 20 cases（共 7 gtest 套件/**38 cases**）；静态 20 passed；colcon 45 tests 通过。
+G1 的 `passive_only` 静态契约与 MuJoCo passive smoke 见
+[../../descriptions/unitree/g1_description/README.md](../../descriptions/unitree/g1_description/README.md)。
+PS5 DualSense 手柄（L2+X 状态相关站立/趴下：PASSIVE/FIXEDDOWN→StandUp、RL→FIXEDDOWN；摇杆
+vx/vy/rz）见 [../../docs/joystick/ps5_joystick_contol.md](../../docs/joystick/ps5_joystick_contol.md)。
+默认 probe（v0.0.8：`configured slots: [rl=walk_natural, stand=stand_up]`，ONNX）：
 `passive → fixed down → StandUp Action → RL stand_up → RL locomotion`（无 `fixed stand`）；
 RL 阶段 500 Hz updates / 50 Hz inference / 300 次推理；stand_up→locomotion 实测 **1.80 s**；
+walk_natural 前向 0.5 m/s 6 s：base x -0.03 → +1.29 m（~0.22 m/s）、z 0.385–0.394 m、无跌倒
+（`rt/sportmodestate` 只读实测）；下面 v0.0.6 的 himloco/probe 历史结果保留作回归基线；
 Action from FIXEDDOWN 1.8 s、from PASSIVE（安全路线 FIXEDDOWN→dwell→stand_up）约 3.7 s、
 from RL locomotion 先 0.6 s damping；cancel 回 PASSIVE 并返回 canceled；强制阈值 −1.5 的
 自动摔倒恢复循环 `RL locomotion → Fall detected → PASSIVE → RL stand_up → RL locomotion`

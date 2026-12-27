@@ -23,7 +23,7 @@ def parse_args():
     parser.add_argument('--mnnconvert', default=os.environ.get('MNNCONVERT'),
                         help='MNNConvert executable (or $MNNCONVERT)')
     parser.add_argument('--obs-dim', type=int, default=270,
-                        help='observation vector length (default: 270 for himloco)')
+                        help='observation vector length (default: 270 for legacy himloco; walk_natural uses 225)')
     parser.add_argument('--opset', type=int, default=17)
     parser.add_argument('--input-name', default='observations')
     parser.add_argument('--output-name', default='actions')

@@ -51,6 +51,7 @@ colcon build \
     webots_quadruped_hardware \
     keyboard_input \
     go2_description \
+    g1_description \
     quadruped_bringup \
     rl_quadruped_controller \
     rl_inference \
