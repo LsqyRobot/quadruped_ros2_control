@@ -1,7 +1,8 @@
 # AGENTS.md — 智能体工程接手说明
 
 > 给第一次接触本仓库的 coding agent：先读本文件，再读状态机设计文档；不要凭目录名猜行为。
-> 当前版本 **v0.0.6**（分支 `v0.0.6`）：**3 状态 FSM + StandUp Action（RL 控制器无 FIXEDSTAND）**。
+> 当前已验证版本 **v0.0.6**；当前迭代分支 **`v0.0.7`**（基于已合并的 v0.0.6）：
+> **3 状态 FSM + StandUp Action（RL 控制器无 FIXEDSTAND）**。
 > 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支 **`main`**。
 > 行为以代码 + [docs/state_machine/README.md](docs/state_machine/README.md) 为准。
@@ -13,10 +14,11 @@
 | 1 | [docs/state_machine/README.md](docs/state_machine/README.md) | **当前状态机唯一权威说明**：3 状态、RL 内部 phase、StandUp Action、command 表、门限、时序、已知问题、3 张 Excalidraw 图 |
 | 2 | [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md) | 当前实测：Action、rqt、自动摔倒恢复、随机摔倒演示（§6）、测试计数 |
 | 3 | [todo.md](todo.md) | 当前未解决 / 未验收问题（先看第 1–3 节） |
-| 4 | [README.md](README.md) | 总入口：当前能力、Quick Start、架构、测试、Troubleshooting、目录 |
-| 5 | [controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md) | RL 包实现：模型清单、槽位、观测/推理、FSM、rqt |
-| 6 | [tests/README.md](tests/README.md) | pytest / gtest 结构与断言 |
-| 7 | [docs/validation/README.md](docs/validation/README.md) | 当前验证记录索引（只列当前版本） |
+| 4 | [README.md](README.md) · [docs/README.md](docs/README.md) | 根 README 是导航+演示+最短路径；docs/README 是分类文档总索引；细节在 quickstart / architecture / build_test / troubleshooting 等 |
+| 5 | [hardwares/README.md](hardwares/README.md) | **改硬件/接口/通信前必读**：controller_manager 如何加载 hardware、接口合同、非 ROS 话题下 MuJoCo↔真机兼容；包细节见 [hardware_unitree_sdk2/README.md](hardwares/hardware_unitree_sdk2/README.md) |
+| 6 | [controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md) | RL 包实现：模型清单、槽位、观测/推理、FSM、rqt；总览见 [controllers/README.md](controllers/README.md) |
+| 7 | [tests/README.md](tests/README.md) | pytest / gtest 结构与断言 |
+| 8 | [docs/validation/README.md](docs/validation/README.md) | 当前验证记录索引（只列当前版本） |
 
 > 工作树只保留**当前版本**的文档/验证/媒体。旧版本内容需要时在 git 历史中查找；不要照抄
 > 旧设计（如 FIXEDSTAND、command 3→RL、旧 rqt 一键宏）来实现当前功能。
@@ -158,7 +160,11 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `src/FSM/PolicyState.cpp` | 策略 runner、stand_up 1.8 s + gate、500/50 Hz 队列 |
 | `include/.../FSM/PolicyTransition.h` | command→FSM 映射（RL/DOWN；STAND_UP 仅内部 phase） |
 | `test/test_policy_state.cpp`, `test_model_manager.cpp`, `test_observation_pipeline.cpp` | gtest |
-| `commands/control_input_msgs/` | `msg/Inputs.msg` + `action/StandUp.action` |
+| `hardwares/README.md` | 硬件层总览：ros2_control 加载链、接口合同、非话题通信、MuJoCo/真机兼容、新增硬件清单 |
+| `hardwares/hardware_unitree_sdk2/` | Go2 `SystemInterface` 插件（`HardwareUnitree`）：DDS 通道、read/write、接口映射、xacro plugin |
+| `hardwares/gz_quadruped_hardware/` | Gazebo 可选 hardware 插件（未验收） |
+| `commands/README.md` | 输入/状态话题总览；`commands/control_input_msgs/` = `msg/Inputs.msg` + `action/StandUp.action` |
+| `docs/README.md` | 分类文档总索引；`docs/{quickstart,architecture,build_test,troubleshooting}.md` 为对应主题详情 |
 | `commands/rqt_rl_fsm_control/` | rqt Action 页面（Python 插件：`rqt_rl_fsm_control/fsm_control.py`） |
 | `libraries/controller_common/` | FSM 基类、StatePassive、StateFixedDown；guide 默认 `allow_stand_transition=true`，RL 传 false |
 | `descriptions/unitree/go2_description/config/robot_control.yaml` | 控制器/槽位/fall_recovery 参数 |
@@ -207,6 +213,10 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
 - 重渲染：`python3 docs/state_machine/diagrams/build_diagrams.py`，再用
   `pnpm dlx @excalidraw/cli@1.4.0 render ... --scale 1.5`（Chrome 路径本机见 README）；
   改文案后检查溢出；也可在 <https://excalidraw.com/> 编辑导出 PNG。不要换成 mermaid 截图。
+- **文档分类**：根 README 只做导航 + 演示 + 最短路径；细节写进对应分类文档并从
+  [docs/README.md](docs/README.md) 登记。硬件/接口/通信细节写
+  [hardwares/README.md](hardwares/README.md)（并同步包 README、静态契约与 todo）；
+  quickstart/architecture/build_test/troubleshooting 各自维护，不在根 README 堆叠。
 - 验证记录格式：`docs/validation/v0.0.6/README.md`（改动摘要、环境、测试计数、时序、截图、
   限制）；历史版本资料只在 git 历史，不在工作树。
 - 改完检查：`git diff --check`、`python3 /tmp/check_all_md_links.py`（若在）、静态测试。
@@ -229,8 +239,10 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
 
 1. `git status -sb` / `git log --oneline -5`：确认分支、未提交改动、最近 commit；不要覆盖
    用户/其他 agent 工作区改动。
-2. 读本文件 → [README.md](README.md) → [docs/state_machine/README.md](docs/state_machine/README.md)
-   → [todo.md](todo.md) → [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)。
+2. 读本文件 → [README.md](README.md) / [docs/README.md](docs/README.md) →
+   [docs/state_machine/README.md](docs/state_machine/README.md) → [todo.md](todo.md) →
+   [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)；涉及硬件再加
+   [hardwares/README.md](hardwares/README.md)。
 3. `source scripts/env.sh && bash scripts/run_tests.sh -m "not integration"`；确认
    `pgrep -af 'unitree_mujoco|ros2_control_node|rqt_gui'` 无旧测试残留。
 4. 改动只碰相关包；头文件放 `include/`；不要删 guide/OCS2；不要恢复 RL FIXEDSTAND。

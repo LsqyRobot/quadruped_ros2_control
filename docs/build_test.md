@@ -1,0 +1,89 @@
+# 构建、测试与验证
+
+> 本文是 build / test / validation 的入口与当前结果摘要。测试内部细节见
+> [tests/README.md](../tests/README.md)；本轮完整实测见
+> [validation/v0.0.6/README.md](validation/v0.0.6/README.md)；Conan 细节见
+> [conan/README.md](../conan/README.md)。
+
+## 1. 构建
+
+```bash
+cd ~/quadruped_ros2_control
+source scripts/env.sh
+bash scripts/build.sh        # 10 个 ROS2 包（含 rqt_rl_fsm_control）
+```
+
+- 首次环境（apt、Conan、unitree_mujoco、补丁）由 `scripts/setup_env.sh` 负责；
+  `scripts/build.sh` 用 Conan toolchain + `--symlink-install` 构建 10 包。
+- 直接对仓库根 `colcon build` 会因 OCS2/Gazebo 可选依赖缺失而失败；请用 `build.sh`。
+- 干净重建：清 `build/ install/ log/` 后重跑 `setup_env.sh` → `build.sh`；先看
+  [troubleshooting.md](troubleshooting.md)。
+
+## 2. 测试命令
+
+```bash
+source scripts/env.sh
+
+# 快速静态/契约（约 2 s，17 项；不需要仿真）
+bash scripts/run_tests.sh -m "not integration"
+
+# 完整 pytest（29 项：17 静态 + 12 MuJoCo 集成；需要 WSLg；约 4–5 分钟）
+bash scripts/run_tests.sh
+
+# C++ gtest（rl_inference + rl_quadruped_controller）
+colcon test --packages-select rl_inference rl_quadruped_controller --event-handlers console_direct+
+colcon test-result --verbose
+
+# RL 端到端 probe（domain 43；产物 build/rl_pipeline_probe/）
+bash scripts/run_rl_pipeline_probe.sh
+
+# 随机摔倒 → StandUp Action 演示（domain 55；WSLg + xdotool）
+bash scripts/run_random_pose_demo.sh
+
+# guide smoke 验收（20 项；domain 42）
+bash scripts/verify_mujoco_sim.sh
+
+# Conan 最小消费者 / 运行时验证
+bash scripts/conan_verify.sh
+
+# single/multi executor CPU 对比（6 trials，约 4 分钟；domain 44）
+bash scripts/run_executor_cpu_benchmark.sh --runs 3
+
+# 运行中看 1 行/秒 CPU
+python3 scripts/cpu_monitor.py --duration 30
+```
+
+- `run_tests.sh` 会 source `env.sh` 并设 `ROS_DOMAIN_ID=43`
+  （`QUADRUPED_TEST_ROS_DOMAIN_ID` 可覆盖）；`verify_mujoco_sim.sh` 用 42；
+  `run_rl_pipeline_probe.sh`/`run_random_pose_demo.sh` 分别用 43/55。
+- 集成测试与 smoke 都会自启停 `unitree_mujoco`；**不要并发跑**（Unitree domain 1 +
+  `lo` 单实例）。运行前确认没有残留 `unitree_mujoco`/`ros2_control_node`。
+- 测试套件结构与每项断言、gtest 分类见 [tests/README.md](../tests/README.md)。
+
+## 3. 当前版本（v0.0.6）验证摘要
+
+- **Build**：10 packages 成功（`scripts/build.sh`）。
+- **colcon**：44 tests / 0 failures；gtest **37 cases**（model_manager 7、observation 6、
+  policy_state 4、rl_inference 20）。
+- **静态 pytest**：17 passed。覆盖 Go2 xacro/interface/plugin、MuJoCo 4.2.0 patch/版本、
+  RL 观测/模型槽位/参数，以及 3 状态 FSM + StandUp Action + rqt 契约。
+- **默认 probe**（ONNX，`rl=himloco, stand=stand_up`）：`passive → fixed down →
+  StandUp Action → RL stand_up → RL locomotion`；500 Hz updates / 50 Hz inference / 300 次
+  推理；stand_up→locomotion 实测 1.80 s。
+- **Action 实测**：from FIXEDDOWN（1.8 s）、from PASSIVE（安全路线约 3.7 s）、
+  from RL locomotion（先阻尼 0.6 s）、cancel（回 PASSIVE）均通过；强制阈值 −1.5 的摔倒
+  恢复循环通过；rqt 点击 StandUp 成功。
+- **随机摔倒演示**：3/3 公开姿态成功（2.41 s each；gz −0.99~−1.00；err 0.082–0.103 rad；
+  2.2 s 无复倒）；8 个补充 keyframe 样本也成功（11/11）；默认门限未放宽。
+- **全量 29 项 pytest（guide 集成）在本轮 v0.0.6 未重跑**；改 guide/common 代码时必须跑。
+  完整过程、门限、Action/rqt/随机演示表格见
+  [validation/v0.0.6/README.md](validation/v0.0.6/README.md)。
+
+## 4. 维护约定
+
+- 改 FSM/Action/模型/硬件接口后：先跑静态 17 → 至少 build + 相关 probe/集成；再更新
+  [state_machine/README.md](state_machine/README.md)、[../hardwares/README.md](../hardwares/README.md)
+  （若接口变化）、验证记录与 [../todo.md](../todo.md)。
+- 验证记录只保留当前版本：`docs/validation/v0.0.x/`；旧版本在 git 历史中，不要留在工作树。
+- 新增测试/断言时同步 [tests/README.md](../tests/README.md) 与基线计数；当前基线：
+  10 packages / 44 colcon / 37 gtest / 静态 17 / pytest 29 items。

@@ -1,0 +1,121 @@
+# Quick Start（WSL2 + ROS2 Humble）
+
+> 目标：从干净工作区启动 MuJoCo + RL 控制栈，用 rqt 或 Action 调一次站立；并知道每个
+> 步骤的详细文档在哪。构建/测试/验证命令汇总在 [build_test.md](build_test.md)；出错先看
+> [troubleshooting.md](troubleshooting.md)。
+
+前提：Windows 11 + WSL2（Ubuntu 22.04，WSLg 可用）、ROS2 Humble、约 5 GB 可用磁盘；
+首次安装会编译 MuJoCo/Conan 依赖与 `unitree_mujoco`。环境细节见 [architecture.md](architecture.md)。
+
+## 1. 首次安装与构建
+
+```bash
+cd ~/quadruped_ros2_control
+
+# 首次：apt 依赖、Conan 2、固定版本 unitree_mujoco/unitree_sdk2、补丁与 unitree_mujoco 构建
+bash scripts/setup_env.sh
+
+# 构建 10 个 ROS2 包（含 rqt_rl_fsm_control）
+bash scripts/build.sh
+
+# 每个新终端都要 source，设置 ROS2 Humble + workspace + FastDDS + Conan runtime
+source scripts/env.sh
+```
+
+- 构建脚本：`scripts/build.sh`（Conan toolchain、`--symlink-install`）；不要求直接
+  `colcon build` 整个仓库（OCS2/Gazebo 依赖缺失会让它失败）。见 [build_test.md](build_test.md)。
+- 外部 `unitree_mujoco` 位于 `~/quadruped_deps/unitree_mujoco`；`scripts/setup_env.sh` 负责
+  clone/补丁/构建，`scripts/run_mujoco.sh` 可单独启动它。
+
+## 2. 启动 RL 控制栈
+
+```bash
+ros2 launch rl_quadruped_controller mujoco.launch.py \
+  pkg_description:=go2_description use_rviz:=false
+```
+
+默认行为：先启动外部 `unitree_mujoco`（约 3 s），再启动 `robot_state_publisher`、
+`controller_manager`（`ros2_control_node`）、`joint_state_broadcaster`、
+`imu_sensor_broadcaster` 和 `rl_quadruped_controller`。`use_rviz:=true` 会同时开 RViz。
+
+- `start_sim:=false`：已有仿真器在跑时不要重复启动。
+- `control_executor:=multi`：仅 guide 使用；默认 `single`（仓库内 `quadruped_control_node`）。
+- 默认 `update_rate: 500`；`bridge_rate_hz:=500` 与它保持一致（launch 不一致时会 warning）。
+- 机器人启动为 **PASSIVE**；RL 只能由 **StandUp Action** 或摔倒恢复进入，不能靠键盘/旧
+  `command 3` 进入。完整状态机见 [state_machine/README.md](state_machine/README.md)。
+
+## 3. 无手柄操作：rqt 或 Action
+
+另开终端（同一 `ROS_DOMAIN_ID`；手动 launch/rqt 默认都是 0）：
+
+```bash
+bash scripts/run_rqt_control.sh
+# 等价于：ros2 run rqt_gui rqt_gui -s RlFsmControl
+```
+
+rqt 页面（详见 [../commands/rqt_rl_fsm_control/README.md](../commands/rqt_rl_fsm_control/README.md)）：
+
+- 绿色 **调用站立 StandUp Action**：发真实 Action goal（feedback/result/cancel）；
+  没有“进入 RL”按钮/旧一键 command 宏。
+- `阻尼 PASSIVE(1)`、`趴下 FIXEDDOWN(2)`、`停止移动 / 取消站立`；RL locomotion 速度
+  ly/lx/rx 的发送/停止（仅 locomotion 且无 Action pending 时可发，值锁存）。
+- **PASSIVE 的 Action 会先走安全路线**：FIXEDDOWN → 1.8 s dwell → `RL stand_up` →
+  `RL locomotion`（约 3.7 s）；已经 FIXEDDOWN 时约 1.8 s；RL locomotion 调 Action 先
+  PASSIVE 阻尼 0.6 s。
+- 需要 `policy_models.stand`（默认 `stand_up`）与 `policy_models.rl`；否则 Action server
+  不启动或 RL 不可达。模型槽位配置见 [architecture.md](architecture.md) §4。
+
+也可以直接用 Action：
+
+```bash
+ros2 action send_goal /rl_quadruped_controller/stand_up \
+  control_input_msgs/action/StandUp "{}" --feedback
+```
+
+Action 名称/字段、各状态路由、cancel/command 覆盖、gate 门限见
+[state_machine/README.md](state_machine/README.md)。
+
+## 4. Guide 控制器（独立的另一套 FSM）
+
+`unitree_guide_controller` 是保留的 guide 控制器；它有自己的 `PASSIVE / FIXEDDOWN /
+FIXEDSTAND / TROTTING` 等 FSM，**与 RL 的 3 状态 FSM 互相独立**。启动：
+
+```bash
+ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description
+bash scripts/run_keyboard.sh    # 另一终端；键盘输入只给 guide 用
+```
+
+Guide 键盘：`2` → 等 2–3 s → `2`（PASSIVE→FIXEDDOWN→FIXEDSTAND）→ `4`（TROTTING）→
+连按 `W` 加速；空格清零；`2` 回 FIXEDSTAND；`1` 回 PASSIVE。
+详见 [../commands/keyboard_input/README.md](../commands/keyboard_input/README.md)。
+**RL 不使用键盘输入**。
+
+## 5. 随机摔倒演示（WSLg + xdotool）
+
+```bash
+bash scripts/run_random_pose_demo.sh
+```
+
+生成 3 个随机摔倒 keyframe 场景（默认 seed `20261227`）并逐个跑完整
+控制器 → `RL locomotion` → 换随机姿态 → StandUp Action → 保持 2.2 s；产物在
+`build/fallen_pose_demo/` 与 `build/random_pose_demo/`。脚本用 `ROS_DOMAIN_ID=55`，会
+清理残留 sim/controller，**不要与手动 rqt 栈同时跑**。详细方法/限制见
+[validation/v0.0.6/README.md](validation/v0.0.6/README.md) §6。
+
+## 6. 单独调试仿真器
+
+```bash
+bash scripts/run_mujoco.sh      # 只启动 unitree_mujoco；之后用 start_sim:=false 接控制栈
+```
+
+`unitree_mujoco` 与 `hardware_unitree_sdk2` 通过 CycloneDDS 通信（默认 `lo`、domain 1），
+不是 ROS 话题；两者的 domain/网卡必须一致。原理、真机切换与通信兼容见
+[../hardwares/README.md](../hardwares/README.md)。
+
+## 7. 下一步
+
+- 硬件/接口/MuJoCo ↔ 真机兼容：[../hardwares/README.md](../hardwares/README.md)
+- 状态机与图：[state_machine/README.md](state_machine/README.md)
+- 构建、测试与当前验证：[build_test.md](build_test.md)、
+  [validation/v0.0.6/README.md](validation/v0.0.6/README.md)
+- 常见问题：[troubleshooting.md](troubleshooting.md)
