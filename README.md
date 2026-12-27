@@ -1,5 +1,7 @@
 # Quadruped ROS2 Control
 
+> **智能体接手**：先看 [`AGENTS.md`](AGENTS.md)（工程入口、构建/测试、当前状态机约束、协作/评审约定；[`AGENT.md`](AGENT.md) 为同名入口）。
+
 > **状态机与流程图（Excalidraw 风格，v0.0.6 当前设计）**：
 > [`docs/state_machine/README.md`](docs/state_machine/README.md) — **3 状态（PASSIVE / FIXEDDOWN / RL，无 FIXEDSTAND）**、
 > RL 内部 `stand_up → locomotion` phase、StandUp Action、自动摔倒恢复、rqt/Action 时序，以及可编辑的
