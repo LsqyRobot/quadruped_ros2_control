@@ -97,6 +97,10 @@ RL 控制器 FSM **只有 `PASSIVE` / `FIXEDDOWN` / `RL`**，没有 `FIXEDSTAND`
   （`.images/` 机器人图、模型纹理、description 文档图）保留。
 - 用户会逐项看设计文档与图；图保持 Excalidraw 风格、可编辑（`.excalidraw` + PNG + builder），
   不要只留 PNG 或 mermaid 截图。
+- **C++ 代码风格**：用户偏好 Google 风格并以自己的 `~/.clang-format` 为准（Google 基础、
+  IndentWidth 4、ColumnLimit 200、按文件推导指针风格等）；用户 Vim 保存时会自动格式化。
+  新写/改动的 C++ 文件提交前先跑 `clang-format --style=file -i <files>`，不要写回旧版风格，
+  否则用户保存时会产生格式 diff。纯格式改动单独提交并说明。Python/README 沿用现有约定。
 
 ## 4. 构建 / 运行 / 测试
 
