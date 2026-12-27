@@ -523,7 +523,8 @@ def test_ps5_control_contract():
     """
     node_path = REPO_ROOT / 'scripts' / 'tools' / 'ps5_control_node.py'
     bridge_path = REPO_ROOT / 'scripts' / 'ps5_bridge_windows.py'
-    doc_path = REPO_ROOT / 'docs' / 'ps5_control.md'
+    doc_path = REPO_ROOT / 'docs' / 'joystick' / 'ps5_joystick_contol.md'
+    assert (REPO_ROOT / 'docs' / 'joystick' / 'README.md').is_file()
     assert node_path.is_file() and bridge_path.is_file() and doc_path.is_file()
     assert (REPO_ROOT / 'scripts' / 'run_ps5_control.sh').is_file()
     assert (REPO_ROOT / 'scripts' / 'run_ps5_bridge_windows.cmd').is_file()
@@ -581,8 +582,8 @@ def test_ps5_control_contract():
     ):
         assert needle in bridge, f'PS5 bridge missing: {needle}'
 
-    assert 'docs/ps5_control.md' in (REPO_ROOT / 'commands' / 'README.md').read_text()
-    assert 'docs/ps5_control.md' in (REPO_ROOT / 'README.md').read_text()
+    assert 'docs/joystick/ps5_joystick_contol.md' in (REPO_ROOT / 'commands' / 'README.md').read_text()
+    assert 'docs/joystick/ps5_joystick_contol.md' in (REPO_ROOT / 'README.md').read_text()
 
 
 # ---------------------------------------------------------------------------

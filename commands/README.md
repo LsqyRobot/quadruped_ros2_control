@@ -13,7 +13,7 @@
 | [keyboard_input](keyboard_input/README.md) | guide 键盘节点：发 `/control_input`；**只用于 guide，RL 不使用** |
 | [joystick_input](joystick_input/README.md) | 手柄输入节点（通用 `/control_input`；当前未验收） |
 | [unitree_joystick_input](unitree_joystick_input/README.md) | Unitree 无线遥控器 → ROS；当前未验收 |
-| [PS5 DualSense 手柄](../docs/ps5_control.md) | 一键 `bash scripts/run_ps5_joystick.sh`；**L2+X 状态相关**：PASSIVE/FIXEDDOWN→StandUp，RL→FIXEDDOWN 趴下；摇杆 vx/vy/rz |
+| [PS5 DualSense 手柄（joystick）](../docs/joystick/ps5_joystick_contol.md) | 一键 `bash scripts/run_ps5_joystick.sh`；**L2+X 状态相关**：PASSIVE/FIXEDDOWN→StandUp，RL→FIXEDDOWN 趴下；摇杆 vx/vy/rz |
 
 ## 统一输入消息：`/control_input`
 
@@ -93,7 +93,7 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
 
 电脑上插着 PS5 DualSense（Windows USB `VID_054C&PID_0CE6`）；WSL2 看不到它的 `/dev/input`，
 所以走 **Windows HID 桥 → UDP → WSL ROS2 node**。完整说明见
-[docs/ps5_control.md](../docs/ps5_control.md)。
+[docs/joystick/ps5_joystick_contol.md](../docs/joystick/ps5_joystick_contol.md)。
 
 ```text
 左摇杆 上/下 -> vx 前后      左摇杆 左/右 -> vy 左右
@@ -116,7 +116,7 @@ deadzone 0.25、vx/vy/rz 最大 0.60/0.40/0.60；松开摇杆或 UDP 超时 0.35
 L2+X 是边沿触发（按住不重复发），摇杆映射直接使用标准 body 帧（vx/vy/rz）并发布统一
 `Header+command+Twist`。L2+X 是**状态相关**的站立/趴下键（node 订阅 `fsm_state`/`rl_phase`；
 PASSIVE/FIXEDDOWN→StandUp、RL→FIXEDDOWN；状态未到会 ignore+warning；FIXEDDOWN 也算趴下态，
-再按会起立）。详见 docs/ps5_control.md。
+再按会起立）。详见 docs/joystick/ps5_joystick_contol.md。
 
 ## 反馈与状态话题（输出/观测）
 

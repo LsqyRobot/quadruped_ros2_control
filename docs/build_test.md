@@ -178,7 +178,7 @@ python3 scripts/cpu_monitor.py --duration 30
   L2+O=PASSIVE (command1)；L2+Square=FIXEDDOWN (command2)；L2+Triangle=cancel StandUp；UDP 0.35 s
   超时/松杆清零 twist。**一键 `bash scripts/run_ps5_joystick.sh`**（自动起 RL 栈+Windows 桥+node，
   Ctrl+C 清理；flags `--no-stack/--no-bridge/--rviz/--port`），实测启动/清理成功（WSL + Windows
-  bridge python 均无残留）。详见 [../docs/ps5_control.md](../docs/ps5_control.md)。
+  bridge python 均无残留）。详见 [../docs/joystick/ps5_joystick_contol.md](../docs/joystick/ps5_joystick_contol.md)。
 - 验证：Windows HID 打开/空闲读取 + UDP 到 WSL node 实连通过；MuJoCo RL 栈上用同格式 UDP
   合成按键：PASSIVE L2+X → StandUp success → RL locomotion；RL L2+X → FIXEDDOWN；FIXEDDOWN
   L2+X → 再次 StandUp success → RL locomotion；ly=1（vx=0.6）4 s dx≈1.09 m，z≈0.406；L2+O →

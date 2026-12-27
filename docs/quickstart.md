@@ -97,7 +97,7 @@ StandUp Action 站立（同绿色按钮）；RL（站立/行走/stand_up）时�
 → 重新起立（node 订阅 `fsm_state`/`rl_phase` 判断状态；状态未到会忽略并 warning）。
 L2+O=PASSIVE、L2+Square=FIXEDDOWN、L2+Triangle=取消站立；左摇杆=vx/vy、右摇杆 X=rz（标准
 body 帧），松开/断联清零 twist。日志在 `build/ps5_joystick/`；手动分步方式、参数与排错见
-[ps5_control.md](ps5_control.md)。
+[ps5_joystick_contol.md](joystick/ps5_joystick_contol.md)。
 
 Action 名称/字段、各状态路由、cancel/command 覆盖、gate 门限见
 [state_machine/README.md](state_machine/README.md)。

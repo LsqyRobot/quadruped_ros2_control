@@ -219,7 +219,7 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `hardwares/hardware_unitree_sdk2/{include/.../HardwareUnitreeG1.h,src/HardwareUnitreeG1.cpp}` | G1 `HardwareUnitreeG1`：`unitree_hg` 29 关节+IMU、PASSIVE 默认 kd=1、CRC、按名映射 |
 | `scripts/run_g1_passive.sh` | G1 passive 一键启动（自动选 default-route 网卡并导出 `G1_DDS_INTERFACE`） |
 | `scripts/ps5_bridge_windows.py` · `scripts/run_ps5_bridge_windows.cmd` | Windows 侧 PS5 DualSense HID → UDP 桥（纯 ctypes，无第三方包） |
-| `scripts/tools/ps5_control_node.py` · `scripts/run_ps5_control.sh` | WSL 侧 UDP → 统一 `/control_input` + StandUp Action；L2+X 状态相关站立/趴下（订阅 `fsm_state`/`rl_phase`）；`docs/ps5_control.md` |
+| `scripts/tools/ps5_control_node.py` · `scripts/run_ps5_control.sh` | WSL 侧 UDP → 统一 `/control_input` + StandUp Action；L2+X 状态相关站立/趴下（订阅 `fsm_state`/`rl_phase`）；`docs/joystick/ps5_joystick_contol.md` |
 | `scripts/run_ps5_joystick.sh` | **PS5 一键启动**：自动检测/起 Go2 RL 栈 → Windows HID bridge（WSL interop）→ WSL node；Ctrl+C 清理；`--no-stack/--no-bridge/--rviz/--port` |
 | `commands/README.md` | 输入/状态话题总览；`commands/control_input_msgs/` = `msg/Inputs.msg` + `action/StandUp.action` |
 | `docs/README.md` | 分类文档总索引；`docs/{quickstart,architecture,build_test,troubleshooting,webots}.md` 为对应主题详情 |
@@ -274,7 +274,7 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   (command1)；L2+Square=FIXEDDOWN (command2)；L2+Triangle=cancel StandUp；左摇杆 vx/vy、右摇杆
   X=rz（标准 body 帧；deadzone 0.25；UDP 超时 0.35 s 零 twist）。一键
   `bash scripts/run_ps5_joystick.sh`（可 `--no-stack`/`--no-bridge`/`--rviz`）；
-  详见 [docs/ps5_control.md](docs/ps5_control.md)。未实测物理按键（bridge
+  详见 [docs/joystick/ps5_joystick_contol.md](docs/joystick/ps5_joystick_contol.md)。未实测物理按键（bridge
   空闲 HID + 合成 UDP 全流程已测）、未测蓝牙/USB 外其它模式。
 - **统一 `/control_input`（v0.0.8）**：`Inputs.msg = std_msgs/Header header + uint8 command +
   geometry_msgs/Twist twist`。标准 body frame：linear.x=vx 前后（+前进）、linear.y=vy 左右
