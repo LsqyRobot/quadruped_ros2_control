@@ -84,7 +84,7 @@ bash scripts/run_rqt_control.sh
 ## 说明与限制
 
 - `FIXEDSTAND` 已在 v0.0.6 从 RL controller 删除；`docs/state_machine/README.md` 是当前
-  状态机与流程图唯一权威说明（旧 v0.0.5 验证记录已移至 git 历史 `06b0906`，别按旧 4 状态设计理解）。
+  状态机与流程图唯一权威说明。
 - StandUp Action 没有超时/自动失败重试：`auto_stand_to_rl: false` 或门限长期不满足时
   goal 会一直处于 stand_up；请显式 cancel 或发 command 1/2（会 abort goal）。
 - rqt 无自动化测试；本页仅用 WSLg + Qt 5.15 的 rqt_gui 实测过。

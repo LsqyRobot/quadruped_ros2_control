@@ -1,12 +1,12 @@
 # RL Quadruped Controller
 
 Unitree Go2 的 RL 控制器插件（`rl_quadruped_controller/LeggedGymController`），由
-`controller_manager` 加载。**v0.0.6 当前设计：3 状态 FSM（`PASSIVE / FIXEDDOWN / RL`，无
+`controller_manager` 加载。**当前设计：3 状态 FSM（`PASSIVE / FIXEDDOWN / RL`，无
 `FIXEDSTAND`）+ `RL` 内部 `stand_up → locomotion` 两个 phase + StandUp Action。**
 
 - `robot_control.yaml` 的 `policy_models.<slot>` 声明策略：
   `rl=himloco`（**主运动模型**；之后可换 folder，FSM 不变）、`stand=stand_up`（模型站立
-  getup，仅用于 RL 的 `stand_up` phase）、`down` 未配置（FIXEDDOWN 仍走旧 PD）。
+  getup，仅用于 RL 的 `stand_up` phase）、`down` 未配置（FIXEDDOWN 用 PD 轨迹）。
 - Controller 初始化时一次性加载所有配置的模型（Torch/ONNX/MNN 都通过统一的
   `rl_inference::InferenceBackend` 纯虚接口），加载失败直接使 `on_configure` 报错；
   **策略切换在初始化后不重载**。
@@ -17,17 +17,15 @@ Unitree Go2 的 RL 控制器插件（`rl_quadruped_controller/LeggedGymControlle
 - 摔倒恢复：`RL locomotion` 检测到摔倒 → `PASSIVE` 阻尼 → `RL stand_up` → 自动
   `RL locomotion`；command 1/2 仍可手动覆盖。
 - 模型清单的 `joint_order` 负责不同训练工程的 action/dof 观测索引顺序映射；
-- **旧 Kalman Estimator / KDL robot model / LowPassFilter 已删除**；RL 不再加载 URDF/
-  质量/惯量/运动学信息。
+- **RL 不加载 URDF/质量/惯量/运动学信息**；无 Kalman Estimator / KDL robot model /
+  LowPassFilter。
 
 > **状态机、完整 command 表、StandUp Action 路径、精确门限与 Excalidraw 流程图**：
 > [`docs/state_machine/README.md`](../../docs/state_machine/README.md)。
 > 本文下面只保留实现与运行细节；两边如有冲突，以代码 + 该状态机文档为准并同步修正。
 >
-> v0.0.3 的 500 Hz 本体观测队列、50 Hz sampler/inference、100 帧队列与纯虚后端抽象保留；
-> 详见 [`libraries/rl_inference`](../../libraries/rl_inference/README.md)。
-> v0.0.5 的 4 状态（含 FIXEDSTAND）设计已被 v0.0.6 取代；旧 v0.0.3 / v0.0.5 验证记录已从
-> 工作树移除，完整内容可从 git 历史 `06b0906` 找回（不要按旧记录理解当前设计）。
+> 500 Hz 本体观测队列、50 Hz sampler/inference、100 帧队列与纯虚后端抽象见
+> [`libraries/rl_inference`](../../libraries/rl_inference/README.md)。
 
 ## 目录结构（头文件全部在 include/）
 
@@ -70,9 +68,9 @@ controller_manager update @ 500 Hz
   -> command_mutex_ 保护 shared CommandState -> controller 线程 setCommand()
 ```
 
-- FSM 状态切换 = 策略切换：`StateRL` 构造时固定绑定 `rl` 槽；若配置了 `stand`/`down` 槽，
-  `FixedStand`/`FixedDown` 构造为 `PolicyState` 并绑定对应槽（否则用旧 PD `StateFixedStand`/
-  `StateFixedDown`）。没有运行时模型切换 topic、pending 队列或热加载路径。
+- 策略绑定：`StateRL` 内部 `stand_up` 绑定 `stand` 槽、`locomotion` 绑定 `rl` 槽；`FIXEDDOWN`
+  默认用 `StateFixedDown` PD 轨迹（若配置 `down` 槽则用 `PolicyState(DOWN)`）。没有运行时模型
+  切换 topic、pending 队列或热加载路径。
 - `last_action`、`actions` 观测、`rl_kp/rl_kd`、clip 动作、hip 索引、`default_dof_pos`、
   `torque_limits` 都按模型清单的 `joint_order` 解释；观测 `dof_pos`/`dof_vel` 也按
   `joint_order` 从机器人状态重排。`commands` 3 维与 `gravity_vec` 3 维不受 joint order 影响。
@@ -108,7 +106,7 @@ descriptions/unitree/<robot>_description/
   `pytorch` 目录对应 backend 名 `torch`（`torch` 是 `pytorch` 的别名）。manager 在启动时
   解析 `<robot_pkg>/config/<type>/<folder>`，加载该目录里的 `config.yaml` 和权重文件；
   运行期间不提供类型/模型切换或重载，改完配置需要重新启动/重配置 controller。
-  （兼容旧布局：`config/<folder>/` 扁平目录仍可作为 fallback。）
+  （兼容扁平布局：`config/<folder>/` 仍可作为 fallback。）
 - 加一个训练结果：按需要把模型和 `config.yaml` 放到 `config/onnx/<model_folder>/`（默认类型；
   若要支持其它类型也放 `config/pytorch/<model_folder>/` / `config/mnn/<model_folder>/`），
   然后在该包的 `robot_control.yaml` 里加 `policy_models.<slot>.folder: "<model_folder>"`。
@@ -145,14 +143,14 @@ descriptions/unitree/<robot>_description/
 | `history_order` | 否 | 缺省 `time`（整帧历史，himloco）；`term` = IsaacLab `history_order=term`（每 term 历史连续；getup） |
 | `controller_joint_order` | 否 | 控制器默认关节顺序（当前 Go2: FL, FR, RL, RR 按腿）；缺省=robot_control `joints`，校验为关节名的排列 |
 | `auto_stand_to_rl` / `stand_complete_*` | 否 | STAND→RL 自动交接（getup 用）：gravity z 阈值、默认姿态平均误差阈值、持续时间；缺省关闭 |
-| `clip_obs`、`lin_vel_scale`、`ang_vel_scale`、`dof_pos_scale`、`dof_vel_scale` | 是 | 观测缩放；`commands_scale` 保持 v0.0.2 语义 `[lin, lin, ang]` |
+| `clip_obs`、`lin_vel_scale`、`ang_vel_scale`、`dof_pos_scale`、`dof_vel_scale` | 是 | 观测缩放；`commands_scale` 语义 `[lin, lin, ang]` |
 | `num_observations`、`num_of_dofs` | 是 | 前者须等于 `observations` 列表逐帧宽度；后者必须 12 |
 | `framework`、`decimation` | 否 | 元数据；`torque_limits` 可选解析/校验（12 值），当前尚未消费 |
 
 - 所有 per-joint 数组（clip、kp/kd、default pos、hip indices 等）**按 `joint_order` 模型顺序**书写；
   `StateRL` 用 `model_to_robot`/`robot_to_model` 做观测/动作映射。
 - 当前 himloco / legged_gym 的 `joint_order` 为 FL, FR, RL, RR；**robot_lab 为 FR, FL, RR, RL**
-  （旧 gazebo.yaml 的 RL joints 顺序），并补 `default_dof_pos` hips=0.0。
+  （gazebo.yaml 的 RL joints 顺序），并补 `default_dof_pos` hips=0.0。
 - 一个 `joint_order` 同时描述 action 与 dof 观测顺序；若某个工程二者顺序不同，需要后续拆字段。
 
 ## `robot_control.yaml`: FSM 槽位与一次性加载
@@ -173,20 +171,20 @@ rl_quadruped_controller:
         folder: "stand_up"
         # config.yaml: 42×5 term-major 历史、按关节类型分组的 joint_order、
         # action_scale=0.5 / EMA α=0.6、auto_stand_to_rl=true...
-      # down 未配置：暂无趴下策略，FixedDown 保留旧 PD；如提供模型可加：
+      # down 未配置：暂无趴下策略，FIXEDDOWN 用 PD 轨迹；如提供模型可加：
       # down:
       #   folder: "down_policy"
     update_rate: 500
     observation_rate_hz: 500.0
     inference_rate_hz: 50.0
     observation_queue_size: 100
-    # RL 摔倒恢复：受阻 -> PASSIVE 阻尼 -> FIXEDSTAND(stand_up) -> RL
+    # RL 摔倒恢复：RL locomotion -> PASSIVE 阻尼 -> RL stand_up -> RL locomotion
     fall_recovery:
       enabled: true
       gravity_z_threshold: -0.5   # projected gravity z > 此值视为倒（直立=-1）
       hold_seconds: 0.4
       damping_seconds: 0.6
-    inference_backend: "onnx"    # 全局推理类型（v0.0.5 起默认 onnx）；仅初始化时生效
+    inference_backend: "onnx"    # 全局推理类型（默认 onnx）；仅初始化时生效
     inference_model: ""          # 没有 per-slot/模型覆盖时的默认文件；空=自动
 ```
 
@@ -196,10 +194,10 @@ rl_quadruped_controller:
   **一次性加载所有槽位**；任一模型失败则 `on_configure` 返回 ERROR。**默认类型是 `onnx`**；
   选 `onnx`/`mnn` 时默认加载同 stem 的 `.onnx`/`.mnn`，选 `pytorch`/`torch` 时加载 `.pt`。
   backend/type 只在初始化和启动时读取一次，没有运行时切换。
-- **v0.0.6 FSM：3 状态 + RL 内部 phase**：
-  - FSM 状态只有 `PASSIVE` / `FIXEDDOWN` / `RL`。`StateFixedStand.{h,cpp}` 已删除，
-    `PolicyTransition::STAND` 与 command 3→RL 路径已删除；`FSMStateName::FIXEDSTAND`
-    仅留给独立 guide 控制器。**RL controller 不构造、不返回、不发布 `fixed stand`。**
+- **FSM：3 状态 + RL 内部 phase**：
+  - FSM 状态只有 `PASSIVE` / `FIXEDDOWN` / `RL`。RL 包没有 `StateFixedStand.{h,cpp}`，
+    没有 `PolicyTransition::STAND` 与 command 3→RL 路径；`FSMStateName::FIXEDSTAND`
+    只属于独立 guide 控制器。**RL controller 不构造、不返回、不发布 `fixed stand`。**
   - `PolicyTransition`：`RL` → 1→PASSIVE、2→FIXEDDOWN、默认 RL；`DOWN` → 1→PASSIVE、
     默认 FIXEDDOWN；`STAND_UP` 是内部 phase（`policyCommandTarget(STAND_UP, …)` 只返回 RL，
     不会被 FSM 使用）。
@@ -209,11 +207,11 @@ rl_quadruped_controller:
     `stand_up` 与 `locomotion` 各有一个 `PolicyState` runner（各自 500 Hz 观测 / 50 Hz
     inference / 100 帧队列）；切换 phase 时不发生 FSM 转移，进入 stand_up 时清 command 与
     lx/ly/rx，locomotion 以零速度起步。
-  - `FIXEDDOWN`：默认旧 PD（无 `down` 槽；tanh 1.2 s 插值 → `down_pos`，1.8 s dwell 后才
+  - `FIXEDDOWN`：默认 PD 轨迹（无 `down` 槽；tanh 1.2 s 插值 → `down_pos`，1.8 s dwell 后才
     接受切换）。dwell 后只有 `command 1 → PASSIVE`，`0/2/3` 保持 FIXEDDOWN（command 2 不再
     去站立）；进入时清 command=0。若配置 `down` 槽，走 `PolicyState(DOWN)`，command 映射相同。
   - `PASSIVE`：kp=0 / kd=1 阻尼；进入清 command=0；只有 `command 2 → FIXEDDOWN`。
-  - `command 3` 现在在所有状态都不触发切换；旧 `2→2→3` 流程作废。
+  - `command 3` 在所有状态都不触发切换；`2→2→3` 流程不适用。
 - **StandUp Action（v0.0.6）**：`/rl_quadruped_controller/stand_up`，
   `control_input_msgs/action/StandUp`（空 Goal；feedback：`phase` waiting_down/damping/stand_up、
   `fsm_state`、`elapsed_sec`、`projected_gravity_z`、`joint_error`；result：`success` + `message`；
@@ -255,13 +253,13 @@ rl_quadruped_controller:
   **没有 FIXEDSTAND、没有 Action goal/Result**（自动恢复直接用 fsm_state/rl_phase/日志观察）。
   无 base height/足端接触；仅姿态+时间；跳跃/爬楼可能误触；无失败重试/超时；真实物理摔倒
   未系统验收（强制阈值 −1.5 的环测试 + 一次误触发观察）。
-- **v0.0.6 边界**：`stand` 槽成为进入 RL / StandUp Action / 摔倒恢复的必要条件；没有
-  `stand` 槽的旧配置下 action server 不启动、RL 不可达（向后兼容未做）。`down` 仍无模型；
+- **边界**：`stand` 槽是进入 RL / StandUp Action / 摔倒恢复的必要条件；没有
+  `stand` 槽的配置下 action server 不启动、RL 不可达（未做兼容 fallback）。`down` 仍无模型；
   `lin_vel` 无来源；无运行期模型热切换；其他 robot 描述包需补 `stand` 槽。
-- 旧配置兼容：若没有 `policy_models.rl.folder` 而存在旧 `model_folder`，controller 会把它当作
-  `rl` 槽并打 warning（gazebo.yaml 等旧文件适用）。新配置请用 `policy_models`。
+- `model_folder` 兼容：若没有 `policy_models.rl.folder` 而有 `model_folder`，controller 会把它
+  当作 `rl` 槽并打 warning；新配置请用 `policy_models`。
 - 没有运行时模型切换 topic / pending / preload 接口；所有需要的模型在启动时已加载到内存。
-- **默认 ONNX**：v0.0.5 起 `inference_backend: "onnx"` 为默认值（`robot_control.yaml` 与
+- **默认 ONNX**：`inference_backend: "onnx"` 为默认值（`robot_control.yaml` 与
   `RlQuadrupedController`/`PolicyModelConfig`/`RLModelManager` 的代码默认值均为 `onnx`）。
   `himloco`/`legged_gym`/`robot_lab` 的当前 `.pt` 已转换到 `config/onnx/<model>/`（opset 17，
   `observations` → `actions`），原 `.pt` 放在 `config/pytorch/<model>/`，`himloco.mnn` 在
@@ -283,7 +281,7 @@ rl_quadruped_controller:
 | 成员 | 说明 |
 |---|---|
 | `RLModelManager(root, joints, fallback_pos, slots, defaults...)` | 构造时 **eager load 全部 `slots`**；失败抛出带 slot/folder 的错误 |
-| `availableModels()` | 扫描 `config/{onnx,pytorch,mnn}/`（及旧扁平目录）下含 `config.yaml` 的模型目录 |
+| `availableModels()` | 扫描 `config/{onnx,pytorch,mnn}/`（及扁平目录）下含 `config.yaml` 的模型目录 |
 | `slots()` | 已配置的 FSM 槽名（如 `["rl"]`） |
 | `loadedModels()` | 已加载的唯一模型 folder（启动后全部驻留） |
 | `hasSlot(slot)` | 是否配置/加载了某个 FSM 槽（controller 据此决定模型驱动或 PD fallback） |
@@ -317,7 +315,7 @@ bash scripts/run_rqt_control.sh
   Plugins → Robot Control → RL FSM Control 添加）。说明见其 README。
 - 页面：绿色 **「调用站立 StandUp Action」**（发 `/rl_quadruped_controller/stand_up` goal）、
   `阻尼 PASSIVE (command 1)`、`趴下 FIXEDDOWN (command 2)`、`停止移动 / 取消站立`、
-  RL locomotion 速度 `ly/lx/rx` 的发送/停止。**没有“进入 RL”按钮 / 没有旧的一键 command 宏。**
+  RL locomotion 速度 `ly/lx/rx` 的发送/停止。**没有“进入 RL”按钮 / 没有一键 command 宏。**
 - 状态反馈：`/rl_quadruped_controller/fsm_state`（`passive` / `fixed down` / `rl`）与
   `/rl_quadruped_controller/rl_phase`（`stand_up` / `locomotion` / 空）；on_activate +
   每次变化 + 5 Hz，`transient_local` QoS。页面状态条合并显示两者。
@@ -330,7 +328,7 @@ bash scripts/run_rqt_control.sh
 - 没有 `FIXEDSTAND`、没有 `fixed stand` 状态字符串；`command 3` 不再使用。自动摔倒恢复
   不经过 Action，但页面同样用 fsm_state/rl_phase 显示。
 
-### 随机摔倒姿态演示（v0.0.6 追加）
+### 随机摔倒姿态演示
 
 ```bash
 bash scripts/run_random_pose_demo.sh   # 生成 3 个随机摔倒姿态并逐个调用真实 StandUp Action
@@ -360,7 +358,7 @@ colcon test --packages-select rl_inference rl_quadruped_controller --event-handl
 bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契约
 ```
 
-当前验证（v0.0.6）：Build 10 packages 成功；`test_model_manager` 7 cases（stand_up 类型分组
+当前验证：Build 10 packages 成功；`test_model_manager` 7 cases（stand_up 类型分组
 joint_order/term 历史/EMA/自动交接配置断言）、`test_policy_state` **4 cases**（含
 StandUpIsInternalPhase / NoFixedStandTarget）、observation 6 cases、`rl_inference` 20 cases
 （共 7 gtest 套件/**37 cases**）；静态 17 passed；colcon 44 tests 通过。
@@ -373,14 +371,10 @@ from RL locomotion 先 0.6 s damping；cancel 回 PASSIVE 并返回 canceled；�
 通过；rqt 点击 StandUp 按钮实机成功；随机摔倒姿态演示 3/3（公开视频）+ 8 个补充 keyframe
 样本全部成功（11/11，默认门限）。完整记录：
 [`docs/validation/v0.0.6/README.md`](../../docs/validation/v0.0.6/README.md)。
-v0.0.5 的整份验证记录与演示录屏（旧 4 状态设计，历史）已从工作树移除；需要时用
-`git show 06b0906:docs/validation/v0.0.5/README.md` 或
-`git show 06b0906:docs/validation/v0.0.5/go2_getup_standup_demo.mp4` 从 git 历史找回。
-
-未验收/限制（v0.0.6）：`down` 仍为旧 PD；随机 keyframe 姿态演示 11/11 成功，但真实随机
-推倒/任意极端姿态/楼梯/慢速平稳/真机未验证；stand_up gate 只用 gravity + 默认姿态（无高度/
-足端接触）；Action 无超时/重试；`stand` 槽必需（旧配置无 stand 槽时 RL 不可达）；没有
-`FIXEDSTAND` fallback；`lin_vel` 观测/Estimator safety 不提供；无运行时 unload/reload/backend
+未验收/限制：`down` 未配置（FIXEDDOWN 用 PD 轨迹）；随机 keyframe 姿态演示 11/11 成功，
+但真实随机推倒/任意极端姿态/楼梯/慢速平稳/真机未验证；stand_up gate 只用 gravity + 默认姿态
+（无高度/足端接触）；Action 无超时/重试；`stand` 槽必需（无 stand 槽时 RL 不可达）；没有
+FIXEDSTAND fallback；`lin_vel` 观测/Estimator safety 不提供；无运行时 unload/reload/backend
 切换；其它 model_folder 转换未验证。
 完整问题/风险见 [docs/state_machine/README.md](../../docs/state_machine/README.md) §9 与
 [todo.md](../../todo.md)。

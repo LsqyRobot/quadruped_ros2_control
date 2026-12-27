@@ -1,22 +1,10 @@
-# Conan 2 for v0.0.2 external native dependencies (MuJoCo 4.2.0 + unitree_sdk2)
+# Conan 2 for external native dependencies (MuJoCo 4.2.0 + unitree_sdk2)
 
-> **历史验证记录**：下文引用的 `docs/validation/v0.0.2/...` 等历史验证目录已从工作树移除
-> （按用户要求，只保留当前 v0.0.6）；完整内容仍在 git 历史 `06b0906` 中，可用
-> `git show 06b0906:docs/validation/v0.0.2/...` 查看。索引见
-> [docs/validation/README.md](../docs/validation/README.md)。
-
-
-
-> **v0.0.4 归档清理**：`conan/evidence/*.log` 已从 git 移除并被 `.gitignore` 忽略；保留的 `*.txt` / snapshot 及本 README 作为摘要证据，日志文件名仅作历史引用。
-
-Status: **implemented, integrated as the v0.0.2 default and verified end-to-end on
-WSL2 Ubuntu 22.04 x86_64** for the two external native dependencies listed below.
-`scripts/setup_env.sh` calls `conan_install.sh`, `scripts/build.sh` consumes
-`build/conan/conan_toolchain.cmake`, and `scripts/env.sh` activates `conanrun.sh`
-automatically. After integration the full pytest suite (29/29), the 20/20 smoke
-verifier, `conan_verify.sh` and a clean `setup_env.sh` → `build.sh` rebuild all
-passed; see [Post-integration verification](#post-integration-verification-2026-12-26)
-and `docs/validation/v0.0.2/`.
+Status: **implemented and integrated as the default on WSL2 Ubuntu 22.04 x86_64**
+for the two external native dependencies listed below. `scripts/setup_env.sh` calls
+`conan_install.sh`, `scripts/build.sh` consumes `build/conan/conan_toolchain.cmake`,
+and `scripts/env.sh` activates `conanrun.sh` automatically. Current verification
+summary: [docs/validation/v0.0.6/README.md](../docs/validation/v0.0.6/README.md).
 
 ## 1. Verdict
 
@@ -26,7 +14,7 @@ and `docs/validation/v0.0.2/`.
 | Recommended boundary | **Native external C++ SDKs only**: `mujoco/4.2.0` and `unitree_sdk2/2.0.0+be1afa8` (plus bundled `libddsc.so.0`/`libddscxx.so.0`). Conan supplies `build/conan/conan_toolchain.cmake`, CMake configs, and `conanrun.sh`. |
 | What remains apt / ROS / colcon | All ROS 2 Humble packages (`rclcpp`, `rclcpp_lifecycle`, `hardware_interface`, `pluginlib`, `backward_ros`, `ament_cmake`, `ros2_control`), and unitree_mujoco's other system libraries (`Boost.ProgramOptions`, `glfw`, `yaml-cpp`, `fmt`, X11/OpenGL headers, `python3.10-venv`). `colcon` remains the workspace build system; ROS 2 packages are still built with ament. `unitree_mujoco` remains an external pinned source tree (commit `ace9423`) built against the Conan packages — it is **not** a Conan recipe. |
 | Can it replace `/opt` + `ldconfig`? | **Yes for the Conan build/runtime flow** — nothing installs into `/opt` anymore, and `scripts/env.sh` sources `build/conan/conanrun.sh` instead of prepending `/opt/{unitree_robotics,mujoco}/lib`. `ldd` resolves MuJoCo 4.2.0, `libddsc.so.0` and `libddscxx.so.0` from `~/.conan2/...` (see evidence). Existing `/opt/mujoco`, `/opt/unitree_robotics` and `/usr/local` files are left untouched; they are only avoided because `env.sh` clears those two `/opt` entries from `LD_LIBRARY_PATH`. Any process that still adds `/opt/unitree_robotics/lib` **ahead of** Conan's directories would load the legacy CycloneDDS instead — see [Runtime caveats](#5-runtime-caveats-already-found). |
-| Should v0.0.2 default to Conan? | **Yes, now that `env.sh`/`build.sh`/`setup_env.sh` are integrated — but only through those scripts.** Do not mix with the old `/opt` `LD_LIBRARY_PATH` injection or a v0.0.1 build tree. The safe default sequence is `setup_env.sh` → `build.sh` → `source scripts/env.sh`. Keep `scripts/conan_env.sh` as a standalone/fallback helper for shells that did not source the updated `env.sh`. |
+| Should Conan be the default? | **Yes, through `env.sh`/`build.sh`/`setup_env.sh` only.** Do not mix with `/opt` `LD_LIBRARY_PATH` injection or a legacy build tree. The safe sequence is `setup_env.sh` → `build.sh` → `source scripts/env.sh`. `scripts/conan_env.sh` remains a standalone fallback helper. |
 | What is still open after integration | Clean-machine/CI install and a machine that never had `/opt`; hardening/gating the legacy `/opt` CMake fallbacks; Linux x86_64 only; apt versions not locked. The GUI + ROS controller E2E is now verified. See [Open gaps](#8-what-is-not-verified--open-gaps). |
 
 ## 2. What is in this directory
@@ -55,9 +43,9 @@ Helper scripts (repository `scripts/`):
 | Script | Purpose |
 |---|---|
 | `conan_install.sh` | Create/get a private Conan venv (`~/.local/venvs/conan`), `conan create` both recipes, generate/validate `conan/conan.lock`, `conan install` the consumer into `build/conan`. Idempotent. |
-| `conan_env.sh` | Optional standalone helper for shells that did not source the updated `env.sh`: adds the venv to `PATH`, sources `build/conan/conanrun.sh`, removes legacy `/opt/...` entries and pins FastDDS. v0.0.2 `env.sh` already performs this activation; sourcing both is harmless but redundant. |
+| `conan_env.sh` | Optional standalone helper for shells that did not source `env.sh`: adds the venv to `PATH`, sources `build/conan/conanrun.sh`, removes legacy `/opt/...` entries and pins FastDDS. `env.sh` already performs this activation; sourcing both is harmless but redundant. |
 | `conan_verify.sh` | Rebuild/run `conan/verify` with the Conan toolchain and assert CMakeCache/ldd point into the Conan cache, not `/opt` or `/usr/local`. |
-| `conan_colcon.sh` | Optional standalone wrapper: `colcon build` the v0.0.2 core closure with `-DCMAKE_TOOLCHAIN_FILE=…/conan_toolchain.cmake`. The canonical build is `scripts/build.sh` (also adds `-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON` and the legacy-cache guard). |
+| `conan_colcon.sh` | Optional standalone wrapper: `colcon build` the core closure with `-DCMAKE_TOOLCHAIN_FILE=…/conan_toolchain.cmake`. The canonical build is `scripts/build.sh` (also adds `-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON` and the legacy-cache guard). |
 
 ## 3. Recipes and package contents
 
@@ -296,7 +284,7 @@ to disable), adds the conan venv to `PATH`, and defaults
 `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`. Tested under `set -u` and after
 `scripts/env.sh` (`evidence/conan_env_order_test.txt`).
 
-## 7. Integration with v0.0.2 scripts and CMake
+## 7. Integration with build scripts and CMake
 
 **No changes to any `CMakeLists.txt` are required.** That is a result, not a
 shortcut: the recipes deliberately reproduce the existing target names and the
@@ -320,7 +308,7 @@ Conan toolchain prepends the generator folder to `CMAKE_PREFIX_PATH`.
 Optional hardening (not applied here; not required for Conan to work):
 1. Forbid accidental legacy fallback in `hardwares/hardware_unitree_sdk2`:
    gate the `/opt/unitree_robotics` block on a new option that defaults OFF, or
-   delete it in v0.0.2 (only use `/opt` in a separate legacy checkout). The Conan
+   delete it (only use `/opt` in a separate legacy checkout). The Conan
    config still wins when both exist; this is purely fail-closed.
 2. In `unitree_mujoco/simulate/CMakeLists.txt`, guard
    `list(APPEND CMAKE_PREFIX_PATH "/opt/unitree_robotics/lib/cmake")` with
@@ -337,38 +325,25 @@ Suggested/adopted wiring (for reference):
 - `build.sh`: `colcon build ... --cmake-args -DCMAKE_TOOLCHAIN_FILE=... -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON`.
 - `env.sh`: remove the old `/opt/{unitree_robotics,mujoco}/lib` `LD_LIBRARY_PATH`
   loop; source `build/conan/conanrun.sh` and strip legacy `/opt` entries by default.
-  The lead has implemented these in this branch; `conan_env.sh` mirrors them for
+  `env.sh` implements these; `conan_env.sh` mirrors them for
   shells that bypass the updated `env.sh`.
 
-### Post-integration verification (2026-12-26)
+### Verification
 
-After the exploratory work above, the lead integrated the Conan flow into
-`scripts/env.sh`, `scripts/build.sh` and `scripts/setup_env.sh` and re-ran the real
-v0.0.2 flow from the repository root:
-
-| Check | Result |
-|---|---|
-| `bash scripts/setup_env.sh` → `bash scripts/build.sh` (after clearing `build/install/log`) | **PASS**: `conan create` + lock install + unitree_mujoco + 6 colcon packages built with the Conan toolchain |
-| `bash scripts/run_tests.sh` (full pytest) | **29 passed** (17 static/contract + 12 MuJoCo 4.2.0 integration; runtime ~4 min 06 s); see `docs/validation/v0.0.2/README.md` |
-| `bash scripts/verify_mujoco_sim.sh` | **20 / 20 PASS**, 33.4 s; see `docs/validation/v0.0.2/verify_summary.json` |
-| `bash scripts/conan_verify.sh` | **PASS** (CMakeCache → `build/conan`, ldd → `~/.conan2`, runtime 4.2.0 + `ChannelFactory` on `lo`); see `docs/validation/v0.0.2/README.md` |
-| `source scripts/env.sh` in bash and zsh | **PASS**: `ctypes.CDLL('libmujoco.so').mj_versionString() == 4.2.0`, `/opt` entries removed from `LD_LIBRARY_PATH` |
-| Runtime linkage | `libmujoco.so.4.2.0`, `libddsc.so.0`, `libddscxx.so.0` resolve to `~/.conan2/p/b/...`; see `docs/validation/v0.0.2/runtime_linkage.txt` |
-
-The integration also added the deterministic TROTTING start fix and per-direction
-test stack restarts needed for repeatable integration tests; see the root
-`README.md`, `tests/README.md` and `todo.md` for the remaining stability caveats.
-The `scripts/conan_env.sh` helper is now optional; the default path is just
-`source scripts/env.sh`.
+- `bash scripts/setup_env.sh` → `bash scripts/build.sh` rebuilds the workspace using the
+  Conan toolchain; `bash scripts/conan_verify.sh` checks CMake cache paths, `ldd`/`dladdr`
+  linkage to `~/.conan2`, MuJoCo 4.2.0 runtime and the unitree SDK linkage.
+- `source scripts/env.sh` in bash and zsh should run `ctypes.CDLL('libmujoco.so').
+  mj_versionString() == 4.2.0` and remove `/opt` entries from `LD_LIBRARY_PATH`.
+- Current version summary: Build 10 packages; colcon 44 tests; static 17; RL probe/rqt/
+  random-pose demo — see [docs/validation/v0.0.6/README.md](../docs/validation/v0.0.6/README.md).
+  The full guide pytest suite (29 items) was not rerun in v0.0.6.
 
 ## 8. What is not verified / open gaps
 
-- **Full GUI + ROS 2 controller end-to-end with Conan-built binaries: VERIFIED
-  after integration** (2026-12-26): clean `build/install/log` → `setup_env.sh` →
-  `build.sh` → full pytest 29/29 (including all FSM modes, both trot directions,
-  real keyboard and `ldd`/version checks) + smoke verifier 20/20 + `conan_verify`.
-  Raw evidence is in `docs/validation/v0.0.2/`; per-direction logs are under
-  `build/test_v002/` when regenerated.
+- **GUI + ROS 2 controller end-to-end with Conan-built binaries**: verified through
+  `setup_env.sh` → `build.sh` → tests/probe/rqt; current summary in
+  [docs/validation/v0.0.6/README.md](../docs/validation/v0.0.6/README.md).
 - **Fresh machine/CI**: a clean `CONAN_HOME` and fresh workspace copy were tested
   (remote GitHub download + lock + verify). `setup_env.sh` as a whole was re-run
   successfully after integration on this machine (apt already satisfied, clean

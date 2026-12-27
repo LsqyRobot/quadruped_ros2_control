@@ -1,279 +1,64 @@
 Quadruped ROS2 Control — Version Notes
 ======================================
 
-当前版本: v0.0.6（进行中：3 状态 FSM + StandUp Action；无 FIXEDSTAND）
-上一版本: v0.0.5（已合并到 main@5513e48）
-基线: main@5513e48（v0.0.5 已合并）
+当前版本: v0.0.6
 日期: 2026-12-27
 验证环境: WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 + Conan 2.36.0 + libtorch 2.5.0 / ONNX Runtime 1.18.1 / MNN 3.0.0
 
-v0.0.6 本轮新增
+v0.0.6
 ----------------
-- **RL 控制器 FSM 改为 3 状态：`PASSIVE / FIXEDDOWN / RL`**（按用户要求删除
-  `FIXEDSTAND`）：删除 `StateFixedStand.{h,cpp}`、`PolicyTransition::STAND`、RL 的
-  command 3→RL 路径与所有 FIXEDSTAND 转移；`FIXEDDOWN` dwell 后只认 `command 1→PASSIVE`
-  （command 2 不再站立）；command 3 不再使用；`FSMStateName::FIXEDSTAND` 只留给 guide 旧 FSM。
-- **RL 改为复合状态 `StateRL`**：内部 phase `stand_up`（policy slot `stand` = stand_up ONNX）
+- **RL 控制器 FSM：3 状态 `PASSIVE / FIXEDDOWN / RL`**，没有 `FIXEDSTAND`；
+  `StateFixedStand.{h,cpp}`、`PolicyTransition::STAND`、RL 的 command 3→RL 路径均不存在。
+  `FIXEDDOWN` dwell 后只认 `command 1→PASSIVE`（command 2 不站立）；command 3 不使用。
+  `FSMStateName::FIXEDSTAND` 只属于独立 guide 控制器。
+- **RL 为复合状态 `StateRL`**：内部 phase `stand_up`（slot `stand` = stand_up ONNX）→ 稳定后
   自动切 `locomotion`（slot `rl` = 主运动模型，当前 himloco；换 `policy_models.rl.folder`
   即换模型，FSM 不变）。`fsm_state` 只有 passive/fixed down/rl；新增
   `/rl_quadruped_controller/rl_phase`（stand_up / locomotion，切换+5Hz，transient_local）。
-  stand_up phase 最短 1.8 s + gate（gz≤−0.90、mean|q−q0|≤0.35、持续 0.30 s）→ 自动切换
+  stand_up phase 最短 1.8 s + gate（gz ≤ −0.90、mean|q−q0| ≤ 0.35、持续 0.30 s）→ 自动切换
   （实测 1.80 s）。无 FSM dwell；`FIXEDDOWN` 1.8 s dwell 保留，StandUp Action 也等它。
-- **新增 StandUp Action**：`commands/control_input_msgs/action/StandUp.action`，
-  action `/rl_quadruped_controller/stand_up`（空 Goal；feedback waiting_down/damping/stand_up、
-  fsm_state、elapsed、gz、joint_error；result success/message；cancel 支持；约 10 Hz）。
+- **StandUp Action**：`commands/control_input_msgs/action/StandUp.action`，
+  `/rl_quadruped_controller/stand_up`（空 Goal；feedback：phase waiting_down/damping/stand_up、
+  fsm_state、elapsed、gz、joint_error；result：success/message；支持 cancel；约 10 Hz）。
   按当前状态路由：FIXEDDOWN→等 dwell→RL stand_up；PASSIVE(无 pending)→先 FIXEDDOWN→dwell
   →RL stand_up（安全路线）；PASSIVE(pending)→接续阻尼；RL locomotion→PASSIVE 阻尼 0.6 s
-  →RL stand_up；RL stand_up→reject/abort。cancel→PASSIVE；command 1/2 可 abort 覆盖；
+  →RL stand_up；RL stand_up→reject/abort。cancel→PASSIVE；command 1/2 可 abort/覆盖；
   success 仅在 stand_up 稳定并已自动切 locomotion（主模型）时返回。Action 无超时/重试。
-- **摔倒恢复改为无 FIXEDSTAND**：RL locomotion 中 gz>−0.5 连续 0.4 s（command≠1/2，无
-  action goal）→ PASSIVE 阻尼 0.6 s → RL stand_up → 自动 RL locomotion；与 Action 共用
-  stand_up→locomotion；不创建 goal/result。强制阈值 −1.5 环测试通过；另一次误从 PASSIVE
-  直接 getup 造成真实 Sim 倒地的观察暴露了安全路线问题，随后 PASSIVE Action 改为先
-  FIXEDDOWN 并实测通过。`fall_recovery.*` 参数与值不变。
-- **rqt 页面升级为 Action 版**：绿色「调用站立 StandUp Action」发真实 goal（带 feedback/
-  result/cancel），订阅 `fsm_state` + `rl_phase`；删除旧“一键 macro”与“进入 RL”按钮；
-  保留阻尼/趴下/取消站立与 RL locomotion 速度（仅 locomotion 时启用）。MuJoCo 实机从 PASSIVE
-  点击 Action 按钮：`PASSIVE→FIXEDDOWN→RL stand_up→RL locomotion`，action success，截图
-  `docs/validation/v0.0.6/rqt_standup_action.png`。probe 重写为 Action 流程。
-- **随机摔倒站立演示（v0.0.6 追加）**：新增 `scripts/tools/gen_fallen_pose_scene.py`
-  （随机基座 roll/pitch/yaw + 位置/高度 + 12 关节角；seed `20261227 + 101·i`）、
-  `scripts/tools/random_pose_standup_demo.py` 与 `scripts/run_random_pose_demo.sh`。
-  3 个公开随机姿态（roll −73°/−158°/+106°）以 MuJoCo keyframe 0 注入，控制器在
-  `RL locomotion` 下调用同一 StandUp Action → `PASSIVE 阻尼 0.6 s → RL stand_up →
-  自动 RL locomotion`：**3/3 成功**，每次 **2.41 s**，交接 gz −0.99~−1.00、
-  mean|q−q0| 0.082–0.103 rad，成功后 2.2 s 无 Fall detected；**默认门限未放宽**。
-  另 8 个 near-down/default-tilt keyframe 补充样本也全部成功（合计 11/11 有效样本）。
-  媒体：`docs/validation/v0.0.6/go2_random_fall_standup_demo.mp4`（15 s, 960×784,
-  1.9 MB）、`go2_random_fall_standup_preview.gif`（6.6 MB）、
+- **自动摔倒恢复**：RL locomotion 中 gz > −0.5 连续 0.4 s（command≠1/2、无 action goal）→
+  PASSIVE 阻尼 0.6 s → RL stand_up → 自动 RL locomotion；与 Action 共用 stand_up→locomotion，
+  不创建 goal/result。`fall_recovery.*` 参数：enabled=true、gz=-0.5、hold=0.4 s、
+  damping=0.6 s。强制阈值 −1.5 环测试通过；真实物理摔倒未验收。
+- **rqt Action 版页面**：绿色「调用站立 StandUp Action」发真实 goal（feedback/result/cancel），
+  订阅 `fsm_state` + `rl_phase`；`阻尼`/`趴下`/`停止移动·取消站立`；RL locomotion 速度
+  ly/lx/rx（仅 locomotion 且无 pending 时启用）。没有旧一键 command 宏/“进入 RL”按钮。
+  MuJoCo 实机从 PASSIVE 点击 Action：`PASSIVE→FIXEDDOWN→RL stand_up→RL locomotion`，
+  action success，截图 `docs/validation/v0.0.6/rqt_standup_action.png`。
+- **随机摔倒站立演示**：`scripts/tools/gen_fallen_pose_scene.py`（随机基座 roll/pitch/yaw +
+  位置/高度 + 12 关节角；seed `20261227 + 101·i`）、
+  `scripts/tools/random_pose_standup_demo.py`、`scripts/run_random_pose_demo.sh`。
+  3 个公开随机姿态（roll −73°/−158°/+106°）以 MuJoCo keyframe 0 注入，在 `RL locomotion`
+  下调用同一个 StandUp Action → `PASSIVE 阻尼 0.6 s → RL stand_up → 自动 RL locomotion`：
+  **3/3 成功**，每次 **2.41 s**，交接 gz −0.99~−1.00、mean|q−q0| 0.082–0.103 rad，
+  成功后 2.2 s 无 Fall detected；默认门限未放宽。另 8 个 near-down/default-tilt keyframe
+  补充样本也全部成功（合计 11/11 有效样本）。
+  媒体：`docs/validation/v0.0.6/go2_random_fall_standup_demo.mp4`（15 s, 960×784, 1.9 MB）、
+  `go2_random_fall_standup_preview.gif`（6.6 MB）、
   `go2_random_fall_standup_contact_sheet.jpg`、`random_fall_standup_metrics.json`；
-  **根 README 顶部嵌入 GIF 预览 + MP4 链接**，state_machine §8.1 / validation §6 记录方法、
-  表格与限制。注意：是 keyframe 姿态注入，不是物理推倒；MuJoCo hinge 实际角 = qpos − ref，
-  不能用 joint `ref` 设置初始角（已踩坑，最终用 keyframe qpos + GUI `Load key`）。
-- **历史验证资料清理**：按用户要求，工作树只保留当前 v0.0.6 验证资料：删除 `docs/images/`
-  下 v0.0.1 的 4 张截图；删除 `docs/validation/v0.0.1`、`v0.0.2`、`v0.0.3`、`v0.0.5`
-  整个目录（README、日志、JSON、旧截图、录屏）；新增 `docs/validation/README.md` 索引。
-  清理前最后完整提交 `06b0906`；历史验证记录可在 git 历史找回（`git show 06b0906:...` /
-  `git archive 06b0906 docs/validation | tar -x -C /tmp`）。保留当前 v0.0.6 验证记录/媒体、
-  当前 Excalidraw/PNG 与 `.images`/模型纹理等功能资产。
-- **状态机文档 + Excalidraw 图 v0.0.6 重绘**：`docs/state_machine/README.md`（3 状态、
-  command 表、Action 路径/门限、摔倒恢复、时序、已知问题、重绘说明）+ 3 张新图
+  根 README 顶部嵌入 GIF 预览 + MP4 链接。注意：是 keyframe 姿态注入，不是物理推倒；
+  MuJoCo hinge 实际角 = qpos − ref，不能用 joint `ref` 设置初始角（最终用 keyframe qpos +
+  GUI `Load key`）。
+- **状态机文档 + Excalidraw 图**：`docs/state_machine/README.md`（3 状态、command 表、
+  Action 路径/门限、摔倒恢复、时序、已知问题、重绘说明）+ 3 张图
   `go2_rl_fsm_overview` / `go2_rl_standup_entry` / `go2_rl_standup_action`
-  （`.excalidraw` + PNG，builder 可重现；删除了旧的 fall_recovery/stand_macro 图）。
-  Root README/RL README/tests README/todo/config comments 同步；v0.0.5 验证记录标历史。
+  （`.excalidraw` + PNG，builder 可重现）。
 - **验证**：Build 10 packages；colcon 44 tests；gtest 37 cases（model_manager 7 / observation 6 /
   policy_state 4（StandUpIsInternalPhase、NoFixedStandTarget）/ rl_inference 20）；静态 17。
-  probe：`passive→fixed down→rl stand_up→rl locomotion`（无 fixed stand），500/50 Hz、300
-  次推理；Action from FIXEDDOWN（1.8 s）/ PASSIVE（约 3.7 s）/ RL locomotion（先 0.6 s damping）
-  success；cancel 回 PASSIVE；强制阈值自动摔倒循环通过；rqt 点击实测成功。完整见
-  `docs/validation/v0.0.6/README.md`。
-- **已知问题**：Action 无 timeout/retry；stand_up phase 最短 1.8 s 硬编码；`stand` 槽变为
-  必需（旧配置/其他机器人未适配）；command 3 与 FIXEDDOWN command 2 语义变化；随机摔倒
-  演示为 keyframe 注入（非真实推倒/任意极端姿态）、真实物理摔倒/楼梯/高台/真机未系统验证；
-  rqt 速度锁存无 deadman、部分按钮未逐项点测等；详见 `todo.md` 的 v0.0.6 已知问题节。
-
-v0.0.5 本轮新增（历史设计，已合并到 main@5513e48；含已删除的 FIXEDSTAND）
-----------------
-- **Go2 翻身站立（stand_up）部署**：用户训练 IsaacLab 3.1 `Go2-GetUp-Mixed` 检查点
-  `go2_getup_final.pt`（iter 1800，actor 含 210 维 obs normalizer）。导出 TorchScript
-  → `config/pytorch/stand_up/policy.pt`，转 ONNX（opset 17，input observations，max diff
-  4.8e-7）→ `config/onnx/stand_up/policy.onnx` + 两目录各自 config.yaml；默认 `stand=stand_up`，
-  `rl=himloco`。训练侧关节顺序经 `scripts/inspect_env.py` 确认为按关节类型分组
-  （4 hip→4 thigh→4 calf）；config.yaml 同时写 `controller_joint_order`（FL,FR,RL,RR 按腿）
-  和 `joint_order`（训练侧），由 PolicyModelConfig 按 joint name 双向 remap。
-- 新增模型/部署配置支持：`history_order: "term"`（IsaacLab term-major 5×42 历史，
-  `observations_history:[4,3,2,1,0]`）、`action_ema_alpha: 0.6`（进入 state 用当前关节
-  位置初始化，SmoothJointPositionAction 等价）、`controller_joint_order`、
-  `auto_stand_to_rl`（STAND 1.8s dwell + gravity z≤−0.90 + 默认姿态误差≤0.35 持续 0.3s →
-  自动切 RL=himloco；command 1/2/3 可覆盖）。ObservationHistory 新增 term-major 构造。
-- **摔倒检测 → 阻尼 → stand_up 自动恢复**：RL 中 projected gravity z > −0.5 连续 0.4 s 判定
-  摔倒 → PASSIVE（StatePassive kp=0/kd=1）阻尼 0.6 s → FIXEDSTAND 调用 stand_up 模型 →
-  直立后自动切回 RL（himloco）；command 1/2 可覆盖，参数 `fall_recovery.*`。强制阈值 −1.5
-  的状态机环测试通过（RL→Fall detected→PASSIVE→FIXEDSTAND→自动 RL）；未做真实摔倒物理验证。
-- **无手柄 rqt 控制页**：新增 `commands/rqt_rl_fsm_control`（ament_python + rqt_gui_py +
-  plugin.xml）与 `scripts/run_rqt_control.sh`；控制器新增 `/rl_quadruped_controller/fsm_state`
-  （std_msgs/String，on_activate + 切换 + 5Hz，transient_local）。页面「一键翻身站立」按状态
-  自动执行 PASSIVE→FIXEDDOWN→FIXEDSTAND(stand_up)→RL(himloco)，另有阻尼/趴下/进入 RL/停止宏
-  和 RL 速度 ly/lx/rx。MuJoCo 实机点击测试通过（日志 passive→down→stand→rl，页面状态同步 RL；
-  旧截图已从工作树移除，git 历史 `06b0906` 可取）；`rqt_gui --list-plugins` 可发现插件。
-- 验证：Build 10 packages、43 colcon tests（gtest cases 36：model_manager 7 / policy_state 3 /
-  observation 6 / rl_inference 20）、静态 17；默认 probe 实测 configured slots
-  `[rl=himloco, stand=stand_up]`、fixed down(PD)→fixed stand(getup)→自动 RL；getup 阶段
-  500/50 Hz 推理；监控关节平均误差 ~0.6→~0.09 rad、gz≈−1.0；ONNX 默认与 pytorch/mnn
-  类型选择均已实跑。旧演示录屏/contact sheet（12.87 s，MuJoCo WSLg GUI 实际抓帧）已从工作树
-  移除，git 历史 `06b0906` 可取。
-
-- 导入官方 Unitree AS2-W 描述：`unitree_ros` `robots/as2w_description` commit `be7cab1`
-  （as2w.urdf + 18 STL + BSD-3 license，共 16 驱动关节 12 腿 + 4 轮，26.0kg）；
-  官方无 AS2-W MuJoCo MJCF/SDK 示例，集成缺口见 todo.md。
-- 动态策略槽位：`on_init` 从参数 overrides 发现所有 `policy_models.<slot>.*`（不再只读
-  固定 rl/stand/down），启动时 eager-load；训练结果放 `<pkg_description>/config/<folder>/`，
-  启动命令不变。
-- **按推理类型分目录（仅初始化时选择）**：`config/onnx/<model>/`、`config/pytorch/<model>/`、
-  `config/mnn/<model>/` 各自放 config.yaml + 对应权重；`robot_control.yaml` 的
-  `inference_backend`（默认 `onnx`，可 per-slot 覆盖 `onnx`/`pytorch`(=`torch`)/`mnn`）
-  选择目录；运行时不切换/不重载。
-- **默认 ONNX 推理**：`robot_control.yaml` 和代码默认 backend 改为 `onnx`；
-  `himloco` / `legged_gym` / `robot_lab` 的 `.pt` 全部转换为 `config/onnx/<model>/` 下的
-  `.onnx`（opset 17，`observations`→`actions`），原 `.pt` 在 `config/pytorch/`；数值等价
-  vs Torch max diff 1.3e-6/2.4e-6/7.6e-6；默认 RL probe backend=onnx、500 Hz updates、
-  ≈50 Hz inference、300 次推理通过；临时切换全局 `pytorch`/`mnn` 也实跑通过。
-
-v0.0.4 本轮新增（RL 控制器）
-----------------
-- OCS2 模块/配置/共享 bringup 选项保留；当前验证流程只启动 guide 与 RL，不运行 OCS2
-  （OCS2 依赖未装、未构建/未验收，属于可选入口）。
-- 按 FSM 槽位一次性加载策略：robot_control.yaml 新增 policy_models.<slot>.{folder,
-  inference_backend,inference_model}；controller on_configure 创建 RLModelManager 并 eager load
-  全部槽位（失败即 on_configure ERROR）；StateRL 绑定 rl 槽；配置 stand/down 槽后
-  FixedStand/FixedDown 由通用 PolicyState 绑定对应槽（未配置回退旧 PD）。
-  没有运行时 model_request topic/pending/preload；旧 model_folder 仍作为 rl 兼容 fallback。
-  per-slot inference_backend: onnx|mnn 选择同 stem 转换文件；himloco pt/onnx/mnn 均已实跑。
-- 新增 PolicyModelConfig：模型 config.yaml 解析/校验、joint_order↔机器人顺序映射、模型顺序
-  action clip/hip-scale/target/kp/kd 与 dof 观测适配、可选 default_dof_pos/input_name/
-  output_name/per-model backend/file。himloco/legged_gym 顺序 FL,FR,RL,RR；robot_lab 为
-  FR,FL,RR,RL 并补 default_dof_pos hips=0.0（旧 gazebo.yaml RL 顺序）。
-- 新增 RLModelManager：构造时加载全部 policy_models 槽位；availableModels/slots/loadedModels/
-  hasSlot/modelForSlot；各槽独立 LoadedPolicyModel/InferenceBackend；通过 CtrlComponent 共享。
-- 模型驱动 FixedStand/FixedDown 第一版：新增通用 PolicyState + PolicyTransition（RL/STAND/
-  DOWN）。默认 robot_control.yaml 配置 rl=himloco、stand=himloco：FixedStand 直接调用
-  himloco 策略（非专属 stand_up），无 down 槽→FixedDown 仍走旧 PD；STAND/DOWN 沿用约 1.8s dwell；
-  StateRL 为绑定 rl 槽的薄包装。himloco 站立是快速/非受控，不能从倾倒状态翻身站起；
-  尚未做稳定站立验收。另用临时 stand=legged_gym、down=robot_lab 验证过模型驱动 FixedDown 链路。
-- 删除旧 Estimator / KDL robot model / LowPassFilter 栈（Estimator.{h,cpp}、QuadrupedRobot/
-  RobotLeg、LowPassFilter、CtrlComponent 估计器字段、robot_description 订阅、foot_force RL 参数）；
-  RL 不再解析 URDF/质量/惯量/KDL；拒绝 lin_vel/base_lin_vel；移除 Estimator safety 回退。
-- 验证：完整 pytest 29 passed（257.01 s）；静态 17 passed；test_model_manager 6 cases +
-  test_policy_state 3 cases + observation 5 cases + rl_inference 19 cases 通过（共 7 gtest
-  套件/33 cases）；RL probe 默认 Torch、per-slot onnx、per-slot mnn 均通过；临时
-  stand=legged_gym、down=robot_lab 实跑模型驱动 FixedStand/FixedDown 全流程通过。
-- 未做/限制：无训练好的 stand/down 策略（当前默认仅 rl，FixedStand/FixedDown 仍 PD；
-  临时 locomotion 策略只验证链路）；策略质量与长时稳定性；lin_vel 观测源；action 与 dof
-  观测顺序分离；运行时 unload/reload；其它模型 ONNX/MNN 转换。
-
-v0.0.3 本轮新增
-----------------
-- 单命令 launch：新增共享 `quadruped_bringup` 包（libraries/quadruped_bringup）。
-  `quadruped_bringup/launch/mujoco.launch.py` 一条命令启动外部 unitree_mujoco +
-  robot_state_publisher + controller_manager + 两个 broadcaster + 所选 controller
-  + 可选 RViz；`controllers/{unitree_guide,ocs2,rl}_quadruped_controller/launch/mujoco.launch.py`
-  改为薄包装并默认选择各自 controller。`start_sim:=true` 默认；`start_sim:=false`
-  接已有仿真实例；`bridge_rate_hz:=500`、`sim_startup_delay:=3.0` 等可调。
-  guide 仍用 `quadruped_control_node --executor single|multi`；OCS2/RL 用 stock
-  controller_manager。`scripts/run_control.sh` 也自动起仿真器；`run_mujoco.sh` 保留
-  为单独调试/测试用途。pytest/verify 自行管理仿真器并传 `start_sim:=false`。
-- RL（rl_quadruped_controller，首次纳入默认构建）：
-  - `StateRL` 在 controller_manager 500 Hz 更新中捕获本体观测帧并写入
-    `ProprioceptiveObservation` 的线程安全有界队列（默认 100 帧，满后覆盖最旧帧）；
-  - 另一个 50 Hz 固定节拍 sampler 线程（互斥锁/条件变量）锁内取最新帧，推入容量
-    100 的 inference queue；50 Hz inference 线程 latest-wins 消费并写回命令
-    （command mutex 保护）。`use_rl_thread: false` 保留同步 50 Hz 降级路径；
-  - 抽象：`ObservationSource`、`ProprioceptiveObservation`、`ObservationQueue<T>`、
-    `ObservationHistory`；后端无关的缩放/裁剪/历史/动作后处理（原 Torch-specific
-    ObservationBuffer 删除）。未来视觉源可复用泛型队列，推理固定 50 Hz；
-  - `robot_control.yaml` 中 `rl_quadruped_controller` 新参数：
-    `observation_rate_hz: 500.0`、`inference_rate_hz: 50.0`、
-    `observation_queue_size: 100`、`inference_backend: "torch"`、`inference_model: ""`。
-  - 实测 himloco/Torch：updates=500.0 Hz、sampled/inference≈50 Hz、obs_queue=100/100；
-    FSM passive→fixed down→fixed stand→rl，推理无错误。
-- 推理模块抽象 `libraries/rl_inference`（新包）：
-  `Tensor{name,shape,data}`、`InferenceRequest/Result`、纯虚 `InferenceBackend`
-  （name/inputNames/outputNames/load/infer）、`createInferenceBackend(name)` /
-  `availableInferenceBackends()`；实现并编译 `torch`（TorchScript .pt）、`onnx`
-  （ONNX Runtime 1.18.1 .onnx）、`mnn`（MNN 3.0.0 .mnn）三个可选后端；
-  `robot_control.yaml` 的 `inference_backend` 选择，缺少依赖/未知后端有清晰报错。
-  当前环境 available=[torch,onnx,mnn]；rl_inference gtest 4 suites/19 cases、
-  RL observation pipeline gtest 5 cases 通过。RL 默认 Torch+himloco 已实跑；
-  himloco.pt 已转换为 himloco.onnx / himloco.mnn 并加入仓库；三后端数值等价
-  （max diff ONNX 9.7e-7、MNN 2.5e-6 vs Torch），ONNX/MNN 的 RL probe 各 300 次推理、
-  500 Hz updates / ≈50 Hz 采样推理均通过（见 docs/validation/v0.0.3/rl_backends/）。
-- 频率核查与 500 Hz 统一：v0.0.2 实测 IMU=1000.2 Hz、/joint_states=1000.0 Hz
-  （stock imu_sensor_broadcaster 无 publish_rate，按 controller_manager update 发布；
-  unitree_mujoco bridge 硬编码 1000 µs）。v0.0.3 设 controller_manager.update_rate=500、
-  guide/RL update_rate=500；新增 unitree_mujoco bridge `bridge_rate_hz`（默认 500，
-  external config 可改，CLI `--bridge_rate`）及
-  `scripts/patches/unitree_mujoco_bridge_rate.patch`，setup_env 自动应用、launch 传
-  `--bridge_rate`；实测 IMU 501.3 Hz、joint_states 505.8 Hz（smoke，500±40 Hz 阈值）。
-  静态测试断言 controller_manager.update_rate、RL observation_rate_hz、
-  external bridge_rate_hz 与 launch bridge_rate_hz 一致。
-- RL 控制器目录重构（v0.0.3 后续提交）：所有 `.h` 头文件位于
-  `include/rl_quadruped_controller/`，`RlQuadrupedController.h` 从 `src/` 移入；
-  `src/` 只保留 `.cpp`；包内 include 统一为 `rl_quadruped_controller/...`；
-  CMake 移除 `src` include 并把 `include/` 安装到标准 `include` 路径；
-  静态测试新增 header 布局断言。行为不变（构建、静态测试、RL probe 通过）。
-- 验证：完整 pytest **29 passed, 1 warning**（256.25 s，约 4 分 16 秒）；
-  smoke **20 / 20 PASS**（34.7 s）；单命令 launch guide + RL 各验证一次并干净退出；
-  `rl_inference` gtest 4/4 suites、RL observation gtest 5/5；新增证据目录
-  docs/validation/v0.0.3/。构建 9 包：control_input_msgs、controller_common、
-  go2_description、hardware_unitree_sdk2、keyboard_input、quadruped_bringup、
-  rl_inference、rl_quadruped_controller、unitree_guide_controller。
-
-v0.0.2 已包含（历史）
-----------------------
-- MuJoCo C++ SDK 从 3.3.3 升级到 4.2.0；新增并自动应用
-  unitree_mujoco@ace9423 的 4.2.0 兼容补丁（simulate.cc / simulate.h）。
-  4.2.0 官方 tar 已自带 CMake config，不再需要 3.3.3 的 CMake shim。
-- 验证 4.2.0 下 Go2 模型兼容：loadXML 无警告，模型统计量一致；被动跌落轨迹
-  与 3.3.3 一致到 1e-6（唯一默认差异 ccd_iterations 50 → 35，未观察到影响）。
-- 引入 Conan 2 管理外部 native 依赖（默认路径，v0.0.2 起）：
-  mujoco/4.2.0（官方 Linux x86_64 二进制包）与
-  unitree_sdk2/2.0.0+be1afa8（固定 commit 的预编译 SDK + 自带 CycloneDDS）。
-  Conan 2.36.0 安装到用户 venv；CLI 用法、离线 tar 开关、约束与证据见 conan/README.md。
-  ROS2 / ros2_control / colcon / Boost / glfw / yaml-cpp 等仍由 apt + colcon 管理。
-- setup_env.sh 不再写 /opt、不再运行 ldconfig：Conan 包在 ~/.conan2，
-  工具链输出到 build/conan；env.sh 自动 source conanrun 并移除旧 /opt 路径，
-  build.sh 通过 Conan toolchain 构建，unitree_mujoco 也用 Conan 的 MuJoCo 4.2.0 构建。
-  运行时 ldd 显示 libmujoco.so.4.2.0 / libddsc.so.0 / libddscxx.so.0 全部来自 Conan cache。
-- 新增完整自动测试套件 tests/（pytest，29 项；17 项静态/契约 + 12 项 MuJoCo 4.2.0
-  实机集成）。覆盖 xacro/URDF、ros2_control 接口、控制器参数、插件 XML、launch 参数、
-  4.2.0 SDK / 补丁 / 配置；PASSIVE→FIXEDDOWN→FIXEDSTAND、FREE STAND、SWING TEST、
-  BALANCE TEST、TROTTING 前进/后退/左右侧移/左右转向、真实 keyboard_input（PTY）。
-  集成测试约 4–5 分钟，使用独立 ROS2 domain 43；每个 trot 方向从全新仿真/控制器
-  会话开始（日志按会话保存）。运行方式：bash scripts/run_tests.sh。
-- 修复测试发现的 TROTTING 进入状态问题：进入步态/重新起步时清除 yaw 指令滤波状态，
-  并把步态相位从任意控制器运行时刻改为从 phase 0 开始；修复 WaveGenerator
-  switch_status_ 未初始化。测试同时暴露 v0.0.1 步态在长时/高速转向和侧移下
-  偶发失稳，测试使用已验证安全输入包络并在每个方向间重启；根因与调参列入 todo.md。
-- 保留 verify_mujoco_sim.sh 的 20 项自动验收并更新到 MuJoCo 4.2.0 + Conan；
-  本次结果 20/20 PASS。pytest 集成 + 静态 29/29 PASS；conan_verify.sh PASS。
-- 更新 README、version.txt、todo.md；新增 docs/validation/v0.0.2/ 实测记录与
-  运行日志；保留 docs/validation/v0.0.1/ 历史记录。
-- 修复 sportmode_probe 在快速重复运行时偶发的 CycloneDDS 析构断言；只读探针
-  打印后直接 _Exit，避免进程退出时的不确定崩溃。
-- controller_manager 默认 executor 改为 SingleThreadedExecutor：新增仓库内
-  quadruped_control_node（controller_manager 2.54.4 官方 ros2_control_node 的副本，
-  加 --executor single|multi），launch 参数 control_executor / CONTROL_EXECUTOR，
-  1000 Hz 更新线程逻辑不变。新增 scripts/cpu_monitor.py（1 行/秒 CPU）与
-  scripts/run_executor_cpu_benchmark.sh（single/multi A/B）。
-  实测 **CPU 没有大幅降低**：FIXEDSTAND 整栈 76.96% vs 75.43%、TROTTING 80.68% vs
-  80.83%（占单核，n=24，差异在噪声内）；明确收益是 controller 线程数 **45→22**。
-  方法与日志：docs/validation/v0.0.2/executor_cpu_comparison.md、executor_cpu/。
-- 默认 Go2 关节/腿顺序由 FR, FL, RR, RL 改为 **FL, FR, RL, RR**：同步
-  xacro/robot.xacro、xacro/ros2_control.xacro（关节与 foot_force）、guide YAML
-  （joints/down_pos/feet_names）、控制器内部（QuadrupedRobot、StateSwingTest FR、
-  StateFreeStand 锚点、StateTrotting FR 脚高、Estimator RInit_ 协方差块、
-  WaveGenerator bias）、HardwareUnitree 的 joint/sensor 名称→SDK 线序映射。
-  pytest 29/29 与 smoke 20/20 在改动后复测通过。注意官方 joint_state_broadcaster
-  的 /joint_states.name 顺序仍不保证（unordered_map）；controller 实际接口顺序
-  已由日志/pytest 验证为 FL, FR, RL, RR。
-
-下一版本待解决
---------------
-- TROTTING 鲁棒性：长时/高速侧移、转向与连续模式切换的稳定性，跌倒检测/自动安全停控。
-- 补充 CI（干净 Ubuntu/WSL 安装、pytest 自动门禁）、故障注入、长时间稳定性与性能验收。
-- 如要显著降低 CPU：单独评估 controller_manager.update_rate（当前 1000 Hz）、
-  robot_state_publisher 发布频率、MuJoCo 渲染设置；executor 切换仅减少线程数，CPU 基本持平。
-- 如需 `/joint_states.name` 固定为 FL, FR, RL, RR：替换/包装官方 broadcaster（其使用 unordered_map）；
-  当前已验证的是 controller interface 顺序与配置/xacro 默认顺序。
-- 未验收路线（OCS2 静态 urdf/robot.urdf、Gazebo xacro/config 等）的旧关节顺序未统一迁移。
-- v0.0.3 后续：OCS2 单命令实跑与 OCS2 依赖验收；RL 策略质量/长时稳定性与安全边界；
-  其它策略的 ONNX/MNN 转换与精度对比；视觉/深度等多速率观测源（当前仅抽象+队列，未实现源）；
-  100 帧 500 Hz ring（0.2 s）与训练观测窗口/历史对齐；rl_inference 依赖安装自动化/CI；
-  v0.0.2 的 CPU A/B 未在 500 Hz 下重跑。
-- 适配并验收其他机型、OCS2 / RL 控制器、Gazebo / Isaac 等仿真器，以及真实 Go2 部署。
-- 硬件接口健壮性（DDS 线程安全、断连/超时）、参数化 FSM 时序、键盘体验等 v0.0.1 遗留项。
-- 清理旧 /opt、/usr/local 遗留依赖；持续跟进 unitree_mujoco 新版本与 MuJoCo 4.2 补丁维护。
-
-未完成问题清单: todo.md
-实测记录: docs/validation/v0.0.2/README.md
-Conan 专项说明: conan/README.md
+  probe：`passive→fixed down→rl stand_up→rl locomotion`，500/50 Hz、300 次推理；
+  Action from FIXEDDOWN（1.8 s）/ PASSIVE（约 3.7 s）/ RL locomotion（先 0.6 s damping）
+  success；cancel 回 PASSIVE；强制阈值自动摔倒循环通过；rqt 点击实测成功；随机摔倒演示
+  3/3（公开视频）+ 8 个补充样本成功（11/11）。完整见 `docs/validation/v0.0.6/README.md`。
+  全量 29 项 pytest（guide 集成）在本轮未重跑。
+- **已知问题**：Action 无 timeout/retry；stand_up phase 最短 1.8 s 硬编码；`stand` 槽必需；
+  command 3 不使用、FIXEDDOWN command 2 不站立；随机摔倒演示为 keyframe 注入（非真实推倒/
+  任意极端姿态），真实物理摔倒/楼梯/高台/真机未验证；rqt 速度锁存无 deadman、部分按钮未逐项
+  点测等；详见 `todo.md`。
