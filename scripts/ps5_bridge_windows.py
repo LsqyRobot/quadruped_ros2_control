@@ -258,7 +258,8 @@ def main():
           (args.vid, args.pid, target_ip, args.port, args.hz), flush=True)
     print('Start on WSL first:  bash scripts/run_ps5_joystick.sh  (or run_ps5_control.sh for split mode)', flush=True)
     print('Mapping: left stick = vx/vy, right stick X = rz; '
-          'L2+X = StandUp Action, L2+O = PASSIVE, L2+Square = FIXEDDOWN, L2+Triangle = cancel StandUp', flush=True)
+          'L2+X = StandUp when PASSIVE/FIXEDDOWN, FIXEDDOWN (down) when RL; '
+          'L2+O = PASSIVE, L2+Square = FIXEDDOWN, L2+Triangle = cancel StandUp', flush=True)
 
     started = time.monotonic()
     last_send = 0.0

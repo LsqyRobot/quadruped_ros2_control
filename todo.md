@@ -288,14 +288,18 @@
   `scripts/tools/ps5_control_node.py` + `scripts/run_ps5_control.sh`；文档
   `docs/ps5_control.md`。**`scripts/run_ps5_joystick.sh` 一键**自动起 RL 栈+Windows 桥+node
   （Ctrl+C 清理，`--no-stack/--no-bridge/--rviz/--port`），本轮实测启动/清理成功。
-- [x] 映射：**L2+Cross(X)=StandUp Action**；L2+Circle=PASSIVE；L2+Square=FIXEDDOWN；
+- [x] 映射：**L2+Cross(X) 状态相关站立/趴下共用键**（node 订阅 `fsm_state`/`rl_phase`）：
+  PASSIVE/FIXEDDOWN → StandUp Action；RL（stand_up/locomotion）→ command2 FIXEDDOWN 趴下，
+  FIXEDDOWN 下再按又起立；状态未知 ignore+warning。L2+Circle=PASSIVE；L2+Square=FIXEDDOWN；
   L2+Triangle=cancel StandUp；左摇杆 vx/vy、右摇杆 X=rz（标准 body frame；deadzone 0.25；
   vx/vy/rz 最大 0.60/0.40/0.60）；松杆/UDP 0.35s 超时清零 twist。
 - [x] 验证：Windows 实际 HID 打开/读取 + 真实 UDP 到 WSL node；MuJoCo RL 栈上用合成 UDP：
-  L2+X → StandUp success；vx=0.6 4s dx≈1.09m；L2+O → PASSIVE。静态 20 / pytest 32 通过。
+  PASSIVE L2+X→StandUp→RL locomotion；RL L2+X→FIXEDDOWN；FIXEDDOWN L2+X→再次 StandUp→RL；
+  vx=0.6 4s dx≈1.09m；L2+O → PASSIVE。静态 20 / pytest 32 通过。
 - [ ] **物理按键 L2+X 还没实际按过**（自动测试用同格式合成 UDP；桥的空闲 HID/UDP 已实测）：
-  实际按下时桥应打印 `buttons=L2,Cross(X)`，node 打印 `L2+X -> StandUp Action goal`；
-  若按键位不同需按实测修改。
+  初始 PASSIVE 按下应打印 `buttons=L2,Cross(X)`，node `L2+X -> StandUp Action goal`；站立后
+  再按应为 `L2+X in RL / locomotion -> FIXEDDOWN (command=2, down)`；趴下再按重新 StandUp。
+  若按键位/状态不符需按实测修改。
 - [ ] 蓝牙模式（report 布局不同）、USB 热插拔、手柄电量/灯/震动/IMU、其它按键（R2 等）未接；
   guide 控制器无 StandUp Action（L2+O/Square 的 command 1/2 仍可用）；真机未验证。
 - [ ] WSL IP 自动检测用 `wsl.exe -d Ubuntu-22.04 hostname -I`；换 distro/网络改 `--host`。

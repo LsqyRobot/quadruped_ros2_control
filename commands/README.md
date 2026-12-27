@@ -13,7 +13,7 @@
 | [keyboard_input](keyboard_input/README.md) | guide 键盘节点：发 `/control_input`；**只用于 guide，RL 不使用** |
 | [joystick_input](joystick_input/README.md) | 手柄输入节点（通用 `/control_input`；当前未验收） |
 | [unitree_joystick_input](unitree_joystick_input/README.md) | Unitree 无线遥控器 → ROS；当前未验收 |
-| [PS5 DualSense 手柄](../docs/ps5_control.md) | 一键 `bash scripts/run_ps5_joystick.sh`（自动起 RL 栈/HID 桥/node）；或手动 Windows HID 桥 + `scripts/run_ps5_control.sh`。L2+X=StandUp，摇杆 vx/vy/rz |
+| [PS5 DualSense 手柄](../docs/ps5_control.md) | 一键 `bash scripts/run_ps5_joystick.sh`；**L2+X 状态相关**：PASSIVE/FIXEDDOWN→StandUp，RL→FIXEDDOWN 趴下；摇杆 vx/vy/rz |
 
 ## 统一输入消息：`/control_input`
 
@@ -98,9 +98,11 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
 ```text
 左摇杆 上/下 -> vx 前后      左摇杆 左/右 -> vy 左右
 右摇杆 左/右 -> rz 旋转
-L2 + Cross(X) -> StandUp Action（站立；同 rqt 绿色按钮）
+L2 + Cross(X) -> 站立/趴下共用（按 fsm_state）：
+                 PASSIVE / FIXEDDOWN -> StandUp Action 站立（同 rqt 绿色按钮）
+                 RL（站立/行走/stand_up）-> FIXEDDOWN 趴下 / command=2
 L2 + Circle(O) -> PASSIVE 阻尼 / command=1
-L2 + Square    -> FIXEDDOWN / command=2
+L2 + Square    -> FIXEDDOWN / command=2（显式趴下）
 L2 + Triangle  -> 取消正在进行的 StandUp goal
 ```
 
@@ -112,7 +114,9 @@ node；Ctrl+C 一起清理。已有 RL 栈加 `--no-stack`，不自动起桥加 
 `python \\wsl.localhost\...\scripts\ps5_bridge_windows.py`）。默认 UDP 39876、
 deadzone 0.25、vx/vy/rz 最大 0.60/0.40/0.60；松开摇杆或 UDP 超时 0.35 s 清零 twist。
 L2+X 是边沿触发（按住不重复发），摇杆映射直接使用标准 body 帧（vx/vy/rz）并发布统一
-`Header+command+Twist`。详见 docs/ps5_control.md。
+`Header+command+Twist`。L2+X 是**状态相关**的站立/趴下键（node 订阅 `fsm_state`/`rl_phase`；
+PASSIVE/FIXEDDOWN→StandUp、RL→FIXEDDOWN；状态未到会 ignore+warning；FIXEDDOWN 也算趴下态，
+再按会起立）。详见 docs/ps5_control.md。
 
 ## 反馈与状态话题（输出/观测）
 

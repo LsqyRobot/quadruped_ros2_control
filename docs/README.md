@@ -23,7 +23,7 @@
 | [控制器索引（controllers）](../controllers/README.md) | RL / guide / OCS2 / leg PD 控制器定位、接口与启动差异、扩展方法 |
 | [RL 控制器状态机](state_machine/README.md) | 3 状态 FSM、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
 | [命令输入与 rqt](../commands/README.md) | `/control_input`、StandUp Action、rqt 页、键盘/手柄节点、PS5 手柄 |
-| [PS5 DualSense 手柄控制 Go2](ps5_control.md) | Windows HID 桥 → WSL UDP ROS2 node：L2+X=StandUp、摇杆 vx/vy/rz、启动/排错/验证 |
+| [PS5 DualSense 手柄控制 Go2](ps5_control.md) | Windows HID 桥 → WSL UDP ROS2 node：L2+X 状态相关站立/趴下、摇杆 vx/vy/rz、启动/排错/验证 |
 | [quadruped_bringup](../libraries/quadruped_bringup/README.md) | 共享 `mujoco.launch.py` 与启动参数 |
 | [rl_inference](../libraries/rl_inference/README.md) | TorchScript/ONNX/MNN 后端、观测历史 |
 | [go2_description](../descriptions/unitree/go2_description/README.md) / [as2w_description](../descriptions/unitree/as2w_description/README.md) | 机型 xacro/模型/控制参数；AS2-W 待办 |

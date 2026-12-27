@@ -437,7 +437,8 @@ bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契�
 `rl_inference` 20 cases（共 7 gtest 套件/**38 cases**）；静态 20 passed；colcon 45 tests 通过。
 G1 的 `passive_only` 静态契约与 MuJoCo passive smoke 见
 [../../descriptions/unitree/g1_description/README.md](../../descriptions/unitree/g1_description/README.md)。
-PS5 DualSense 手柄（L2+X=StandUp，摇杆 vx/vy/rz）见 [../../docs/ps5_control.md](../../docs/ps5_control.md)。
+PS5 DualSense 手柄（L2+X 状态相关站立/趴下：PASSIVE/FIXEDDOWN→StandUp、RL→FIXEDDOWN；摇杆
+vx/vy/rz）见 [../../docs/ps5_control.md](../../docs/ps5_control.md)。
 默认 probe（v0.0.8：`configured slots: [rl=walk_natural, stand=stand_up]`，ONNX）：
 `passive → fixed down → StandUp Action → RL stand_up → RL locomotion`（无 `fixed stand`）；
 RL 阶段 500 Hz updates / 50 Hz inference / 300 次推理；stand_up→locomotion 实测 **1.80 s**；

@@ -8,9 +8,11 @@ message plus RL StandUp Action calls:
   left stick Y  -> vx (forward / backward)
   left stick X  -> vy (left / right; left stick left = +vy left)
   right stick X -> rz (right stick right = negative/clockwise; left = +CCW)
-  L2 + Cross(X) -> StandUp Action (/rl_quadruped_controller/stand_up)
+  L2 + Cross(X) -> shared stand/down key, state-dependent (subscribes fsm_state/rl_phase):
+                   PASSIVE or FIXEDDOWN -> StandUp Action (/rl_quadruped_controller/stand_up)
+                   RL (stand_up/locomotion) -> command=2 -> FIXEDDOWN (lie down; cancels goal)
   L2 + Circle(O) -> PASSIVE       (command=1, twist=0)
-  L2 + Square    -> FIXEDDOWN     (command=2, twist=0)
+  L2 + Square    -> FIXEDDOWN     (command=2, twist=0; explicit down)
   L2 + Triangle  -> cancel an active StandUp Action (if any), twist=0
   sticks released / UDP timeout -> zero twist (deadman); command unchanged.
 
@@ -38,6 +40,8 @@ from control_input_msgs.msg import Inputs
 from rclpy.action import ActionClient
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
+from std_msgs.msg import String
 
 DEFAULT_UDP_PORT = 39876
 
@@ -80,6 +84,18 @@ class Ps5ControlNode(Node):
         self.pub = self.create_publisher(Inputs, '/control_input', 10)
         self.action_client = ActionClient(self, StandUp, '/rl_quadruped_controller/stand_up')
 
+        # Controller state feedback used for the state-dependent L2+X stand/down toggle.
+        self._fsm_state = None       # 'passive' | 'fixed down' | 'rl'
+        self._rl_phase = ''          # 'stand_up' | 'locomotion' | ''
+        state_qos = QoSProfile(
+            depth=1,
+            history=HistoryPolicy.KEEP_LAST,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        )
+        self.create_subscription(String, '/rl_quadruped_controller/fsm_state', self._on_fsm_state, state_qos)
+        self.create_subscription(String, '/rl_quadruped_controller/rl_phase', self._on_rl_phase, state_qos)
+
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind(('0.0.0.0', int(args.port)))
@@ -101,9 +117,24 @@ class Ps5ControlNode(Node):
             'PS5 node ready: UDP 0.0.0.0:%d -> /control_input (Header+command+Twist), StandUp Action'
             % int(args.port))
         self.get_logger().info(
-            'Mapping: left stick= vx/vy, right stick X=rz; L2+X=StandUp, L2+O=PASSIVE, '
-            'L2+Square=FIXEDDOWN, L2+Triangle=cancel StandUp; deadzone=%.2f, max(vx,vy,rz)=(%.2f,%.2f,%.2f)'
+            'Mapping: left stick= vx/vy, right stick X=rz; L2+X=StandUp when PASSIVE/FIXEDDOWN, '
+            'FIXEDDOWN (down) when RL; L2+O=PASSIVE, L2+Square=FIXEDDOWN, L2+Triangle=cancel StandUp; '
+            'deadzone=%.2f, max(vx,vy,rz)=(%.2f,%.2f,%.2f)'
             % (self.deadzone, self.vx_max, self.vy_max, self.rz_max))
+
+    # ----------------------------------------------------------- state feedback
+    def _on_fsm_state(self, msg):
+        state = str(msg.data).strip()
+        if state != self._fsm_state:
+            self._fsm_state = state
+            self.get_logger().info('fsm_state: %s' % state)
+
+    def _on_rl_phase(self, msg):
+        phase = str(msg.data).strip()
+        if phase != self._rl_phase:
+            self._rl_phase = phase
+            if phase:
+                self.get_logger().info('rl_phase: %s' % phase)
 
     # --------------------------------------------------------------- UDP input
     def _drain_udp(self):
@@ -232,7 +263,7 @@ class Ps5ControlNode(Node):
         elif 'cancel' in rising:
             self._cancel_stand_up('L2+Triangle')
         elif 'stand' in rising:
-            self._request_stand_up()
+            self._handle_l2_cross()
 
         if self._command_pulse > 0:
             command = self._pending_command
@@ -251,6 +282,24 @@ class Ps5ControlNode(Node):
         vy = -lx * self.vy_max
         rz = -rx * self.rz_max
         self._publish(0, vx, vy, rz)
+
+    def _handle_l2_cross(self):
+        """L2+Cross(X): stand when passive/fixed down, lie down (FIXEDDOWN) when RL."""
+        fsm_state = self._fsm_state
+        phase = self._rl_phase
+        if fsm_state in ('passive', 'fixed down'):
+            self._request_stand_up()
+        elif fsm_state == 'rl':
+            self._pending_command = 2
+            self._command_pulse = 3
+            self._cancel_stand_up('L2+X while RL (%s) -> FIXEDDOWN' % (phase or 'rl'))
+            self.get_logger().info(
+                'L2+X in RL%s -> FIXEDDOWN (command=2, down)'
+                % ((' / ' + phase) if phase else ''))
+        else:
+            self.get_logger().warn(
+                'L2+X ignored: fsm_state=%r not available yet (waiting for '
+                '/rl_quadruped_controller/fsm_state)' % fsm_state)
 
     def _publish(self, command: int, vx: float, vy: float, rz: float):
         msg = Inputs()

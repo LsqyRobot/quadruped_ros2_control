@@ -518,7 +518,8 @@ def test_unified_control_input_contract():
 def test_ps5_control_contract():
     """PS5 DualSense -> Windows HID bridge -> WSL UDP node -> unified /control_input.
 
-    L2+Cross(X) must call the real StandUp Action; sticks map to standard body vx/vy/rz.
+    L2+Cross(X) is a state-aware stand/down toggle (PASSIVE/FIXEDDOWN -> StandUp Action;
+    RL -> FIXEDDOWN command=2); sticks map to standard body vx/vy/rz.
     """
     node_path = REPO_ROOT / 'scripts' / 'tools' / 'ps5_control_node.py'
     bridge_path = REPO_ROOT / 'scripts' / 'ps5_bridge_windows.py'
@@ -547,7 +548,14 @@ def test_ps5_control_contract():
         "StandUp.Goal()",
         "/rl_quadruped_controller/stand_up",
         "/control_input",
+        "from std_msgs.msg import String",
+        "/rl_quadruped_controller/fsm_state",
+        "/rl_quadruped_controller/rl_phase",
+        "DurabilityPolicy.TRANSIENT_LOCAL",
         "L2+X -> StandUp Action goal",
+        "L2+X in RL%s -> FIXEDDOWN (command=2, down)",
+        "if fsm_state in ('passive', 'fixed down'):",
+        "elif fsm_state == 'rl':",
         "L2+O -> PASSIVE (command=1)",
         "L2+Square -> FIXEDDOWN (command=2)",
         "vx = ly * self.vx_max",

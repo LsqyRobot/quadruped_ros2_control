@@ -22,7 +22,8 @@
 # (e.g. --vx-max 0.6 --vy-max 0.4 --rz-max 0.6 --deadzone 0.25 --timeout 0.35).
 #
 # Controls: left stick Y = vx forward/back; left stick X = vy left/right;
-# right stick X = rz (left = CCW); L2+Cross(X) = StandUp Action;
+# right stick X = rz (left = CCW); L2+Cross(X) = shared stand/down toggle:
+# PASSIVE/FIXEDDOWN -> StandUp Action, RL (standing/walking) -> FIXEDDOWN (down);
 # L2+Circle(O) = PASSIVE; L2+Square = FIXEDDOWN; L2+Triangle = cancel StandUp.
 set -euo pipefail
 
@@ -69,12 +70,25 @@ NODE_LOG="${OUT}/node.log"
 BRIDGE_LOG="${OUT}/bridge.log"
 STACK_PID=""
 BRIDGE_PID=""
+BRIDGE_STARTED=0
 NODE_STARTED=0
 
 cleanup() {
   trap - EXIT INT TERM
   if [ -n "${BRIDGE_PID}" ] && kill -0 "${BRIDGE_PID}" 2>/dev/null; then
     kill -TERM "${BRIDGE_PID}" 2>/dev/null || true
+    for _ in $(seq 1 20); do
+      kill -0 "${BRIDGE_PID}" 2>/dev/null || break
+      sleep 0.05
+    done
+    if kill -0 "${BRIDGE_PID}" 2>/dev/null; then
+      kill -KILL "${BRIDGE_PID}" 2>/dev/null || true
+    fi
+  fi
+  # Fallback: kill a Windows-side python still running ps5_bridge_windows.py
+  # (WSL interop may leave the Python child if only PowerShell was signalled).
+  if [ "${BRIDGE_STARTED:-0}" -eq 1 ] && [ -n "${POWERSHELL:-}" ] && [ -x "${POWERSHELL:-}" ]; then
+    "${POWERSHELL}" -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.Name -eq 'python.exe' -and \$_.CommandLine -like '*ps5_bridge_windows.py*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1 || true
   fi
   if [ "${NODE_STARTED}" -eq 1 ]; then
     pkill -f 'scripts/tools/ps5_control_node.py' 2>/dev/null || true
@@ -142,14 +156,41 @@ if [ "${NO_BRIDGE}" -eq 0 ]; then
     POWERSHELL="$(command -v powershell.exe 2>/dev/null || true)"
   fi
   WSL_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-  if [ -n "${WIN_BRIDGE}" ] && [ -n "${POWERSHELL}" ] && [ -x "${POWERSHELL}" ]; then
+  # Prefer launching the actual Windows python.exe directly as a WSL interop child:
+  # then $BRIDGE_PID is the real Python bridge and can be killed reliably.  Launching
+  # via PowerShell creates a Python grandchild that may outlive a terminated PowerShell.
+  WIN_PY="${PS5_WINDOWS_PYTHON:-}"
+  if [ -z "${WIN_PY}" ] && [ -n "${POWERSHELL}" ] && [ -x "${POWERSHELL}" ]; then
+    WIN_PY_WIN="$("${POWERSHELL}" -NoProfile -Command '(Get-Command python).Source' 2>/dev/null | tr -d '\r' | head -1)"
+    if [ -n "${WIN_PY_WIN}" ]; then
+      WIN_PY="$(wslpath -u "${WIN_PY_WIN}" 2>/dev/null || true)"
+    fi
+  fi
+  BRIDGE_ARGS=(--port "${PORT}")
+  [ -n "${WSL_IP}" ] && BRIDGE_ARGS+=(--host "${WSL_IP}")
+  if [ -n "${WIN_BRIDGE}" ] && [ -n "${WIN_PY}" ] && [ -x "${WIN_PY}" ]; then
+    echo "==> Starting Windows DualSense HID bridge -> UDP ${PORT} (WSL IP ${WSL_IP:-auto})"
+    "${WIN_PY}" "${SCRIPT_DIR}/ps5_bridge_windows.py" "${BRIDGE_ARGS[@]}" > "${BRIDGE_LOG}" 2>&1 &
+    BRIDGE_PID=$!
+    BRIDGE_STARTED=1
+    sleep 1.5
+    if kill -0 "${BRIDGE_PID}" 2>/dev/null; then
+      echo "    Windows bridge started (log: ${BRIDGE_LOG})"
+    else
+      echo "    WARN: Windows bridge exited (Python/controller missing?); see ${BRIDGE_LOG}" >&2
+      tail -5 "${BRIDGE_LOG}" >&2 || true
+      BRIDGE_PID=""
+    fi
+  elif [ -n "${WIN_BRIDGE}" ] && [ -n "${POWERSHELL}" ] && [ -x "${POWERSHELL}" ]; then
+    # Fallback: PowerShell -> Windows python (still works; cleanup also queries Win32_Process).
     HOST_ARGS=""
     [ -n "${WSL_IP}" ] && HOST_ARGS="--host ${WSL_IP}"
-    echo "==> Starting Windows DualSense HID bridge -> UDP ${PORT} (WSL IP ${WSL_IP:-auto})"
+    echo "==> Starting Windows DualSense HID bridge via PowerShell -> UDP ${PORT} (WSL IP ${WSL_IP:-auto})"
     # shellcheck disable=SC2086
     "${POWERSHELL}" -NoProfile -Command "& python '${WIN_BRIDGE}' --port ${PORT} ${HOST_ARGS}" \
       > "${BRIDGE_LOG}" 2>&1 &
     BRIDGE_PID=$!
+    BRIDGE_STARTED=1
     sleep 1.5
     if kill -0 "${BRIDGE_PID}" 2>/dev/null; then
       echo "    Windows bridge started (log: ${BRIDGE_LOG})"
@@ -169,7 +210,8 @@ fi
 # ------------------------------------------------------------ 3) WSL ROS2 node
 echo "==> Starting WSL PS5 joystick node (Ctrl+C stops node/bridge/stack)"
 echo "    mapping: left stick=vx/vy, right stick X=rz;"
-echo "             L2+X=StandUp, L2+O=PASSIVE, L2+Square=FIXEDDOWN, L2+Triangle=cancel"
+echo "             L2+X=StandUp in PASSIVE/FIXEDDOWN, FIXEDDOWN(down) in RL (state-aware);"
+echo "             L2+O=PASSIVE, L2+Square=FIXEDDOWN, L2+Triangle=cancel"
 echo "    node log: ${NODE_LOG} | bridge log: ${BRIDGE_LOG}"
 NODE_STARTED=1
 set +e

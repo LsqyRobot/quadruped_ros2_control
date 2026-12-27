@@ -173,14 +173,16 @@ python3 scripts/cpu_monitor.py --duration 30
   `scripts/ps5_bridge_windows.py`（读 DualSense report 0x01，UDP 发到 WSL 的 39876 端口）+
   WSL rclpy 节点 `scripts/tools/ps5_control_node.py`（`scripts/run_ps5_control.sh`）。
   映射：左摇杆 vx/vy、右摇杆 X=rz（标准 body 帧，deadzone 0.25，最大 0.60/0.40/0.60）；
-  **L2+Cross(X)=StandUp Action**；L2+O=PASSIVE (command1)；L2+Square=FIXEDDOWN (command2)；
-  L2+Triangle=cancel StandUp；UDP 0.35 s 超时/松杆清零 twist。**一键
-  `bash scripts/run_ps5_joystick.sh`**（自动起 RL 栈+Windows 桥+node，Ctrl+C 清理；flags
-  `--no-stack/--no-bridge/--rviz/--port`），实测启动/清理成功。详见
-  [../docs/ps5_control.md](../docs/ps5_control.md)。
+  **L2+Cross(X) 状态相关站立/趴下共用键**（订阅 `fsm_state`/`rl_phase`）：PASSIVE/FIXEDDOWN→
+  StandUp Action；RL（stand_up/locomotion）→command2 FIXEDDOWN 趴下，趴下后再按重新起立；
+  L2+O=PASSIVE (command1)；L2+Square=FIXEDDOWN (command2)；L2+Triangle=cancel StandUp；UDP 0.35 s
+  超时/松杆清零 twist。**一键 `bash scripts/run_ps5_joystick.sh`**（自动起 RL 栈+Windows 桥+node，
+  Ctrl+C 清理；flags `--no-stack/--no-bridge/--rviz/--port`），实测启动/清理成功（WSL + Windows
+  bridge python 均无残留）。详见 [../docs/ps5_control.md](../docs/ps5_control.md)。
 - 验证：Windows HID 打开/空闲读取 + UDP 到 WSL node 实连通过；MuJoCo RL 栈上用同格式 UDP
-  合成按键：L2+X → StandUp success → RL locomotion；ly=1（vx=0.6）4 s dx≈1.09 m，z≈0.406；
-  L2+O → PASSIVE。物理按键 L2+X 未由自动测试实际按压（桥会打印 `buttons=L2,Cross(X)` 供确认）；
+  合成按键：PASSIVE L2+X → StandUp success → RL locomotion；RL L2+X → FIXEDDOWN；FIXEDDOWN
+  L2+X → 再次 StandUp success → RL locomotion；ly=1（vx=0.6）4 s dx≈1.09 m，z≈0.406；L2+O →
+  PASSIVE。物理按键 L2+X 未由自动测试实际按压（桥会打印 `buttons=L2,Cross(X)` 供确认）；
   蓝牙/真机/其它按键未测。静态 20 / pytest 32（新增 `test_ps5_control_contract`）。
 
 ## 4. 维护约定
