@@ -11,7 +11,7 @@ Tested environment:
 * Ubuntu 22.04
     * ROS2 Humble
 
-> **Scope (v0.0.4)**: OCS2 controller entry/config are kept for optional use, but the
+> **Scope**: OCS2 controller entry/config are kept for optional use, but the
 > current validation flow only starts the guide and RL controllers. OCS2 dependencies
 > are not installed/validated in this round.
 
@@ -34,10 +34,10 @@ ros2 launch go2_description visualize.launch.py
 ## 3. Launch ROS2 Control
 
 ### 3.1 Mujoco Simulator or Real Go2 Robot
-> **About Real Go2 Robot**: To switch the Unitree Hardware Interface to the real robot, you need to change the config at `xacro/ros2_control.xacro`. 
+> **About Real Go2 Robot**: To switch the Unitree Hardware Interface to the real robot, you need to change the config at `xacro/ros2_control.xacro`.
 > * Config guide could be found at [UnitreeHardwareInterface](../../../hardwares/hardware_unitree_sdk2)
 > * Don't forget to disable the **Official Locomotion Controller** in the robot before the test
-> * To use Unitree's remote controller, see [UnitreeJoystickInput](../../../commands/unitree_joystick_input) 
+> * To use Unitree's remote controller, see [UnitreeJoystickInput](../../../commands/unitree_joystick_input)
 > * Always test on simulator first before deploying to the real robot.
 * Unitree Guide Controller
   ```bash

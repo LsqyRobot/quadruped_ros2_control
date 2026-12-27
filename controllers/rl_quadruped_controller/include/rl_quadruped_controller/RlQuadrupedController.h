@@ -1,25 +1,35 @@
 //
-// Created by tlab-uav on 24-10-4.
+// RL controller (v0.0.6): three FSM states PASSIVE / FIXEDDOWN / RL.
+//
+// FIXEDSTAND is no longer an FSM state.  RL is a composite state with two
+// internal phases: stand_up (slot `stand`) -> locomotion (slot `rl`, the
+// replaceable main motion model).  Stand-up is requested through the StandUp
+// ROS action or automatic fall recovery; when the stand-up stability gate
+// holds, StateRL switches phase to locomotion without an FSM transition.
 //
 
 #ifndef RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_
 #define RL_QUADRUPED_CONTROLLER__RL_QUADRUPED_CONTROLLER_H_
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include <control_input_msgs/action/stand_up.hpp>
 #include <control_input_msgs/msg/inputs.hpp>
 #include <controller_interface/controller_interface.hpp>
+#include <rclcpp_action/rclcpp_action.hpp>
 #include <std_msgs/msg/string.hpp>
 
 #include "controller_common/FSM/StateFixedDown.h"
 #include "controller_common/FSM/StatePassive.h"
-#include "rl_quadruped_controller/FSM/StateFixedStand.h"
 #include "rl_quadruped_controller/FSM/StateRL.h"
 #include "rl_quadruped_controller/control/CtrlComponent.h"
 #include "rl_quadruped_controller/model/RLModelManager.h"
@@ -29,7 +39,6 @@ struct FSMStateList {
     std::shared_ptr<FSMState> invalid;
     std::shared_ptr<FSMState> passive;
     std::shared_ptr<FSMState> fixedDown;
-    std::shared_ptr<FSMState> fixedStand;
     std::shared_ptr<FSMState> rl;
 };
 
@@ -58,9 +67,36 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     controller_interface::CallbackReturn on_error(const rclcpp_lifecycle::State& previous_state) override;
 
    private:
+    using StandUpAction = control_input_msgs::action::StandUp;
+    using StandUpGoalHandle = rclcpp_action::ServerGoalHandle<StandUpAction>;
+
+    enum class StandUpStage {
+        NONE,
+        WAITING_DOWN,
+        DAMPING,
+        STAND_UP,
+    };
+
     std::shared_ptr<FSMState> getNextState(FSMStateName stateName) const;
     [[nodiscard]] double projectedGravityZ() const;
     void publishFsmState();
+    void publishRlPhase();
+    [[nodiscard]] std::string currentRlPhase() const;
+    [[nodiscard]] std::string standupStageName() const;
+
+    void zeroStandupControlInputs();
+    void beginStandUpInRL();
+    void publishStandupFeedback();
+    void finishStandupGoal(bool success, const std::string& message, bool canceled = false);
+    bool consumeStandupGoalPending();
+    bool consumeStandupCancelRequest();
+
+    rclcpp_action::GoalResponse handleStandUpGoal(
+        const rclcpp_action::GoalUUID& uuid,
+        std::shared_ptr<const StandUpAction::Goal> goal);
+    rclcpp_action::CancelResponse handleStandUpCancel(
+        const std::shared_ptr<StandUpGoalHandle> goal_handle);
+    void handleStandUpAccepted(const std::shared_ptr<StandUpGoalHandle> goal_handle);
 
     CtrlComponent ctrl_component_;
     CtrlInterfaces ctrl_interfaces_;
@@ -83,7 +119,9 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     double stand_kd_ = 3.5;
 
     // Eager policy loading: robot_control.yaml `policy_models.<slot>` -> model folder.
-    // Slots are FSM-owned policy bindings (current: rl; future: stand/down).
+    // Slots: `rl` = main locomotion model (replaceable; himloco now);
+    //        `stand` = model-based getup used inside RL's stand_up phase;
+    //        `down` = optional model for FIXEDDOWN (legacy PD when absent).
     std::string robot_pkg_ = "go2_description";
     std::map<std::string, rl_quadruped_controller::PolicyModelSlot> policy_model_slots_;
     std::string default_inference_backend_ = "onnx";
@@ -107,9 +145,16 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     FSMStateList state_list_;
     std::shared_ptr<FSMState> current_state_;
     std::shared_ptr<FSMState> next_state_;
+    std::shared_ptr<StateRL> state_rl_;
 
-    // Fall recovery: a fall detected in RL first enters PASSIVE (damping) for
-    // fall_damping_seconds_, then calls the stand_up model via FIXEDSTAND.
+    // State age (ticks since enter) is used only to wait out FIXEDDOWN's
+    // ~1.8 s dwell before the StandUp action starts stand_up.
+    std::size_t state_age_ticks_ = 0;
+    std::size_t down_dwell_ticks_ = 0;
+
+    // Automatic fall recovery / stand-up damping: a fall detected in RL
+    // locomotion (or a StandUp action from RL locomotion) enters PASSIVE for
+    // fall_damping_seconds_, then enters RL in the stand_up phase.
     // Fall detection uses projected gravity z (IMU) held continuously;
     // thresholds are configured in robot_control.yaml under `fall_recovery.*`.
     bool fall_recovery_enabled_ = true;
@@ -120,11 +165,25 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     std::size_t fall_damping_duration_ticks_ = 0;
     std::size_t fall_detect_ticks_ = 0;
     std::size_t fall_damping_ticks_ = 0;
-    bool fall_recovery_pending_ = false;
+    bool standup_damping_pending_ = false;
 
-    // FSM state feedback for GUI (rqt_rl_fsm_control); published on change and
-    // refreshed at 5 Hz so late subscribers converge.
+    // StandUp action server: goal -> Stage -> Result; feedback at 10 Hz.
+    rclcpp_action::Server<StandUpAction>::SharedPtr standup_action_server_;
+    std::mutex standup_mutex_;
+    std::shared_ptr<StandUpGoalHandle> standup_goal_;
+    bool standup_goal_pending_ = false;  // goal accepted, not yet handled by update()
+    bool standup_goal_cancel_ = false;   // cancel requested by the client
+    StandUpStage standup_stage_ = StandUpStage::NONE;
+    std::chrono::steady_clock::time_point standup_goal_start_{};
+    std::chrono::steady_clock::time_point standup_last_feedback_{};
+    std::atomic<bool> standup_action_active_{false};
+
+    // State feedback for GUI / rqt: FSM state (passive / fixed down / rl) and,
+    // while in RL, the internal phase (stand_up / locomotion).  Published on
+    // change + every 100 ticks (5 Hz at 500 Hz), transient_local QoS.
     rclcpp::Publisher<std_msgs::msg::String>::SharedPtr fsm_state_publisher_;
+    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr rl_phase_publisher_;
+    std::string last_published_rl_phase_;
     std::uint32_t fsm_state_publish_counter_ = 0;
 };
 }  // namespace rl_quadruped_controller

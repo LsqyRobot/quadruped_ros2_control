@@ -39,7 +39,7 @@ under `$QUADRUPED_DEPS_ROOT` (default `~/quadruped_deps`). `start_sim:=true`
 requires the built simulator binary and WSLg/`DISPLAY`; headless tests launch the
 simulator themselves and pass `start_sim:=false`.
 
-The default `bridge_rate_hz:=500` requires the v0.0.3 unitree_mujoco bridge-rate
+The default `bridge_rate_hz:=500` requires the unitree_mujoco bridge-rate
 patch installed by `scripts/setup_env.sh`; the bridge rate is also present in
 `unitree_mujoco/simulate/config.yaml` as `bridge_rate_hz`.
 

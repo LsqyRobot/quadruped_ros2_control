@@ -1,0 +1,146 @@
+{
+  "date": "2026-12-27",
+  "platform": "WSL2 Ubuntu 22.04 / ROS2 Humble / MuJoCo 4.2.0 / unitree_mujoco / ONNX backend",
+  "gate": {
+    "stand_complete_gravity_z": -0.9,
+    "stand_complete_joint_error": 0.35,
+    "stand_complete_hold_seconds": 0.3,
+    "min_stand_up_phase_s": 1.8,
+    "gate_changed_for_demo": false
+  },
+  "media": {
+    "video": "go2_random_fall_standup_demo.mp4",
+    "gif_preview": "go2_random_fall_standup_preview.gif",
+    "contact_sheet": "go2_random_fall_standup_contact_sheet.jpg"
+  },
+  "clips": [
+    {
+      "index": 0,
+      "tag": "rnd_pose00",
+      "seed": 20261227,
+      "generator_seed_base": 20261227,
+      "generator_stride": 101,
+      "mode": "uniform",
+      "roll_deg": -72.95,
+      "pitch_deg": -9.27,
+      "yaw_deg": 124.24,
+      "base_xyz": [
+        -0.1383,
+        -0.1101,
+        0.3603
+      ],
+      "joints": {
+        "FL_hip_joint": -0.5683,
+        "FL_thigh_joint": 0.3766,
+        "FL_calf_joint": -1.1125,
+        "FR_hip_joint": -0.1401,
+        "FR_thigh_joint": 0.3649,
+        "FR_calf_joint": -1.5523,
+        "RL_hip_joint": 0.4381,
+        "RL_thigh_joint": 0.18,
+        "RL_calf_joint": -1.4036,
+        "RR_hip_joint": -0.122,
+        "RR_thigh_joint": 1.2315,
+        "RR_calf_joint": -1.6496
+      },
+      "action_elapsed_s": 2.41,
+      "action_success": true,
+      "action_status": 4,
+      "action_message": "stand_up stable; main motion model (slot 'rl') active",
+      "last_feedback_gz": -0.998,
+      "last_feedback_joint_error_rad": 0.103,
+      "post_success_fall_detected": 0,
+      "post_success_hold_s": 2.2,
+      "raw_frame_count": 61
+    },
+    {
+      "index": 1,
+      "tag": "rnd_pose01",
+      "seed": 20261328,
+      "generator_seed_base": 20261227,
+      "generator_stride": 101,
+      "mode": "uniform",
+      "roll_deg": -157.67,
+      "pitch_deg": 23.28,
+      "yaw_deg": 85.95,
+      "base_xyz": [
+        0.125,
+        0.1062,
+        0.4008
+      ],
+      "joints": {
+        "FL_hip_joint": -0.2525,
+        "FL_thigh_joint": 1.084,
+        "FL_calf_joint": -1.0463,
+        "FR_hip_joint": 0.1921,
+        "FR_thigh_joint": 1.4204,
+        "FR_calf_joint": -1.5743,
+        "RL_hip_joint": 0.3194,
+        "RL_thigh_joint": 1.4724,
+        "RL_calf_joint": -1.5033,
+        "RR_hip_joint": -0.4078,
+        "RR_thigh_joint": 0.0945,
+        "RR_calf_joint": -1.8465
+      },
+      "action_elapsed_s": 2.41,
+      "action_success": true,
+      "action_status": 4,
+      "action_message": "stand_up stable; main motion model (slot 'rl') active",
+      "last_feedback_gz": -0.996,
+      "last_feedback_joint_error_rad": 0.089,
+      "post_success_fall_detected": 0,
+      "post_success_hold_s": 2.2,
+      "raw_frame_count": 60
+    },
+    {
+      "index": 2,
+      "tag": "rnd_pose02",
+      "seed": 20261429,
+      "generator_seed_base": 20261227,
+      "generator_stride": 101,
+      "mode": "uniform",
+      "roll_deg": 105.58,
+      "pitch_deg": 25.78,
+      "yaw_deg": -42.63,
+      "base_xyz": [
+        0.0054,
+        0.1181,
+        0.3571
+      ],
+      "joints": {
+        "FL_hip_joint": 0.6978,
+        "FL_thigh_joint": 0.122,
+        "FL_calf_joint": -1.1461,
+        "FR_hip_joint": -0.5815,
+        "FR_thigh_joint": 1.002,
+        "FR_calf_joint": -1.8902,
+        "RL_hip_joint": 0.4062,
+        "RL_thigh_joint": 0.7828,
+        "RL_calf_joint": -1.9401,
+        "RR_hip_joint": 0.5965,
+        "RR_thigh_joint": 0.0152,
+        "RR_calf_joint": -1.594
+      },
+      "action_elapsed_s": 2.41,
+      "action_success": true,
+      "action_status": 4,
+      "action_message": "stand_up stable; main motion model (slot 'rl') active",
+      "last_feedback_gz": -0.999,
+      "last_feedback_joint_error_rad": 0.082,
+      "post_success_fall_detected": 0,
+      "post_success_hold_s": 2.2,
+      "raw_frame_count": 62
+    }
+  ],
+  "extra_keyframe_samples_all_success": [
+    "near_down_mild_101",
+    "near_down_mild_103",
+    "near_down_mild_106",
+    "near_down_mild_107",
+    "near_down_mild_110",
+    "near_down_mild_111",
+    "near_down_mild_104",
+    "default_tilt_44"
+  ],
+  "extra_samples_note": "8 additional keyframe random-pose samples (near-down / default-tilt) also recovered with the default gate in standalone runs; not included in the video. Pose_00/01/02 are the three uniform random samples shown publicly."
+}

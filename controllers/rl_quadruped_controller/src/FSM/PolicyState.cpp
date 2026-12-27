@@ -137,8 +137,12 @@ PolicyState::PolicyState(CtrlInterfaces& ctrl_interfaces,
   configureForModel(ctrl_component.model_manager_->modelForSlot(policy_slot_));
   if (transition_ != rl_quadruped_controller::PolicyTransition::RL)
   {
-    // Mirror the legacy FixedStand/FixedDown transition timing: don't accept a
-    // mode change before ~1.8 s of the new model has run.
+    // ~1.8 s minimum phase time:
+    //  - DOWN: legacy FIXEDDOWN dwell before accepting FSM commands;
+    //  - STAND_UP: minimum stand-up phase before the stand_up -> locomotion
+    //    handoff is allowed.  The handoff still needs the stability gate to
+    //    hold for stand_complete_hold_seconds; this minimum avoids handing
+    //    over during the initial fast rise.  There is no FIXEDSTAND state.
     min_dwell_ticks_ = static_cast<std::size_t>(
       std::lround(1.8 * static_cast<double>(ctrl_interfaces_.frequency_)));
   }
@@ -289,7 +293,7 @@ void PolicyState::run(const rclcpp::Time&/*time*/, const rclcpp::Duration&/*peri
     ++dwell_ticks_;
   }
 
-  if (transition_ == rl_quadruped_controller::PolicyTransition::STAND &&
+  if (transition_ == rl_quadruped_controller::PolicyTransition::STAND_UP &&
       active_model_ && active_model_->config.auto_stand_to_rl)
   {
     const auto& imu = ctrl_interfaces_.imu_state_interface_;
@@ -311,6 +315,8 @@ void PolicyState::run(const rclcpp::Time&/*time*/, const rclcpp::Duration&/*peri
           static_cast<float>(joint_pos[r].get().get_value()) - default_pos[r]);
       }
       joint_error /= static_cast<float>(rl_quadruped_controller::kProprioceptiveJointCount);
+      last_stand_gravity_z_ = gravity[2];
+      last_stand_joint_error_ = joint_error;
       const bool upright =
         gravity[2] <= static_cast<float>(active_model_->config.stand_complete_gravity_z) &&
         joint_error <= static_cast<float>(active_model_->config.stand_complete_joint_error);
@@ -381,39 +387,37 @@ void PolicyState::exit()
 
 FSMStateName PolicyState::checkChange()
 {
-  if (transition_ != rl_quadruped_controller::PolicyTransition::RL &&
+  if (transition_ == rl_quadruped_controller::PolicyTransition::DOWN &&
       dwell_ticks_ < min_dwell_ticks_)
   {
     return state_name;
   }
-  if (transition_ == rl_quadruped_controller::PolicyTransition::STAND &&
-      active_model_ && active_model_->config.auto_stand_to_rl)
+  if (transition_ == rl_quadruped_controller::PolicyTransition::STAND_UP)
   {
-    const int command = ctrl_interfaces_.control_inputs_.command;
-    if (command == 1)
-    {
-      return FSMStateName::PASSIVE;
-    }
-    if (command == 2)
-    {
-      return FSMStateName::FIXEDDOWN;
-    }
-    if (command == 3)
-    {
-      return FSMStateName::RL;
-    }
+    // Internal RL phase: StateRL owns FSM transitions and decides when the
+    // stand_up -> locomotion phase switch happens (see standGateStatus()).
+    return state_name;
+  }
+  return rl_quadruped_controller::policyCommandTarget(
+    transition_, ctrl_interfaces_.control_inputs_.command);
+}
+
+PolicyState::StandGateStatus PolicyState::standGateStatus() const
+{
+  StandGateStatus status;
+  status.enabled = transition_ == rl_quadruped_controller::PolicyTransition::STAND_UP &&
+                   active_model_ && active_model_->config.auto_stand_to_rl;
+  status.gravity_z = last_stand_gravity_z_;
+  status.joint_error = last_stand_joint_error_;
+  if (status.enabled)
+  {
     const auto hold_ticks = std::max<std::size_t>(
       1, static_cast<std::size_t>(std::lround(
            active_model_->config.stand_complete_hold_seconds *
            static_cast<double>(ctrl_interfaces_.frequency_))));
-    if (upright_ticks_ >= hold_ticks)
-    {
-      return FSMStateName::RL;
-    }
-    return FSMStateName::FIXEDSTAND;
+    status.satisfied = dwell_ticks_ >= min_dwell_ticks_ && upright_ticks_ >= hold_ticks;
   }
-  return rl_quadruped_controller::policyCommandTarget(
-    transition_, ctrl_interfaces_.control_inputs_.command);
+  return status;
 }
 
 void PolicyState::startWorkers()

@@ -1,0 +1,15 @@
+# Ask rl_quadruped_controller to get the robot upright with the model-based
+# stand_up policy. Empty goal: the controller picks the right path from the
+# current FSM state (FIXEDDOWN waits for its dwell, PASSIVE starts stand_up,
+# RL locomotion first damps, ...). After stand_up is stable the controller
+# automatically hands over to the main motion model (policy slot `rl`).
+---
+bool success
+string message
+---
+# phase: waiting_down | damping | stand_up
+string phase
+string fsm_state
+float64 elapsed_sec
+float32 projected_gravity_z
+float32 joint_error

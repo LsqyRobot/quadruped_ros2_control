@@ -169,25 +169,27 @@ rl_quadruped_controller:
     # at runtime. A per-slot override takes precedence over the global default:
     #   inference_backend: "pytorch"
     #   inference_model: "himloco.onnx"   # empty = auto by selected backend
-    # FSM states bind a slot: StateRL owns "rl". If "stand" and/or "down" slots
-    # are configured, FixedStand/FixedDown become model-driven PolicyState;
-    # otherwise they keep the legacy PD implementation.
-    # Default: `stand` uses the trained IsaacLab self-righting (翻身站立) policy
-    # (stand_up, Go2-GetUp-Mixed); after it holds upright for the configured hold
-    # time, the STAND state auto-switches to RL (`rl` -> himloco). `rl` stays
-    # himloco for walking; `down` is intentionally not configured yet (no trained
-    # lie-down policy; FixedDown keeps the legacy PD trajectory).
-    # Fall recovery: when RL detects a sustained fall (projected gravity z above
-    # threshold = tilted >60 deg by default), first enter PASSIVE damping
-    # (StatePassive, kp=0/kd=1) for `damping_seconds`, then call the stand_up
-    # model via FIXEDSTAND. After stand_up stabilizes it auto-switches to RL
-    # (himloco). command 1/2 can still override. Disable for non-fall-critical
-    # skills or tune the thresholds (e.g. jumping/stair policies).
+    # v0.0.6 FSM: only PASSIVE / FIXEDDOWN / RL (NO FIXEDSTAND state).
+    # RL is a composite StateRL state with internal phases:
+    #   stand_up    -> policy slot `stand` (model-based getup; 1.8 s minimum +
+    #                  stability gate) -> auto switch
+    #   locomotion  -> policy slot `rl` (MAIN motion model; currently himloco;
+    #                  replace this folder later without changing the FSM)
+    # `stand_up` is entered by the StandUp action (/rl_quadruped_controller/stand_up)
+    # or automatic fall recovery; Phase is published on /rl_quadruped_controller/rl_phase.
+    # `stand` is the getup model; `rl` is the main locomotion model; `down` is an
+    # optional FIXEDDOWN model (absent -> legacy PD). FIXEDDOWN command 2 no longer
+    # triggers stand-up. command 3 is unused in v0.0.6.
+    # Fall recovery: RL locomotion detects a sustained fall (projected gravity z
+    # above threshold = tilted >60 deg), enters PASSIVE damping (kp=0/kd=1) for
+    # `damping_seconds`, then enters RL stand_up; when stable it auto-switches
+    # to RL locomotion. No FIXEDSTAND. command 1/2 can still override. Disable
+    # for non-fall-critical skills or tune thresholds (e.g. jumping/stair).
     fall_recovery:
       enabled: true
       gravity_z_threshold: -0.5   # fall if projected gravity z > this (upright = -1)
       hold_seconds: 0.4           # condition must persist this long (debounce)
-      damping_seconds: 0.6        # PASSIVE damping time before FIXEDSTAND
+      damping_seconds: 0.6        # PASSIVE damping before RL stand_up (also damping before a StandUp action from RL locomotion)
 
     policy_models:
       rl:

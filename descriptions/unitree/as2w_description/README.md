@@ -1,7 +1,7 @@
 # Unitree AS2-W description (official import)
 
 Official Unitree AS2-W (**As2-W**, wheeled quadruped) robot description, imported
-verbatim from Unitree's `unitree_ros` repository for v0.0.5 integration work.
+verbatim from Unitree's `unitree_ros` repository for AS2-W integration work.
 
 ## Source
 

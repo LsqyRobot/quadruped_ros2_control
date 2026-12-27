@@ -1,0 +1,242 @@
+# AGENTS.md — 智能体工程接手说明
+
+> 给第一次接触本仓库的 coding agent：先读本文件，再读状态机设计文档；不要凭目录名猜行为。
+> 当前版本 **v0.0.6**（分支 `v0.0.6`）：**3 状态 FSM + StandUp Action（RL 控制器无 FIXEDSTAND）**。
+> 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
+> 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支 **`main`**。
+> 行为以代码 + [docs/state_machine/README.md](docs/state_machine/README.md) 为准。
+
+## 0. 先读这些（按顺序）
+
+| 顺序 | 文件 | 用途 |
+|---|---|---|
+| 1 | [docs/state_machine/README.md](docs/state_machine/README.md) | **当前状态机唯一权威说明**：3 状态、RL 内部 phase、StandUp Action、command 表、门限、时序、已知问题、3 张 Excalidraw 图 |
+| 2 | [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md) | 当前实测：Action、rqt、自动摔倒恢复、随机摔倒演示（§6）、测试计数 |
+| 3 | [todo.md](todo.md) | 当前未解决 / 未验收问题（先看第 1–3 节） |
+| 4 | [README.md](README.md) | 总入口：当前能力、Quick Start、架构、测试、Troubleshooting、目录 |
+| 5 | [controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md) | RL 包实现：模型清单、槽位、观测/推理、FSM、rqt |
+| 6 | [tests/README.md](tests/README.md) | pytest / gtest 结构与断言 |
+| 7 | [docs/validation/README.md](docs/validation/README.md) | 当前验证记录索引（只列当前版本） |
+
+> 工作树只保留**当前版本**的文档/验证/媒体。旧版本内容需要时在 git 历史中查找；不要照抄
+> 旧设计（如 FIXEDSTAND、command 3→RL、旧 rqt 一键宏）来实现当前功能。
+
+## 1. 工程一句话
+
+Go2 四足机器人（12 关节）在 **WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 +
+ros2_control** 下的控制栈：`unitree_guide_controller` 是独立保留的 guide FSM（含
+FIXEDSTAND/TROTTING 等）；`rl_quadruped_controller` 是当前重点（3 状态 FSM + Action）；
+`ocs2_quadruped_controller` 是保留但**依赖未装、未验收**的可选模块。不要删 guide/OCS2。
+
+当前 RL 控制链（默认 ONNX；`policy_models`: `rl=himloco`、`stand=stand_up`、`down` 未配置）：
+
+```text
+PASSIVE（阻尼 kp=0/kd=1） --command 2--> FIXEDDOWN（PD 轨迹，1.8 s dwell）
+                                                │
+              StandUp Action / 自动摔倒恢复 ───┴─→ RL stand_up（slot stand = stand_up ONNX）
+                                                        │ 最短 1.8 s + gate 0.30 s
+                                                        ▼
+                                                RL locomotion（slot rl = 主运动模型；当前 himloco）
+```
+
+## 2. 当前状态机（v0.0.6，不要改回旧设计）
+
+RL 控制器 FSM **只有 `PASSIVE` / `FIXEDDOWN` / `RL`**，没有 `FIXEDSTAND`、没有
+`StateFixedStand.{h,cpp}`、没有 `PolicyTransition::STAND`；`FSMStateName::FIXEDSTAND` 只属于
+独立 guide 控制器。`command 3` 不使用。
+
+| 状态 | 默认行为 | 命令/自动转移 |
+|---|---|---|
+| `PASSIVE` | `StatePassive`：kp=0、kd=1，command=0 | 仅 `command 2 → FIXEDDOWN`；`0/1/3` 保持；无 dwell |
+| `FIXEDDOWN` | PD 轨迹（无 `down` 槽；tanh 1.2 s → down_pos，1.8 s dwell 后才接受切换）；进入清 command=0 | dwell 后仅 `command 1 → PASSIVE`；`0/2/3` 保持；**`command 2` 不站立** |
+| `RL`（复合 `StateRL`） | phase `stand_up`（`stand` 槽）→ 稳定后 phase `locomotion`（`rl` 槽 = 主运动模型，当前 himloco；换 `policy_models.rl.folder` 可换模型，FSM 不变） | `command 1 → PASSIVE`；`command 2 → FIXEDDOWN`；`0/3` 保持 RL；无 dwell |
+
+- **StandUp Action**：`control_input_msgs/action/StandUp`；`/rl_quadruped_controller/stand_up`；
+  空 Goal；feedback（phase waiting_down/damping/stand_up、fsm_state、elapsed、gz、joint_error）；
+  result success/message；支持 cancel；约 10 Hz。
+  - FIXEDDOWN → 等 dwell → RL stand_up；PASSIVE(无 pending) → 先 FIXEDDOWN（安全趴下）→ dwell
+    → RL stand_up；PASSIVE(pending) → 接续阻尼到 0.6 s；RL locomotion → 先 PASSIVE 阻尼 0.6 s；
+    RL stand_up → reject/abort；cancel → PASSIVE；command 1/2 可 abort/覆盖。
+  - **Action success 仅在 stand_up 稳定并已自动切到 locomotion（主模型）时返回**。
+- 自动摔倒恢复：仅 `RL locomotion`；`projected gz > −0.5` 连续 0.4 s（command≠1/2、无 action
+  goal）→ PASSIVE 阻尼 0.6 s → RL stand_up → 自动 RL locomotion；不经过 Action、无 FIXEDSTAND。
+- 稳定门限：`gz ≤ −0.90` 且 `mean|q−q_default| ≤ 0.35 rad` 连续 0.30 s，并且 stand_up phase
+  已运行 ≥ 1.8 s（`PolicyState::min_dwell_ticks_`；不是 FSM dwell）。
+- 状态反馈（transient_local，切换 + 5 Hz）：`/rl_quadruped_controller/fsm_state`
+  （`passive`/`fixed down`/`rl`）、`/rl_quadruped_controller/rl_phase`
+  （`stand_up`/`locomotion`，非 RL 为空）。
+- 控制输入：`/control_input`（`control_input_msgs/msg/Inputs`，command + lx/ly/rx），值锁存；
+  进入 PASSIVE/FIXEDDOWN 清 command=0；开始 stand_up 前 controller 清 command 与速度。
+- rqt 页：绿色 **StandUp Action** 按钮、阻尼/趴下/停止取消、仅 `RL · locomotion` 时可发速度；
+  没有“进入 RL”按钮/旧一键宏。
+- 摔倒检测仅 RL locomotion；`FIXEDDOWN` / `RL stand_up` 中不检测；PASSIVE 手动进入不自动站起。
+
+更细的逐 tick 规则、图、边界见 [docs/state_machine/README.md](docs/state_machine/README.md)。
+**改 FSM 时同步改代码 + 该文档 + Excalidraw 图 + rqt + probe + 静态/gtest + validation + todo。**
+
+## 3. 与用户协作的约定
+
+- 与用户用**中文**交流（文档也以中文为主）。
+- **先 review、后推送/申请合并**：功能改完后先把代码/设计文档交给用户浏览；用户确认后再
+  push / 创建 PR，不要自行申请合并。未确认前：本地 commit + 改动摘要 + 测试证据 + 未解决项。
+- 分支：`main` 是默认分支（用户口头可能说 master）；前一个分支合并后 fetch 最新 main，再从
+  它切下一个 `v0.0.x` 分支。不要直接改 main，不要 force push。对比链接格式：
+  `https://github.com/LsqyRobot/quadruped_ros2_control/compare/main...v0.0.x?expand=1`
+  （不要发 `/pull/new`）。
+- 只聚焦 RL 控制器；guide/OCS2 模块保留；OCS2 当前未验证，不要启动。
+- 不要过夸验证：仿真通过 ≠ 真机/任意姿态安全；未验收项记入 [todo.md](todo.md)。
+- **文档/验证/媒体只保留当前版本**（当前 v0.0.6）：不要提交旧版本的验证记录、截图、录屏；
+  发新版时删除上一版整个验证目录/媒体（git 历史会保留）。当前验证媒体在
+  `docs/validation/v0.0.6/`，当前 FSM 图在 `docs/state_machine/diagrams/`；功能资产
+  （`.images/` 机器人图、模型纹理、description 文档图）保留。
+- 用户会逐项看设计文档与图；图保持 Excalidraw 风格、可编辑（`.excalidraw` + PNG + builder），
+  不要只留 PNG 或 mermaid 截图。
+
+## 4. 构建 / 运行 / 测试
+
+```bash
+cd /home/lsqy_robot/quadruped_ros2_control
+source scripts/env.sh          # ROS2 Humble + workspace + FastDDS + Conan runtime（必须）
+
+bash scripts/build.sh          # 10 个包（含 rqt_rl_fsm_control）
+bash scripts/run_tests.sh -m "not integration"   # 快速静态/契约 17 项（~2 s）
+bash scripts/run_tests.sh                       # 完整 pytest 29 项；需要 WSLg；会自启停 sim/ctrl
+colcon test --packages-select rl_inference rl_quadruped_controller --event-handlers console_direct+
+colcon test-result --verbose                    # 当前 44 tests / 37 gtest cases
+bash scripts/run_rl_pipeline_probe.sh           # domain 43；build/rl_pipeline_probe/
+bash scripts/run_random_pose_demo.sh            # 随机摔倒演示；domain 55；WSLg+xdotool
+```
+
+手动运行：
+
+```bash
+ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description use_rviz:=false
+# 另开终端（同 ROS_DOMAIN_ID，默认 0）：
+bash scripts/run_rqt_control.sh
+ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/action/StandUp "{}" --feedback
+```
+
+- 环境：WSL2 Ubuntu 22.04、ROS2 Humble、MuJoCo 4.2.0、Conan 2.36.0、libtorch 2.5.0 /
+  ONNX Runtime 1.18.1 / MNN 3.0.0；外部 `unitree_mujoco` 在 `~/quadruped_deps/...`。
+- **ROS domain**：手动/rqt 默认 0；`run_tests.sh` 43；`verify_mujoco_sim.sh` 42；RL probe 43；
+  随机摔倒演示 55；unitree DDS 固定 domain 1。rqt/Action 必须与 controller 同 domain。
+- `scripts/build.sh` 用 `--symlink-install`，10 包包含 `rqt_rl_fsm_control`，不要漏。
+- 修改 FSM 的最低验证：build + 静态 17 + colcon 44 + probe + Action from FIXEDDOWN/PASSIVE/
+  RL locomotion + cancel + 强制摔倒阈值循环；涉及 rqt 时实机点一次并保存当前版本截图；
+  涉及随机演示时跑 `run_random_pose_demo.sh`。
+- 全量 pytest 29 项（12 项 MuJoCo 集成）当前版本未重跑；改 guide/common 时必须跑全量。
+- 当前基线：10 packages / 44 colcon tests / 37 gtest cases（model_manager 7、observation 6、
+  policy_state 4、rl_inference 20）/ 静态 17 / pytest 29 items。
+
+### WSL / 本机小贴士
+
+- 从 Windows 调 WSL：`wsl.exe -d Ubuntu-22.04 -- bash -lc "..."`；复杂引号/中文写 `/tmp/*.sh|py`
+  再执行。PowerShell 不要依赖 POSIX 管道。
+- WSLg 下 MuJoCo OpenGL 的 x11grab/xwd 是黑屏；验证截图/视频用 **Windows 侧**抓 `msrdc` 的
+  “MuJoCo : go2 scene (Ubuntu-22.04)” 窗口（随机摔倒媒体的做法）。rqt 窗口也可能在副屏。
+- 偶发 FastRTPS 发现慢（spawner 等 `/controller_manager`）：清理 `pkill -x unitree_mujoco`、
+  残留 `ros2_control_node`/launch、`/dev/shm/fastrtps_*`、`/dev/shm/sem.fastrtps_*` 后重启；
+  可周期性重发 `/robot_description`（`std_msgs/String`）辅助发现；不要同时开多个 controller。
+- 测试/探针出错会留下 sim/controller：检查
+  `pgrep -af 'unitree_mujoco|ros2_control_node|rqt_gui'`，确认后清理。
+- 临时改配置做强制测试（如 `fall_recovery.gravity_z_threshold: -1.5`）后必须恢复并 `git diff`。
+- 不提交 `build/`、`install/`、`log/`、`.log`、`.typescript`；原始抓帧/日志不入库；当前版本
+  的 MP4/GIF/contact sheet 可入库（GitHub 单图建议 <10 MB；本次 GIF 6.6 MB）。
+- **MuJoCo 随机姿态的坑**：hinge 实际角度 = `qpos − ref`，qpos0 = `ref`；把角度写进 joint
+  `ref` 并不能设置物理初始角。随机姿态写在 `<keyframe><key name="home" qpos="...">`（key 0），
+  由 runner 用 xdotool 点击 MuJoCo `Load key`（窗口相对坐标 (75,540)，client 1706×960）载入；
+  换 UI 缩放改 `LOAD_KEY_CLICK`；换 seed 若穿地用 `--lift`。这是演示工具，不是产品接口。
+- 演示 runner 使用 `ROS_DOMAIN_ID=55` 并清理残留 sim/controller；别与手动 rqt 栈同时跑。
+
+## 5. 代码地图
+
+| 位置 | 作用 |
+|---|---|
+| `controllers/rl_quadruped_controller/` | 当前重点 RL 控制器 |
+| `src/RlQuadrupedController.cpp` / `include/.../RlQuadrupedController.h` | 3 状态调度、StandUp Action server、fall recovery、fsm_state/rl_phase 发布 |
+| `src/FSM/StateRL.cpp` / `include/.../FSM/StateRL.h` | 复合 RL：stand_up ↔ locomotion |
+| `src/FSM/PolicyState.cpp` | 策略 runner、stand_up 1.8 s + gate、500/50 Hz 队列 |
+| `include/.../FSM/PolicyTransition.h` | command→FSM 映射（RL/DOWN；STAND_UP 仅内部 phase） |
+| `test/test_policy_state.cpp`, `test_model_manager.cpp`, `test_observation_pipeline.cpp` | gtest |
+| `commands/control_input_msgs/` | `msg/Inputs.msg` + `action/StandUp.action` |
+| `commands/rqt_rl_fsm_control/` | rqt Action 页面（Python 插件：`rqt_rl_fsm_control/fsm_control.py`） |
+| `libraries/controller_common/` | FSM 基类、StatePassive、StateFixedDown；guide 默认 `allow_stand_transition=true`，RL 传 false |
+| `descriptions/unitree/go2_description/config/robot_control.yaml` | 控制器/槽位/fall_recovery 参数 |
+| `descriptions/unitree/go2_description/config/{onnx,pytorch,mnn}/<model>/` | 模型 + config.yaml（stand_up 在 onnx/pytorch stand_up；无 mnn stand_up） |
+| `libraries/rl_inference/` | Torch/ONNX/MNN 纯虚 InferenceBackend |
+| `libraries/quadruped_bringup/launch/mujoco.launch.py` | 共享单命令 launch（sim + rsp + controller_manager + broadcasters + controller） |
+| `scripts/tools/rl_pipeline_probe.py` | 当前 probe：PASSIVE→cmd2→FIXEDDOWN→StandUp→stand_up→locomotion→6 s 前进；断言无 fixed stand |
+| `scripts/tools/gen_fallen_pose_scene.py` | 随机摔倒姿态生成（keyframe 0；seed 20261227+101·i；--lift） |
+| `scripts/tools/random_pose_standup_demo.py` | 单姿态 runner：normal→RL loco→换随机 scene→Load key→StandUp Action→hold/检查复倒 |
+| `scripts/run_random_pose_demo.sh` | 一键生成 3 个场景并逐个跑演示 |
+| `docs/state_machine/` | 当前状态机 README + 3 套 Excalidraw/PNG + builder |
+| `docs/validation/v0.0.6/` | 当前实测记录 + rqt 截图 + 随机摔倒 media/metrics |
+| `todo.md`, `version.txt` | 当前未解决问题 / 当前版本说明 |
+
+头文件放各包 `include/<pkg>/...`，`src/` 只放 `.cpp`（静态测试会断言 RL `src/` 下无 `.h/.hpp`）。
+C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
+
+## 6. 模型与配置的关键事实
+
+- `robot_control.yaml`：`policy_models.rl.folder=himloco`、`stand.folder=stand_up`、`down` 未配置。
+  - `rl` = 主运动模型：stand_up 稳定后自动切它；换 `policy_models.rl.folder` + 资产，FSM 不变。
+  - `stand` = 模型站立（getup）：仅 RL `stand_up` phase；当前是进入 RL/Action/fall recovery 的必需槽。
+  - `down` 可选；未配置时 FIXEDDOWN 用 PD 轨迹。`inference_backend` 默认 `onnx`（可 per-slot/
+    manifest 覆盖 pytorch/mnn），启动时 eager-load 全部 `policy_models.*`，运行时不切换。
+  - 额外槽位只会被加载，FSM 只消费 `rl`/`stand`/`down`；多技能 FSM 是 todo 开放项。
+- stand_up manifest 要点：42 维/帧 × 5 帧 **term-major**（210），`history_order: "term"`；
+  训练侧按关节类型分组的 `joint_order` 与控制器按腿顺序的 `controller_joint_order` 做 name
+  remap；`action_scale=0.5`、clip ±5、EMA 0.6、kp=25/kd=0.5；改 config 时 onnx/pytorch 同步。
+- gate 参数：`auto_stand_to_rl: true`、`stand_complete_gravity_z: -0.90`、
+  `stand_complete_joint_error: 0.35`、`stand_complete_hold_seconds: 0.30`；
+  `auto_stand_to_rl:false` 时 Action 会一直等（无 timeout，已知限制）。
+- fall：`fall_recovery.enabled=true`、`gravity_z_threshold=-0.5`、`hold_seconds=0.4`、
+  `damping_seconds=0.6`。
+- 常见误改：不要加回 RL FIXEDSTAND/StateFixedStand/command 3→RL；不要改回 PASSIVE 直接
+  stand_up（启动时可能站着，曾带倒）；PASSIVE 的 Action 走 FIXEDDOWN 安全路线；FIXEDDOWN
+  dwell 1.8 s；command 1/2 优先并 abort Action；Action cancel 回 PASSIVE；共享
+  `StateFixedDown` 不要破坏 guide 默认路径。
+- 新状态/技能必须同步：PolicyTransition、controller、rqt、probe、static/gtest、
+  docs/state_machine + 图、todo/version/validation。
+
+## 7. 文档 / 图 / 验证维护
+
+- **状态机**：[docs/state_machine/README.md](docs/state_machine/README.md) 权威；图在
+  [diagrams/](docs/state_machine/diagrams/)：`go2_rl_fsm_overview`、`go2_rl_standup_entry`、
+  `go2_rl_standup_action`（各 `.excalidraw` + `.png` + builder）。
+- 重渲染：`python3 docs/state_machine/diagrams/build_diagrams.py`，再用
+  `pnpm dlx @excalidraw/cli@1.4.0 render ... --scale 1.5`（Chrome 路径本机见 README）；
+  改文案后检查溢出；也可在 <https://excalidraw.com/> 编辑导出 PNG。不要换成 mermaid 截图。
+- 验证记录格式：`docs/validation/v0.0.6/README.md`（改动摘要、环境、测试计数、时序、截图、
+  限制）；历史版本资料只在 git 历史，不在工作树。
+- 改完检查：`git diff --check`、`python3 /tmp/check_all_md_links.py`（若在）、静态测试。
+- 当前基线：10 packages / 44 colcon / 37 gtest / 静态 17 / pytest 29 items。
+
+## 8. 当前已知问题（摘要；完整见 [todo.md](todo.md)）
+
+- Action 无 timeout/retry；stand_up phase 最短 1.8 s 硬编码；`stand` 槽必需；command 3 不使用、
+  FIXEDDOWN command 2 不站立；PASSIVE Action 先绕 FIXEDDOWN。
+- 摔倒检测仅 RL locomotion + gz>−0.5 连续 0.4 s；无高度/接触；跳跃/爬楼可能误触；真实摔倒/
+  任意极端姿态/真机未验收；无恢复统计/看门狗/重试。
+- 随机摔倒演示 3/3 公开（+8 补充=11/11），但为 keyframe 注入，不是物理推倒；Load key 依赖
+  WSLg/xdotool；生成器不自动查穿地（`--lift`）。
+- rqt：仅 PASSIVE StandUp 点击/部分 probe 路径实测；趴下/速度/页面取消未逐项点测；速度锁存
+  无 deadman；topic/namespace 写死；状态可能过期；无 GUI 自动化。
+- 多技能 FSM、AS2-W、`lin_vel`、模型热切换、可视化观测、500 Hz CPU 基准、RL 纳入 pytest
+  门禁、CI、真实 Go2/其他机型等均为开放项（todo.md）。
+
+## 9. 接手检查清单
+
+1. `git status -sb` / `git log --oneline -5`：确认分支、未提交改动、最近 commit；不要覆盖
+   用户/其他 agent 工作区改动。
+2. 读本文件 → [README.md](README.md) → [docs/state_machine/README.md](docs/state_machine/README.md)
+   → [todo.md](todo.md) → [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)。
+3. `source scripts/env.sh && bash scripts/run_tests.sh -m "not integration"`；确认
+   `pgrep -af 'unitree_mujoco|ros2_control_node|rqt_gui'` 无旧测试残留。
+4. 改动只碰相关包；头文件放 `include/`；不要删 guide/OCS2；不要恢复 RL FIXEDSTAND。
+5. FSM/Action/模型改动后跑最低验证、更新文档/图/验证；新限制写入 todo。
+6. 给用户：中文总结 + 文件链接 + 实测证据 + 未解决项；**等用户确认后再 push / 申请合并**。
+
+---
+
+*本文件是 agent 入口索引，不是用户手册；功能细节以各目录 README 为准。*

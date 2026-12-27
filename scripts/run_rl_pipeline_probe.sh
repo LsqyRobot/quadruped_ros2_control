@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# v0.0.3: drive rl_quadruped_controller into RL and capture observation/inference
-# pipeline statistics (500 Hz updates, ~50 Hz sampled/inference, 100-frame queues).
+# v0.0.6: drive the 3-state FSM PASSIVE -> FIXEDDOWN, request model stand-up with
+# the StandUp action, then capture RL locomotion observation/inference statistics
+# (500 Hz updates, ~50 Hz sampled/inference, 100-frame queues).
 # Artifacts: build/rl_pipeline_probe/{mujoco,control}.log
 set -euo pipefail
 

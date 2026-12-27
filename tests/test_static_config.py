@@ -183,6 +183,26 @@ def test_controller_manager_configuration(control_cfg):
     controller_src = (REPO_ROOT / 'controllers' / 'rl_quadruped_controller' / 'src' /
                       'RlQuadrupedController.cpp').read_text()
     assert '/rl_quadruped_controller/fsm_state' in controller_src
+    assert '/rl_quadruped_controller/rl_phase' in controller_src
+    # v0.0.6: 3-state FSM (PASSIVE / FIXEDDOWN / RL). stand_up is StateRL's
+    # internal phase, requested through the StandUp action; no FIXEDSTAND state,
+    # no StateFixedStand files in the RL controller.
+    rl_root_early = REPO_ROOT / 'controllers' / 'rl_quadruped_controller'
+    assert 'FSMStateName::FIXEDSTAND' not in controller_src
+    assert not (rl_root_early / 'include' / 'rl_quadruped_controller' / 'FSM' / 'StateFixedStand.h').exists()
+    assert not (rl_root_early / 'src' / 'FSM' / 'StateFixedStand.cpp').exists()
+    assert (rl_root_early / 'src' / 'FSM' / 'StateRL.cpp').is_file()
+    assert 'StateRL' in controller_src and 'StandUp action server' in controller_src
+    assert '/rl_quadruped_controller/stand_up' in controller_src
+    action_file = REPO_ROOT / 'commands' / 'control_input_msgs' / 'action' / 'StandUp.action'
+    assert action_file.is_file()
+    action_text = action_file.read_text()
+    assert 'bool success' in action_text and 'string phase' in action_text
+    assert 'action/StandUp.action' in (REPO_ROOT / 'commands' / 'control_input_msgs' / 'CMakeLists.txt').read_text()
+    rqt_src = (rqt_root / 'rqt_rl_fsm_control' / 'fsm_control.py').read_text()
+    assert 'from control_input_msgs.action import StandUp' in rqt_src
+    assert 'ActionClient' in rqt_src and '/rl_quadruped_controller/stand_up' in rqt_src
+    assert '/rl_quadruped_controller/rl_phase' in rqt_src
 
     # v0.0.5: assets are grouped by inference type under config/{onnx,pytorch,mnn}.
     config_root = GO2_DIR / 'config'
@@ -217,7 +237,8 @@ def test_controller_manager_configuration(control_cfg):
     assert stand_up['action_ema_alpha'] == 0.6
     assert stand_up['auto_stand_to_rl'] is True
 
-    # Fall recovery defaults: fall in RL -> PASSIVE damping -> FIXEDSTAND stand_up.
+    # Fall recovery defaults: fall in RL locomotion -> PASSIVE damping ->
+    # RL stand_up phase (slot 'stand') -> automatic RL locomotion.
     fall = rl['fall_recovery']
     assert fall['enabled'] is True
     assert fall['gravity_z_threshold'] == -0.5

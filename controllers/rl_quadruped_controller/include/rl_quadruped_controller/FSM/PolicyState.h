@@ -1,12 +1,13 @@
 //
-// Generic model-driven FSM state.
+// Model-driven policy runner used by the RL state.
 //
 // v0.0.3: 500 Hz proprioceptive observation queue, locked 50 Hz sampler and
-// backend-agnostic 50 Hz inference worker. v0.0.4: each state binds one
+// backend-agnostic 50 Hz inference worker. v0.0.4: each runner binds one
 // `policy_models.<slot>` model at construction (loaded eagerly at controller
-// startup); the FSM transition selects which policy is active. Stand/down can
-// become model-driven by configuring `stand`/`down` slots; otherwise the
-// controller keeps using the legacy PD states.
+// startup). v0.0.6: the RL controller no longer has a FIXEDSTAND FSM state.
+// StateRL owns two runners as internal phases: `stand_up` (slot `stand`,
+// PolicyTransition::STAND_UP) and `locomotion` (slot `rl`, PolicyTransition::RL).
+// FIXEDDOWN can still be model-driven through the optional `down` slot.
 //
 
 #ifndef POLICYSTATE_H
@@ -58,6 +59,16 @@ public:
   void exit() override;
 
   FSMStateName checkChange() override;
+
+  // Stand-up phase completion gate (used by StateRL, not by an FSM transition).
+  struct StandGateStatus
+  {
+    bool enabled{false};      // stand_up phase + auto_stand_to_rl model config
+    bool satisfied{false};    // gate has held for stand_complete_hold_seconds
+    float gravity_z{-1.0f};   // last projected gravity z (upright ~= -1)
+    float joint_error{0.0f};  // last mean |q - stand default pose| [rad]
+  };
+  [[nodiscard]] StandGateStatus standGateStatus() const;
 
 protected:
   using Clock = std::chrono::steady_clock;
@@ -118,9 +129,12 @@ protected:
   bool action_ema_initialized_{false};
   std::array<float, rl_quadruped_controller::kProprioceptiveJointCount> action_ema_position_robot_{};
 
-  // Stand-up completion detector (only used when model config enables
-  // auto_stand_to_rl): continuous ticks with projected gravity z <= threshold.
+  // Stand-up completion detector (STAND_UP phase; only when the model config
+  // enables auto_stand_to_rl): continuous ticks with projected gravity z and
+  // joint-pose error inside the configured gate.
   std::size_t upright_ticks_{0};
+  float last_stand_gravity_z_{-1.0f};
+  float last_stand_joint_error_{0.0f};
 
   // Worker lifecycle
   std::atomic<bool> running_{false};

@@ -1,12 +1,18 @@
 //
-// FSM transition policy for model-driven states.
+// FSM transition policy for the model-driven RL controller.
 //
-// RL:    command 1 -> PASSIVE, 2 -> FIXEDDOWN, default -> RL
-// STAND: command 1 -> PASSIVE, 2 -> FIXEDDOWN, 3 -> RL, default -> FIXEDSTAND
-// DOWN:  command 1 -> PASSIVE, 2 -> FIXEDSTAND, default -> FIXEDDOWN
+// The RL controller has three FSM states: PASSIVE / FIXEDDOWN / RL.
+// RL has two internal phases owned by StateRL (not separate FSM states):
+//   - stand_up    : the model-based getup phase (policy slot `stand`)
+//   - locomotion  : the main motion model (policy slot `rl`, currently himloco)
+// The stand-up phase starts from the StandUp action or automatic fall recovery
+// and automatically switches to locomotion when the stand-up gate holds.
 //
-// STAND/DOWN also require the state to have been active for a minimum dwell time
-// (see PolicyState) before transitions are accepted, mirroring the old PD states.
+// FSM command map (only two commands still change FSM state):
+//   RL   : command 1 -> PASSIVE, command 2 -> FIXEDDOWN, default -> RL
+//   DOWN : command 1 -> PASSIVE, default -> FIXEDDOWN
+// STAND_UP is an internal RL phase; StateRL owns its command handling
+// (command 1/2 leave RL as usual), so there is no FIXEDSTAND target here.
 //
 
 #ifndef RL_QUADRUPED_CONTROLLER__FSM__POLICY_TRANSITION_H_
@@ -19,8 +25,8 @@ namespace rl_quadruped_controller
 enum class PolicyTransition
 {
   RL,
-  STAND,
   DOWN,
+  STAND_UP,  // internal StateRL phase only; never an FSM transition target
 };
 
 inline FSMStateName policyCommandTarget(const PolicyTransition transition, const int command)
@@ -34,21 +40,13 @@ inline FSMStateName policyCommandTarget(const PolicyTransition transition, const
         case 2: return FSMStateName::FIXEDDOWN;
         default: return FSMStateName::RL;
       }
-    case PolicyTransition::STAND:
-      switch (command)
-      {
-        case 1: return FSMStateName::PASSIVE;
-        case 2: return FSMStateName::FIXEDDOWN;
-        case 3: return FSMStateName::RL;
-        default: return FSMStateName::FIXEDSTAND;
-      }
     case PolicyTransition::DOWN:
-      switch (command)
-      {
-        case 1: return FSMStateName::PASSIVE;
-        case 2: return FSMStateName::FIXEDSTAND;
-        default: return FSMStateName::FIXEDDOWN;
-      }
+      return command == 1 ? FSMStateName::PASSIVE : FSMStateName::FIXEDDOWN;
+    case PolicyTransition::STAND_UP:
+      // Internal stand-up phase: never called for FSM changes (StateRL wraps it
+      // and uses the RL mapping above). Return RL so an accidental call cannot
+      // produce a non-existent FIXEDSTAND target.
+      return FSMStateName::RL;
   }
   return FSMStateName::INVALID;
 }

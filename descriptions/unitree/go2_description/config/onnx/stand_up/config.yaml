@@ -77,9 +77,12 @@ joint_order:
 default_dof_pos: [0.1, -0.1, 0.1, -0.1, 0.8, 0.8, 1.0, 1.0,
                   -1.5, -1.5, -1.5, -1.5]
 
-# Stand-up completion handoff: training success gate also checked height/contacts
-# (not available to the current controller). Deployable subset: upright gravity
-# (g_z <= -0.90) held for 0.30 s, after the FSM dwell, then switch to RL=himloco.
+# Stand-up completion handoff (v0.0.6): StateRL stays in FSM state RL while it runs
+# the internal stand_up phase (slot `stand`), then auto-switches phase to
+# locomotion (slot `rl`, main motion model). Training success gate also checked
+# height/contacts (not available to the controller). Deployable subset: upright
+# gravity (g_z <= -0.90) + mean joint error <= 0.35 held for 0.30 s, and the
+# stand_up phase has run for at least 1.8 s. No FIXEDSTAND state.
 auto_stand_to_rl: true
 stand_complete_gravity_z: -0.90
 # Additional deployable guard: mean |q - default pose| in controller order.

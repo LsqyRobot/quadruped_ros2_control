@@ -1,71 +1,92 @@
-# rqt_rl_fsm_control — Go2 RL FSM 手柄替代页
+# rqt_rl_fsm_control — Go2 RL FSM / StandUp Action 页面（v0.0.6）
 
-没有手柄时，用这个 rqt 页面手动触发 `rl_quadruped_controller` 的 FSM：
+没有手柄时，用这个 rqt 页面手动调用 **3 状态 FSM**（`PASSIVE / FIXEDDOWN / RL`）和
+**模型站立 StandUp Action**。它不包含 FIXEDSTAND、也没有旧的一键 command 宏。
 
 ```text
-PASSIVE（阻尼）→ FIXEDDOWN（趴下）→ FIXEDSTAND（stand_up 翻身站立）→ RL（himloco）
+PASSIVE --command 2--> FIXEDDOWN --StandUp Action（等 dwell）--> RL stand_up
+       --自动稳定门限--> RL locomotion（主运动模型：当前 himloco，可替换）
 ```
 
-它发布 `/control_input`（`control_input_msgs/msg/Inputs`），并订阅控制器新增的
-`/rl_quadruped_controller/fsm_state`（`std_msgs/msg/String`，每次状态切换 + 5 Hz 刷新，
-transient_local）来安全地等待每一步完成。
+接口：
+
+| 接口 | 说明 |
+|---|---|
+| `/control_input`（发布） | `control_input_msgs/msg/Inputs`：`command 1`=PASSIVE，`2`=FIXEDDOWN；RL 下 `lx/ly/rx` 速度；`command 3` 不再使用 |
+| `/rl_quadruped_controller/stand_up`（Action 客户端） | `control_input_msgs/action/StandUp`（空 Goal；带 feedback/result/cancel） |
+| `/rl_quadruped_controller/fsm_state`（订阅） | `std_msgs/String`：`passive` / `fixed down` / `rl`（切换 + 5 Hz，transient_local） |
+| `/rl_quadruped_controller/rl_phase`（订阅） | `std_msgs/String`：RL 时 `stand_up` / `locomotion`，非 RL 为空（切换 + 5 Hz，transient_local） |
+
+不需要页面时也可直接调 Action：
+
+```bash
+ros2 action send_goal /rl_quadruped_controller/stand_up \
+  control_input_msgs/action/StandUp "{}" --feedback
+```
 
 ## 启动
 
-先按常规方式启动仿真/控制栈（终端 1，例如）：
+终端 1 正常启动 RL 控制栈（需 `policy_models.stand`，默认 `stand_up`）：
 
 ```bash
 source scripts/env.sh
 ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description use_rviz:=false
 ```
 
-另开终端（终端 2）打开本页面：
+终端 2 打开页面：
 
 ```bash
 source scripts/env.sh
 bash scripts/run_rqt_control.sh
-# 等价于：ros2 run rqt_gui rqt_gui -s RlFsmControl
+# 等价于 ros2 run rqt_gui rqt_gui -s RlFsmControl
 ```
 
-也可以先开通用 rqt：`ros2 run rqt_gui rqt_gui`，然后在菜单
-**Plugins → Robot Control → RL FSM Control** 中添加。
+也可以先开 `ros2 run rqt_gui rqt_gui`，再在 **Plugins → Robot Control → RL FSM Control**
+添加。`ROS_DOMAIN_ID` 需与 controller 一致（默认 0，`run_rqt_control.sh` 不强制设置）。
 
 ## 页面功能
 
-- **一键翻身站立**：状态驱动的宏，自动按以下顺序发命令并等待状态：
-  1. 若当前在 RL → `command=1` 进入 PASSIVE 阻尼；
-  2. 进入 PASSIVE 后 → `command=2` 进入 FIXEDDOWN；
-  3. FIXEDDOWN 保持 2 s（等 1.8 s dwell）→ `command=2` → FIXEDSTAND 调用 `stand_up` 模型；
-  4. 到 FIXEDSTAND 立即释放 command（0），`stand_up` 直立满足门限后自动切回 RL（himloco）。
-  - 若点击时已经在 FIXEDSTAND，只提示并等待自动切 RL。
-- **阻尼 PASSIVE (1)**：保持 `command=1` 直到状态变成 passive（含等待当前 dwell 结束）。
-- **趴下 FIXEDDOWN (2)**：保持 `command=2` 直到状态变成 fixed down，然后释放为 0 保持趴下。
-- **进入 RL himloco (3)**：仅在 FIXEDSTAND 时按住 `command=3`，直到状态变成 rl。
-- **停止 / 取消宏**：立即停止宏并发布 `command=0` 与零速度（不会改变 FSM 状态，
-  在 RL 中保持 RL 但机器人停止移动）。
-- **RL 速度指令**：`ly` 前进、`lx` 横向、`rx` 转向，直接发布到 `/control_input`
-  （控制映射：x=ly，y=−lx，yaw=−rx；仅在 RL 状态发送；范围保守 ±0.6/±0.4/±0.6）。
-  **停止移动** 发零速度。
+- **调用站立 StandUp Action**（绿色按钮）：发送 `StandUp` goal（空 goal），由 controller 按
+  当前状态决定路径：
+  - 当前 PASSIVE（无摔倒阻尼）：先安全进入 FIXEDDOWN 等 1.8 s dwell，再 RL stand_up
+    （避免对还站着的机器人直接跑 getup 模型）；
+  - 当前 FIXEDDOWN：等剩余 dwell → RL stand_up；
+  - 当前 RL locomotion：先 PASSIVE 阻尼 0.6 s → RL stand_up；
+  - 当前 RL stand_up：goal 被拒绝/abort；
+  - 当前 PASSIVE 且摔倒阻尼倒计时中：加入阻尼倒计时 → RL stand_up。
+  - Goal 成功后（stand_up 达到 1.8 s 最短 + gate 0.3 s → 自动切 locomotion）result
+    `success=true`；页面显示 RL · locomotion 并允许速度。
+  - Feedback 约 10 Hz：`phase`（waiting_down / damping / stand_up）、`fsm_state`、`elapsed_sec`、
+    `projected_gravity_z`、`joint_error`（stand_up 阶段为实时门限值）。
+- **阻尼 PASSIVE (command 1)** / **趴下 FIXEDDOWN (command 2)**：只发一条 command；
+  `/control_input` 锁存。进入 PASSIVE/FIXEDDOWN 时 controller 会清 command=0。FIXEDDOWN
+  的 dwell 1.8 s 内命令不会生效；要站立用绿色 Action 按钮（不要用 command 3/旧 2-2-3 流程）。
+- **停止移动 / 取消站立**：若有进行中的 StandUp goal → `cancel_goal_async()`，controller
+  回 PASSIVE 阻尼；同时发 command=0 与零速度。
+- **RL locomotion 速度**：`ly` 前进、`lx` 横向、`rx` 转向；**仅当** `fsm_state=rl` 且
+  `rl_phase=locomotion` 且无 action pending 时按钮/输入框才启用；发送一次即锁存；
+  **停止移动** 清零。不是连续摇杆，也没有 deadman/看门狗。
+- 顶部状态条同时显示 `fsm_state` 与 `rl_phase`；日志显示 StandUp feedback/result、状态和
+  phase 切换。**没有“进入 RL”按钮**：进入 RL 只能由 StandUp Action（稳定后自动）或摔倒
+  自动恢复触发。
 
-## 状态反馈
+## 验证（v0.0.6）
 
-控制器在 `on_activate` / 每次 FSM 切换时发布，并以 5 Hz 刷新：
-
-```text
-/rl_quadruped_controller/fsm_state   std_msgs/msg/String
-  data: "passive" | "fixed down" | "fixed stand" | "rl"
-```
-
-页面顶部的状态条会实时显示当前状态；如果页面一直显示“等待控制器”，
-确认 `rl_quadruped_controller` 正在运行、ROS_DOMAIN_ID 与启动 controller 一致。
+- MuJoCo 实机：从 PASSIVE 点击绿色 StandUp 按钮 →
+  `PASSIVE → FIXEDDOWN → 1.8 s dwell → RL stand_up → 1.8 s → RL locomotion`，action success，
+  页面显示「RL · locomotion 主运动模型（himloco）」；截图
+  `docs/validation/v0.0.6/rqt_standup_action.png`。
+- 独立 probe 验证：StandUp Action from FIXEDDOWN（~1.8 s）、from PASSIVE（~3.7 s）、
+  from RL locomotion（先 0.6 s damping）、cancel（回 PASSIVE），以及自动摔倒恢复循环。
+- 未逐项点测：`趴下 FIXEDDOWN` 按钮、速度发送/停止按钮、Rqt 侧取消按钮的完整 UI 路径
+  （controller 侧 action cancel 已测）；详见 `docs/state_machine/README.md` 与 `todo.md`。
 
 ## 说明与限制
 
-- 这是**手动/辅助**页面；自动摔倒恢复（RL 中检测到摔倒 → PASSIVE 阻尼 → stand_up →
-  RL）由控制器 `fall_recovery.*` 实现，不依赖此页面。
-- 宏只依赖状态反馈，不读取仿真内部信息；若离开当前状态（比如外部 fall recovery 触发），
-  宏可能超时并自动发 command=0 退出；重新点击即可。
-- 没有手柄的摇杆连续输入：速度只发一次（controller 会保持该 `control_inputs` 值），
-  改变速度重新点“发送移动”，停车点“停止移动”。
-- 构建：`scripts/build.sh` 已包含本包（ament_python）；手动构建：
-  `colcon build --packages-select rqt_rl_fsm_control --symlink-install`。
+- `FIXEDSTAND` 已在 v0.0.6 从 RL controller 删除；`docs/state_machine/README.md` 是当前
+  状态机与流程图唯一权威说明。
+- StandUp Action 没有超时/自动失败重试：`auto_stand_to_rl: false` 或门限长期不满足时
+  goal 会一直处于 stand_up；请显式 cancel 或发 command 1/2（会 abort goal）。
+- rqt 无自动化测试；本页仅用 WSLg + Qt 5.15 的 rqt_gui 实测过。
+- 构建：`scripts/build.sh` 已包含本包；单独构建：
+  `colcon build --symlink-install --packages-select rqt_rl_fsm_control`。
