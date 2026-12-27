@@ -198,7 +198,7 @@ rl_quadruped_controller:
         # inference_model: ""
       stand:
         folder: "stand_up"
-    # Legacy single-model field is still accepted for old configs (gazebo.yaml),
+    # Legacy single-model field is still accepted for old single-model configs,
     # but policy_models.rl.folder takes precedence and is what new configs use.
     # model_folder: "himloco"
     # v0.0.3 observation pipeline: 500 Hz proprioceptive updates are sampled by

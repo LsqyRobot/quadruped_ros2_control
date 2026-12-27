@@ -15,7 +15,7 @@ bash scripts/build.sh        # 10 个 ROS2 包（含 rqt_rl_fsm_control）
 
 - 首次环境（apt、Conan、unitree_mujoco、补丁）由 `scripts/setup_env.sh` 负责；
   `scripts/build.sh` 用 Conan toolchain + `--symlink-install` 构建 10 包。
-- 直接对仓库根 `colcon build` 会因 OCS2/Gazebo 可选依赖缺失而失败；请用 `build.sh`。
+- 直接对仓库根 `colcon build` 会因 OCS2 等可选依赖缺失而失败；请用 `build.sh`。
 - 干净重建：清 `build/ install/ log/` 后重跑 `setup_env.sh` → `build.sh`；先看
   [troubleshooting.md](troubleshooting.md)。
 

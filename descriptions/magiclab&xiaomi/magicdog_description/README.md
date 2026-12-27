@@ -21,12 +21,3 @@ To visualize and check the configuration of the robot in rviz, simply launch:
 source ~/ros2_ws/install/setup.bash
 ros2 launch magicdog_description visualize.launch.py
 ```
-
-### Gazebo Harmonic
-
-* Unitree Guide Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch unitree_guide_controller gazebo.launch.py pkg_description:=magicdog_description
-  ```
-

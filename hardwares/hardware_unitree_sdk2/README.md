@@ -34,8 +34,8 @@
 </ros2_control>
 ```
 
-`robot.xacro` 在 `GAZEBO=false`（默认）时 include `ros2_control.xacro`；`GAZEBO=true` 时
-切换为 `gazebo.xacro` 的 `gz_quadruped_hardware/GazeboSimSystem`。
+`robot.xacro` 会 include `ros2_control.xacro`（本插件的 URDF 声明）；Webots 适配会使用独立的
+`webots_control.xacro`（见后续 Webots 文档）。
 
 ## 2. 接口与映射
 

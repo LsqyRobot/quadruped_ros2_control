@@ -18,7 +18,6 @@
 | [系统架构、环境与能力边界](architecture.md) | 当前环境版本、两套 DDS 数据流、策略槽位、能力边界、模块地图 |
 | [硬件层说明（hardwares）](../hardwares/README.md) | **`ros2_control` 如何加载/使用 hardware 模块；接口契约；非 ROS 话题下 MuJoCo 与真机如何兼容** |
 | [hardware_unitree_sdk2](../hardwares/hardware_unitree_sdk2/README.md) | Go2 硬件插件实现：DDS 通道、接口映射、xacro 参数、构建、限制 |
-| [gz_quadruped_hardware](../hardwares/gz_quadruped_hardware/README.md) | Gazebo 可选 hardware 插件（未验收） |
 | [控制器索引（controllers）](../controllers/README.md) | RL / guide / OCS2 / leg PD 控制器定位、接口与启动差异、扩展方法 |
 | [RL 控制器状态机](state_machine/README.md) | 3 状态 FSM、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
 | [命令输入与 rqt](../commands/README.md) | `/control_input`、StandUp Action、rqt 页、键盘/手柄节点 |

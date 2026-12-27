@@ -32,7 +32,7 @@ Files copied without modification:
 - One fixed sensor/mount link `JT128` attached to `base_link`
 
 The URDF is plain model data: it has no `package.xml`, no xacro/ros2_control
-definitions, no Gazebo configuration, and **no MuJoCo MJCF**.
+definitions, no simulator configuration, and **no MuJoCo MJCF**.
 
 ## What official Unitree provides (checked 2026-12-26)
 

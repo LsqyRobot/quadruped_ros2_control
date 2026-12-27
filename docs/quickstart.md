@@ -23,7 +23,7 @@ source scripts/env.sh
 ```
 
 - 构建脚本：`scripts/build.sh`（Conan toolchain、`--symlink-install`）；不要求直接
-  `colcon build` 整个仓库（OCS2/Gazebo 依赖缺失会让它失败）。见 [build_test.md](build_test.md)。
+  `colcon build` 整个仓库（OCS2 等可选依赖缺失会让它失败）。见 [build_test.md](build_test.md)。
 - 外部 `unitree_mujoco` 位于 `~/quadruped_deps/unitree_mujoco`；`scripts/setup_env.sh` 负责
   clone/补丁/构建，`scripts/run_mujoco.sh` 可单独启动它。
 

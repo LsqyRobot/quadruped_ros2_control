@@ -162,7 +162,6 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `test/test_policy_state.cpp`, `test_model_manager.cpp`, `test_observation_pipeline.cpp` | gtest |
 | `hardwares/README.md` | 硬件层总览：ros2_control 加载链、接口合同、非话题通信、MuJoCo/真机兼容、新增硬件清单 |
 | `hardwares/hardware_unitree_sdk2/` | Go2 `SystemInterface` 插件（`HardwareUnitree`）：DDS 通道、read/write、接口映射、xacro plugin |
-| `hardwares/gz_quadruped_hardware/` | Gazebo 可选 hardware 插件（未验收） |
 | `commands/README.md` | 输入/状态话题总览；`commands/control_input_msgs/` = `msg/Inputs.msg` + `action/StandUp.action` |
 | `docs/README.md` | 分类文档总索引；`docs/{quickstart,architecture,build_test,troubleshooting}.md` 为对应主题详情 |
 | `commands/rqt_rl_fsm_control/` | rqt Action 页面（Python 插件：`rqt_rl_fsm_control/fsm_control.py`） |

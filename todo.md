@@ -22,8 +22,8 @@
   可配字段；`auto_stand_to_rl` / `stand_complete_*` 来自 stand_up config。门限/窗口仅按固定
   场景与 11 个 keyframe 样本调过，未按其它策略/地面/机型调参。
 - [ ] **`stand` 槽成为必需项**：无 `policy_models.stand` 的配置下 StandUp Action server 不
-  启动、摔倒恢复不可用、RL 无法进入（`StateRL` 只打 warning）；其他机器人（a1/aliengo/go1/
-  gazebo 等）的旧 RL 配置未适配，未做兼容 fallback。
+  启动、摔倒恢复不可用、RL 无法进入（`StateRL` 只打 warning）；其他机器人（a1/aliengo/go1 等）
+  的旧 RL 配置未适配，未做兼容 fallback。
 - [ ] **command 语义兼容性**：`command 3` 不再进入 RL；FIXEDDOWN `command 2` 不再去站立；
   旧 `2→2→3` 脚本/用户流程会失效。本仓库 probe、rqt、文档已改用 StandUp Action；外部脚本
   需同步。
@@ -149,8 +149,7 @@
 - [ ] **初始化/清理、键盘体验、参数/建模**：`HardwareUnitree::on_init()` 两次调用基类；
   `CtrlInterfaces::clear()` 未清 odometer 接口；键盘松键后速度保留（空格归零）、10 kHz 轮询、
   转向死区；stand_pos 等参数依赖默认值；foot_force/odometer 接口未被消费。
-- [ ] **其它控制器/机型/真实部署**：OCS2 依赖/构建/推理未安装未验收；Gazebo Classic/
-  Harmonic、Isaac Sim 未验证；Go1/A1/Aliengo/B2/Lite3/X30/Cyberdog/MagicDog/ANYmal C 描述
+- [ ] **其它控制器/机型/真实部署**：OCS2 依赖/构建/推理未安装未验收；Isaac Sim 未验证；Go1/A1/Aliengo/B2/Lite3/X30/Cyberdog/MagicDog/ANYmal C 描述
   未接入 MuJoCo；真实 Go2 网络/domain/安全/急停/现场未验证；验证脚本为 Go2 专用。
 
 ## 7. 测试、工程化与 Conan 边界
@@ -164,7 +163,7 @@
 - [ ] **平台覆盖窄**：只在 x86_64 WSL2 + WSLg + 本机 GPU 工作；ARM64、原生 Ubuntu、Docker、
   不同 WSLg/GPU 未验证；`rosdep` 不完整（Conan 包非 rosdep key）。
 - [ ] **构建入口**：`scripts/build.sh` 构建当前 10 个 ROS2 包（含 rqt_rl_fsm_control）；仓库根
-  直接 `colcon build` 仍因缺 OCS2/Gazebo 依赖失败；需 colcon preset/按仿真器拆 workspace。
+  直接 `colcon build` 仍因缺 OCS2 等可选依赖失败；需 colcon preset/按仿真器拆 workspace。
   测试覆盖的 29 项 pytest 与 20 项 smoke 仍为 guide 回归。
 - [ ] **Conan 边界**：只覆盖 `mujoco/4.2.0` 与 `unitree_sdk2`（含 bundled CycloneDDS）；
   `unitree_mujoco` 仍是外部 pinned 源码 + 补丁，非 Conan 包；仅 Linux x86_64；无干净镜像/CI
@@ -174,6 +173,6 @@
 - [ ] **MuJoCo 4.2.0 维护**：补丁由本仓库维护；默认 `ccd_iterations` 35 vs 50 未做长时/高动态
   对比；unitree_mujoco UI 仍是 3.3 时代；只验证 Go2 + 默认 `scene.xml`；无 Xvfb/EGL
   offscreen 自动截图/视频方案。
-- [ ] **文档/发布**：子包 README 仍有上游 `~/ros2_ws`/Jazzy/Gazebo 描述；无正式 tag/
+- [ ] **文档/发布**：子包 README 仍有上游 `~/ros2_ws`/Jazzy 描述；无正式 tag/
   GitHub Release；无硬件接口/控制器单元测试；代码变化后需重跑并更新
   `docs/validation/v0.0.6/`（当前无自动报告生成）。

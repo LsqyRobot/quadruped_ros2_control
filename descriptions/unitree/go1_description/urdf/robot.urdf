@@ -402,29 +402,6 @@
       <inertia ixx="9.600000000000001e-06" ixy="0.0" ixz="0.0" iyy="9.600000000000001e-06" iyz="0.0" izz="9.600000000000001e-06"/>
     </inertial>
   </link>
-  <gazebo reference="{name}_hip">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-  </gazebo>
-  <gazebo reference="{name}_thigh">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-    <kp value="1000000.0"/>
-    <kd value="1.0"/>
-  </gazebo>
-  <gazebo reference="{name}_calf">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-  </gazebo>
-  <gazebo reference="{name}_foot">
-    <mu1>0.6</mu1>
-    <mu2>0.6</mu2>
-    <self_collide>1</self_collide>
-    <kp value="1000000.0"/>
-    <kd value="1.0"/>
-  </gazebo>
   <transmission name="FR_hip_tran">
     <type>transmission_interface/SimpleTransmission</type>
     <joint name="FR_hip_joint">
@@ -616,29 +593,6 @@
       <inertia ixx="9.600000000000001e-06" ixy="0.0" ixz="0.0" iyy="9.600000000000001e-06" iyz="0.0" izz="9.600000000000001e-06"/>
     </inertial>
   </link>
-  <gazebo reference="{name}_hip">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-  </gazebo>
-  <gazebo reference="{name}_thigh">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-    <kp value="1000000.0"/>
-    <kd value="1.0"/>
-  </gazebo>
-  <gazebo reference="{name}_calf">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-  </gazebo>
-  <gazebo reference="{name}_foot">
-    <mu1>0.6</mu1>
-    <mu2>0.6</mu2>
-    <self_collide>1</self_collide>
-    <kp value="1000000.0"/>
-    <kd value="1.0"/>
-  </gazebo>
   <transmission name="FL_hip_tran">
     <type>transmission_interface/SimpleTransmission</type>
     <joint name="FL_hip_joint">
@@ -830,29 +784,6 @@
       <inertia ixx="9.600000000000001e-06" ixy="0.0" ixz="0.0" iyy="9.600000000000001e-06" iyz="0.0" izz="9.600000000000001e-06"/>
     </inertial>
   </link>
-  <gazebo reference="{name}_hip">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-  </gazebo>
-  <gazebo reference="{name}_thigh">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-    <kp value="1000000.0"/>
-    <kd value="1.0"/>
-  </gazebo>
-  <gazebo reference="{name}_calf">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-  </gazebo>
-  <gazebo reference="{name}_foot">
-    <mu1>0.6</mu1>
-    <mu2>0.6</mu2>
-    <self_collide>1</self_collide>
-    <kp value="1000000.0"/>
-    <kd value="1.0"/>
-  </gazebo>
   <transmission name="RR_hip_tran">
     <type>transmission_interface/SimpleTransmission</type>
     <joint name="RR_hip_joint">
@@ -1044,29 +975,6 @@
       <inertia ixx="9.600000000000001e-06" ixy="0.0" ixz="0.0" iyy="9.600000000000001e-06" iyz="0.0" izz="9.600000000000001e-06"/>
     </inertial>
   </link>
-  <gazebo reference="{name}_hip">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-  </gazebo>
-  <gazebo reference="{name}_thigh">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-    <kp value="1000000.0"/>
-    <kd value="1.0"/>
-  </gazebo>
-  <gazebo reference="{name}_calf">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-  </gazebo>
-  <gazebo reference="{name}_foot">
-    <mu1>0.6</mu1>
-    <mu2>0.6</mu2>
-    <self_collide>1</self_collide>
-    <kp value="1000000.0"/>
-    <kd value="1.0"/>
-  </gazebo>
   <transmission name="RL_hip_tran">
     <type>transmission_interface/SimpleTransmission</type>
     <joint name="RL_hip_joint">
@@ -1128,49 +1036,7 @@
   </joint>
   <link name="camera_optical_face">
         </link>
-  <!--        <gazebo reference="camera_${name}">-->
-  <!--            &lt;!&ndash; <material>Gazebo/Black</material> &ndash;&gt;-->
-  <!--            <sensor name="camera_${name}_camera" type="depth">-->
-  <!--                <update_rate>16</update_rate>-->
-  <!--                <camera>-->
-  <!--                    <horizontal_fov>2.094</horizontal_fov>-->
-  <!--                    <image>-->
-  <!--                        <width>928</width>-->
-  <!--                        <height>800</height>-->
-  <!--                        <format>R8G8B8</format>-->
-  <!--                    </image>-->
-  <!--                    <clip>-->
-  <!--                        <near>0.1</near>-->
-  <!--                        <far>5</far>-->
-  <!--                    </clip>-->
-  <!--                </camera>-->
-  <!--                <plugin name="camera_${name}_controller" filename="libgazebo_ros_openni_kinect.so">-->
-  <!--                    <baseline>0.025</baseline>-->
-  <!--                    <alwaysOn>true</alwaysOn>-->
-  <!--                    <updateRate>0.0</updateRate>-->
-  <!--                    <cameraName>camera_${name}_ir</cameraName>-->
-  <!--                    <imageTopicName>/camera_${name}/color/image_raw</imageTopicName>-->
-  <!--                    <cameraInfoTopicName>/camera_${name}/color/camera_info</cameraInfoTopicName>-->
-  <!--                    <depthImageTopicName>/camera_${name}/depth/image_raw</depthImageTopicName>-->
-  <!--                    <depthImageInfoTopicName>/camera_${name}/depth/camera_info</depthImageInfoTopicName>-->
-  <!--                    &lt;!&ndash; <pointCloudTopicName>/camera_${name}/depth/points</pointCloudTopicName> &ndash;&gt;-->
-  <!--                    <pointCloudTopicName>/cam${camID}/point_cloud_${name}</pointCloudTopicName>-->
-  <!--                    <frameName>camera_optical_${name}</frameName>-->
-  <!--                    <pointCloudCutoff>0.1</pointCloudCutoff>-->
-  <!--                    <pointCloudCutoffMax>1.5</pointCloudCutoffMax>-->
-  <!--                    <distortionK1>0.0</distortionK1>-->
-  <!--                    <distortionK2>0.0</distortionK2>-->
-  <!--                    <distortionK3>0.0</distortionK3>-->
-  <!--                    <distortionT1>0.0</distortionT1>-->
-  <!--                    <distortionT2>0.0</distortionT2>-->
-  <!--                    <CxPrime>0</CxPrime>-->
-  <!--                    <Cx>0.0045</Cx>-->
-  <!--                    <Cy>0.0039</Cy>-->
-  <!--                    <focalLength>0</focalLength>-->
-  <!--                    <hackBaseline>0</hackBaseline>-->
-  <!--                </plugin>-->
-  <!--            </sensor>-->
-  <!--        </gazebo>-->
+  <!---->
   <joint name="camera_joint_chin" type="fixed">
     <origin rpy="3.141592653589793 1.5707963267948966 0" xyz="0.2522 0.0125 -0.0436"/>
     <parent link="trunk"/>
@@ -1202,49 +1068,7 @@
   </joint>
   <link name="camera_optical_chin">
         </link>
-  <!--        <gazebo reference="camera_${name}">-->
-  <!--            &lt;!&ndash; <material>Gazebo/Black</material> &ndash;&gt;-->
-  <!--            <sensor name="camera_${name}_camera" type="depth">-->
-  <!--                <update_rate>16</update_rate>-->
-  <!--                <camera>-->
-  <!--                    <horizontal_fov>2.094</horizontal_fov>-->
-  <!--                    <image>-->
-  <!--                        <width>928</width>-->
-  <!--                        <height>800</height>-->
-  <!--                        <format>R8G8B8</format>-->
-  <!--                    </image>-->
-  <!--                    <clip>-->
-  <!--                        <near>0.1</near>-->
-  <!--                        <far>5</far>-->
-  <!--                    </clip>-->
-  <!--                </camera>-->
-  <!--                <plugin name="camera_${name}_controller" filename="libgazebo_ros_openni_kinect.so">-->
-  <!--                    <baseline>0.025</baseline>-->
-  <!--                    <alwaysOn>true</alwaysOn>-->
-  <!--                    <updateRate>0.0</updateRate>-->
-  <!--                    <cameraName>camera_${name}_ir</cameraName>-->
-  <!--                    <imageTopicName>/camera_${name}/color/image_raw</imageTopicName>-->
-  <!--                    <cameraInfoTopicName>/camera_${name}/color/camera_info</cameraInfoTopicName>-->
-  <!--                    <depthImageTopicName>/camera_${name}/depth/image_raw</depthImageTopicName>-->
-  <!--                    <depthImageInfoTopicName>/camera_${name}/depth/camera_info</depthImageInfoTopicName>-->
-  <!--                    &lt;!&ndash; <pointCloudTopicName>/camera_${name}/depth/points</pointCloudTopicName> &ndash;&gt;-->
-  <!--                    <pointCloudTopicName>/cam${camID}/point_cloud_${name}</pointCloudTopicName>-->
-  <!--                    <frameName>camera_optical_${name}</frameName>-->
-  <!--                    <pointCloudCutoff>0.1</pointCloudCutoff>-->
-  <!--                    <pointCloudCutoffMax>1.5</pointCloudCutoffMax>-->
-  <!--                    <distortionK1>0.0</distortionK1>-->
-  <!--                    <distortionK2>0.0</distortionK2>-->
-  <!--                    <distortionK3>0.0</distortionK3>-->
-  <!--                    <distortionT1>0.0</distortionT1>-->
-  <!--                    <distortionT2>0.0</distortionT2>-->
-  <!--                    <CxPrime>0</CxPrime>-->
-  <!--                    <Cx>0.0045</Cx>-->
-  <!--                    <Cy>0.0039</Cy>-->
-  <!--                    <focalLength>0</focalLength>-->
-  <!--                    <hackBaseline>0</hackBaseline>-->
-  <!--                </plugin>-->
-  <!--            </sensor>-->
-  <!--        </gazebo>-->
+  <!---->
   <joint name="camera_joint_left" type="fixed">
     <origin rpy="3.141592653589793 0.2618 1.5707963267948966" xyz="-0.066 0.082 -0.0176"/>
     <parent link="trunk"/>
@@ -1276,49 +1100,7 @@
   </joint>
   <link name="camera_optical_left">
         </link>
-  <!--        <gazebo reference="camera_${name}">-->
-  <!--            &lt;!&ndash; <material>Gazebo/Black</material> &ndash;&gt;-->
-  <!--            <sensor name="camera_${name}_camera" type="depth">-->
-  <!--                <update_rate>16</update_rate>-->
-  <!--                <camera>-->
-  <!--                    <horizontal_fov>2.094</horizontal_fov>-->
-  <!--                    <image>-->
-  <!--                        <width>928</width>-->
-  <!--                        <height>800</height>-->
-  <!--                        <format>R8G8B8</format>-->
-  <!--                    </image>-->
-  <!--                    <clip>-->
-  <!--                        <near>0.1</near>-->
-  <!--                        <far>5</far>-->
-  <!--                    </clip>-->
-  <!--                </camera>-->
-  <!--                <plugin name="camera_${name}_controller" filename="libgazebo_ros_openni_kinect.so">-->
-  <!--                    <baseline>0.025</baseline>-->
-  <!--                    <alwaysOn>true</alwaysOn>-->
-  <!--                    <updateRate>0.0</updateRate>-->
-  <!--                    <cameraName>camera_${name}_ir</cameraName>-->
-  <!--                    <imageTopicName>/camera_${name}/color/image_raw</imageTopicName>-->
-  <!--                    <cameraInfoTopicName>/camera_${name}/color/camera_info</cameraInfoTopicName>-->
-  <!--                    <depthImageTopicName>/camera_${name}/depth/image_raw</depthImageTopicName>-->
-  <!--                    <depthImageInfoTopicName>/camera_${name}/depth/camera_info</depthImageInfoTopicName>-->
-  <!--                    &lt;!&ndash; <pointCloudTopicName>/camera_${name}/depth/points</pointCloudTopicName> &ndash;&gt;-->
-  <!--                    <pointCloudTopicName>/cam${camID}/point_cloud_${name}</pointCloudTopicName>-->
-  <!--                    <frameName>camera_optical_${name}</frameName>-->
-  <!--                    <pointCloudCutoff>0.1</pointCloudCutoff>-->
-  <!--                    <pointCloudCutoffMax>1.5</pointCloudCutoffMax>-->
-  <!--                    <distortionK1>0.0</distortionK1>-->
-  <!--                    <distortionK2>0.0</distortionK2>-->
-  <!--                    <distortionK3>0.0</distortionK3>-->
-  <!--                    <distortionT1>0.0</distortionT1>-->
-  <!--                    <distortionT2>0.0</distortionT2>-->
-  <!--                    <CxPrime>0</CxPrime>-->
-  <!--                    <Cx>0.0045</Cx>-->
-  <!--                    <Cy>0.0039</Cy>-->
-  <!--                    <focalLength>0</focalLength>-->
-  <!--                    <hackBaseline>0</hackBaseline>-->
-  <!--                </plugin>-->
-  <!--            </sensor>-->
-  <!--        </gazebo>-->
+  <!---->
   <joint name="camera_joint_right" type="fixed">
     <origin rpy="3.141592653589793 0.2618 -1.5707963267948966" xyz="-0.041 -0.082 -0.0176"/>
     <parent link="trunk"/>
@@ -1350,49 +1132,7 @@
   </joint>
   <link name="camera_optical_right">
         </link>
-  <!--        <gazebo reference="camera_${name}">-->
-  <!--            &lt;!&ndash; <material>Gazebo/Black</material> &ndash;&gt;-->
-  <!--            <sensor name="camera_${name}_camera" type="depth">-->
-  <!--                <update_rate>16</update_rate>-->
-  <!--                <camera>-->
-  <!--                    <horizontal_fov>2.094</horizontal_fov>-->
-  <!--                    <image>-->
-  <!--                        <width>928</width>-->
-  <!--                        <height>800</height>-->
-  <!--                        <format>R8G8B8</format>-->
-  <!--                    </image>-->
-  <!--                    <clip>-->
-  <!--                        <near>0.1</near>-->
-  <!--                        <far>5</far>-->
-  <!--                    </clip>-->
-  <!--                </camera>-->
-  <!--                <plugin name="camera_${name}_controller" filename="libgazebo_ros_openni_kinect.so">-->
-  <!--                    <baseline>0.025</baseline>-->
-  <!--                    <alwaysOn>true</alwaysOn>-->
-  <!--                    <updateRate>0.0</updateRate>-->
-  <!--                    <cameraName>camera_${name}_ir</cameraName>-->
-  <!--                    <imageTopicName>/camera_${name}/color/image_raw</imageTopicName>-->
-  <!--                    <cameraInfoTopicName>/camera_${name}/color/camera_info</cameraInfoTopicName>-->
-  <!--                    <depthImageTopicName>/camera_${name}/depth/image_raw</depthImageTopicName>-->
-  <!--                    <depthImageInfoTopicName>/camera_${name}/depth/camera_info</depthImageInfoTopicName>-->
-  <!--                    &lt;!&ndash; <pointCloudTopicName>/camera_${name}/depth/points</pointCloudTopicName> &ndash;&gt;-->
-  <!--                    <pointCloudTopicName>/cam${camID}/point_cloud_${name}</pointCloudTopicName>-->
-  <!--                    <frameName>camera_optical_${name}</frameName>-->
-  <!--                    <pointCloudCutoff>0.1</pointCloudCutoff>-->
-  <!--                    <pointCloudCutoffMax>1.5</pointCloudCutoffMax>-->
-  <!--                    <distortionK1>0.0</distortionK1>-->
-  <!--                    <distortionK2>0.0</distortionK2>-->
-  <!--                    <distortionK3>0.0</distortionK3>-->
-  <!--                    <distortionT1>0.0</distortionT1>-->
-  <!--                    <distortionT2>0.0</distortionT2>-->
-  <!--                    <CxPrime>0</CxPrime>-->
-  <!--                    <Cx>0.0045</Cx>-->
-  <!--                    <Cy>0.0039</Cy>-->
-  <!--                    <focalLength>0</focalLength>-->
-  <!--                    <hackBaseline>0</hackBaseline>-->
-  <!--                </plugin>-->
-  <!--            </sensor>-->
-  <!--        </gazebo>-->
+  <!---->
   <joint name="camera_joint_rearDown" type="fixed">
     <origin rpy="3.141592653589793 1.5707963267948966 0" xyz="-0.0825 0.0125 -0.04365"/>
     <parent link="trunk"/>
@@ -1424,49 +1164,7 @@
   </joint>
   <link name="camera_optical_rearDown">
         </link>
-  <!--        <gazebo reference="camera_${name}">-->
-  <!--            &lt;!&ndash; <material>Gazebo/Black</material> &ndash;&gt;-->
-  <!--            <sensor name="camera_${name}_camera" type="depth">-->
-  <!--                <update_rate>16</update_rate>-->
-  <!--                <camera>-->
-  <!--                    <horizontal_fov>2.094</horizontal_fov>-->
-  <!--                    <image>-->
-  <!--                        <width>928</width>-->
-  <!--                        <height>800</height>-->
-  <!--                        <format>R8G8B8</format>-->
-  <!--                    </image>-->
-  <!--                    <clip>-->
-  <!--                        <near>0.1</near>-->
-  <!--                        <far>5</far>-->
-  <!--                    </clip>-->
-  <!--                </camera>-->
-  <!--                <plugin name="camera_${name}_controller" filename="libgazebo_ros_openni_kinect.so">-->
-  <!--                    <baseline>0.025</baseline>-->
-  <!--                    <alwaysOn>true</alwaysOn>-->
-  <!--                    <updateRate>0.0</updateRate>-->
-  <!--                    <cameraName>camera_${name}_ir</cameraName>-->
-  <!--                    <imageTopicName>/camera_${name}/color/image_raw</imageTopicName>-->
-  <!--                    <cameraInfoTopicName>/camera_${name}/color/camera_info</cameraInfoTopicName>-->
-  <!--                    <depthImageTopicName>/camera_${name}/depth/image_raw</depthImageTopicName>-->
-  <!--                    <depthImageInfoTopicName>/camera_${name}/depth/camera_info</depthImageInfoTopicName>-->
-  <!--                    &lt;!&ndash; <pointCloudTopicName>/camera_${name}/depth/points</pointCloudTopicName> &ndash;&gt;-->
-  <!--                    <pointCloudTopicName>/cam${camID}/point_cloud_${name}</pointCloudTopicName>-->
-  <!--                    <frameName>camera_optical_${name}</frameName>-->
-  <!--                    <pointCloudCutoff>0.1</pointCloudCutoff>-->
-  <!--                    <pointCloudCutoffMax>1.5</pointCloudCutoffMax>-->
-  <!--                    <distortionK1>0.0</distortionK1>-->
-  <!--                    <distortionK2>0.0</distortionK2>-->
-  <!--                    <distortionK3>0.0</distortionK3>-->
-  <!--                    <distortionT1>0.0</distortionT1>-->
-  <!--                    <distortionT2>0.0</distortionT2>-->
-  <!--                    <CxPrime>0</CxPrime>-->
-  <!--                    <Cx>0.0045</Cx>-->
-  <!--                    <Cy>0.0039</Cy>-->
-  <!--                    <focalLength>0</focalLength>-->
-  <!--                    <hackBaseline>0</hackBaseline>-->
-  <!--                </plugin>-->
-  <!--            </sensor>-->
-  <!--        </gazebo>-->
+  <!---->
   <joint name="camera_laserscan_joint_left" type="fixed">
     <origin rpy="0 0.2618 0" xyz="0 0 0"/>
     <parent link="camera_left"/>

@@ -510,7 +510,7 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
                 policy_model_slots_[slot] = PolicyModelSlot{folder, backend, model};
             }
         }
-        // Backward compatibility for the old single-model configs (e.g. gazebo.yaml):
+        // Backward compatibility for legacy single-model configs:
         // `model_folder: X` maps to the `rl` slot when policy_models has no rl entry.
         const auto legacy_folder = auto_declare<std::string>("model_folder", "");
         if (!legacy_folder.empty() && policy_model_slots_.find("rl") == policy_model_slots_.end()) {

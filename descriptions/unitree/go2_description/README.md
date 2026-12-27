@@ -54,29 +54,3 @@ ros2 launch go2_description visualize.launch.py
   source ~/ros2_ws/install/setup.bash
   ros2 launch rl_quadruped_controller mujoco.launch.py
   ```
-
-### 3.2 Gazebo Classic 11 (ROS2 Humble)
-* Unitree Guide Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch unitree_guide_controller gazebo_classic.launch.py
-  ```
-
-### 3.3 Gazebo Harmonic (ROS2 Jazzy)
-
-* Unitree Guide Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch unitree_guide_controller gazebo.launch.py
-  ```
-* OCS2 Quadruped Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch ocs2_quadruped_controller gazebo.launch.py
-  ```
-* RL Quadruped Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch go2_description gazebo_rl_control.launch.py
-  ```
-

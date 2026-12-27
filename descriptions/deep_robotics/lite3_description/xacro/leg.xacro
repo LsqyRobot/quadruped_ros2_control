@@ -130,32 +130,9 @@
       </collision>
     </link>
 
-    <gazebo reference="${name}_HIP">
-      <mu1>0.2</mu1>
-      <mu2>0.2</mu2>
-    </gazebo>
 
-    <gazebo reference="${name}_THIGH">
-      <mu1>0.2</mu1>
-      <mu2>0.2</mu2>
-      <self_collide>0</self_collide>
-      <kp value="1000000.0"/>
-      <kd value="100.0"/>
-    </gazebo>
 
-    <gazebo reference="${name}_SHANK">
-      <mu1>0.6</mu1>
-      <mu2>0.6</mu2>
-      <self_collide>1</self_collide>
-    </gazebo>
 
-    <gazebo reference="${name}_FOOT">
-      <mu1>0.6</mu1>
-      <mu2>0.6</mu2>
-      <self_collide>1</self_collide>
-      <kp value="1000000.0"/>
-      <kd value="100.0"/>
-    </gazebo>
 
     <xacro:leg_transmission name="${name}"/>
 

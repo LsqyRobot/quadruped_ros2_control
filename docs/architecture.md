@@ -10,7 +10,6 @@
 | 目录 | 角色 | 入口文档 |
 |---|---|---|
 | [hardwares/hardware_unitree_sdk2](../hardwares/hardware_unitree_sdk2/README.md) | `ros2_control` 硬件插件；unitree_sdk2/CycloneDDS ↔ state/command interface | [hardwares/README.md](../hardwares/README.md) |
-| [hardwares/gz_quadruped_hardware](../hardwares/gz_quadruped_hardware/README.md) | Gazebo 可选 hardware 插件（未验收） | [hardwares/README.md](../hardwares/README.md) |
 | [controllers/rl_quadruped_controller](../controllers/rl_quadruped_controller/README.md) | 当前重点：3 状态 FSM + RL stand_up/locomotion + Action | [controllers/README.md](../controllers/README.md) |
 | [controllers/unitree_guide_controller](../controllers/unitree_guide_controller/README.md) | 独立的 guide FSM（FIXEDSTAND/TROTTING 等） | [controllers/README.md](../controllers/README.md) |
 | [controllers/ocs2_quadruped_controller](../controllers/ocs2_quadruped_controller/README.md) | OCS2 可选模块（依赖未装/未验收） | [controllers/README.md](../controllers/README.md) |

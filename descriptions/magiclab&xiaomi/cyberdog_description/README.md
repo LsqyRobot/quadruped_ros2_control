@@ -35,16 +35,3 @@ ros2 launch cyberdog_description visualize.launch.py
   source ~/ros2_ws/install/setup.bash
   ros2 launch ocs2_quadruped_controller mujoco.launch.py pkg_description:=cyberdog_description
   ```
-
-### Gazebo Harmonic
-
-* Unitree Guide Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch unitree_guide_controller gazebo.launch.py pkg_description:=cyberdog_description height:=0.31
-  ```
-* OCS2 Quadruped Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch ocs2_quadruped_controller gazebo.launch.py pkg_description:=cyberdog_description height:=0.31
-  ```

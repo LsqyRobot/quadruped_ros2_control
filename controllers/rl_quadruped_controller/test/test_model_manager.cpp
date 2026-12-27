@@ -156,7 +156,7 @@ joint_order: [FR_hip_joint, FR_thigh_joint, FR_calf_joint, RL_hip_joint, RL_thig
 
 TEST(PolicyModelConfig, RobotLabUsesIsaacSimJointOrderAndDefaultPose)
 {
-  // robot_lab was trained with FR, FL, RR, RL joint order (the old gazebo.yaml
+  // robot_lab was trained with FR, FL, RR, RL joint order (the legacy single-model
   // RL block set controller joints to the same order). Its hip default is 0.0.
   const auto config = PolicyModelConfig::load(
     (modelRoot() / "onnx" / "robot_lab").string(), kRobotJoints, kStandPos);

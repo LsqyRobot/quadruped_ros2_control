@@ -20,8 +20,7 @@
    `unitree_mujoco` 的 `Go2Bridge` 和真机上的 Unitree low-level 服务都是这些通道的 peer；
    对 `controller_manager` 来说，它们都只是 `HardwareUnitree` 背后的“机器人侧端点”。
 4. **换仿真器/换硬件不必换控制器。** 只要另一个 `SystemInterface` 插件暴露同样的接口名
-   （或改控制器声明的接口名）并满足同样的时序语义即可。Gazebo 走的是另一条插件
-   `gz_quadruped_hardware/GazeboSimSystem`（Gazebo transport，不是 ROS topic），见 §4。
+   （或改控制器声明的接口名）并满足同样的时序语义即可（见 §3.4）。
 
 ```text
 controller_manager 进程
@@ -44,7 +43,7 @@ controller_manager 进程
 
 ### 1.1 xacro → URDF：声明硬件合同
 
-`robot.xacro` 默认 `GAZEBO=false`，会 include
+`robot.xacro` 会 include
 [ros2_control.xacro](../descriptions/unitree/go2_description/xacro/ros2_control.xacro)；
 其中：
 
@@ -250,22 +249,17 @@ HardwareUnitree.read()  ← LowState ← rt/lowstate ← Go2Bridge（MuJoCo）�
 | 启动 | `mujoco.launch.py` 默认启动仿真器 | 不启动仿真器；用硬件 launch 或 `start_sim:=false` |
 | 状态 | 已验证（WSLg，单机） | 未验证：低层模式、DDS、固件、急停/安全 |
 
-### 3.4 如果对方不是 Unitree SDK2 协议（例如 Gazebo / 只给 ROS 话题的仿真器）
+### 3.4 如果对方不是 Unitree SDK2 协议（其他仿真器 / 只给 ROS 话题）
 
 `ros2_control` 只要求 **hardware interface 合同**；通信协议由 hardware plugin 决定，没有
-“必须走 ROS 话题”的约束。具体有三条路：
+“必须走 ROS 话题”的约束。具体有两条路：
 
-1. **已经有 Gazebo 插件路径**：`GAZEBO=true` 时 `robot.xacro` include
-   [gazebo.xacro](../descriptions/unitree/go2_description/xacro/gazebo.xacro)，插件换成
-   [gz_quadruped_hardware/GazeboSimSystem](../hardwares/gz_quadruped_hardware/README.md)
-   （修改自 `gz_ros2_control`，走 Gazebo transport 的传感器/关节接口，而不是 ROS2 话题）。
-   它和 `HardwareUnitree` 暴露相同名字的 joint interface，控制器不用改；当前未构建/未验收。
-2. **给新仿真器/新硬件写一个 `hardware_interface::SystemInterface` 插件**：在 `read/write`
+1. **给新仿真器/新硬件写一个 `hardware_interface::SystemInterface` 插件**：在 `read/write`
    里用你的传输（厂商 SDK、共享内存、仿真器 API、甚至 ROS topic）收发数据，按 §2 暴露同样
    的 interface 名；xacro 的 `<plugin>` 指向它。控制器的 `command/state_interface_configuration`
    不用改（或只改接口名/参数）。**兼容标准是“导出的接口名与语义”以及“机器人侧协议满足
    你的传输”，而不是是否使用 ROS 话题。**
-3. **如果只想用 ROS 话题对接一个现有节点**：也可以写一个“topic-backed”的
+2. **如果只想用 ROS 话题对接一个现有节点**：也可以写一个“topic-backed”的
    `SystemInterface` 插件：在 `write()` 里把 command 句柄发布成话题，在 `read()` 里把订阅
    到的最新状态填回 state 数组——但控制器的 state 仍来自 `read()`，它不会直接订阅
    `/joint_states`。这种桥接会引入话题延迟/丢帧，需自行处理时序、超时、锁和安全；本仓库
@@ -316,9 +310,7 @@ broadcaster 的输出）；或者让 controller 直接调用 unitree_sdk2（会�
 | [hardware_unitree_sdk2/README.md](hardware_unitree_sdk2/README.md) | 当前 Go2 硬件插件：参数、接口、构建、仿真/真机配置、限制 |
 | [hardware_unitree_sdk2/src/HardwareUnitree.cpp](hardware_unitree_sdk2/src/HardwareUnitree.cpp) | `on_init`、DDS 通道、`read`/`write`、CRC |
 | [hardware_unitree_sdk2/HardwareUnitree.xml](hardware_unitree_sdk2/HardwareUnitree.xml) | pluginlib 插件声明 |
-| [gz_quadruped_hardware/README.md](gz_quadruped_hardware/README.md) | Gazebo 可选 hardware plugin（未验收） |
 | [../descriptions/unitree/go2_description/xacro/ros2_control.xacro](../descriptions/unitree/go2_description/xacro/ros2_control.xacro) | Go2 `<ros2_control>` 声明（默认） |
-| [../descriptions/unitree/go2_description/xacro/gazebo.xacro](../descriptions/unitree/go2_description/xacro/gazebo.xacro) | `GAZEBO=true` 的另一套 `<ros2_control>` 声明 |
 | [../libraries/quadruped_bringup/launch/mujoco.launch.py](../libraries/quadruped_bringup/launch/mujoco.launch.py) | robot_description/controller_manager/spawner 与仿真器启动 |
 | [../tests/test_static_config.py](../tests/test_static_config.py) | 硬件/URDF/plugin 静态契约断言 |
 | [../todo.md](../todo.md) | 未验收项：真实硬件、通信超时/线程安全、AS2-W 等 |

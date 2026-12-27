@@ -150,7 +150,7 @@ descriptions/unitree/<robot>_description/
 - 所有 per-joint 数组（clip、kp/kd、default pos、hip indices 等）**按 `joint_order` 模型顺序**书写；
   `StateRL` 用 `model_to_robot`/`robot_to_model` 做观测/动作映射。
 - 当前 himloco / legged_gym 的 `joint_order` 为 FL, FR, RL, RR；**robot_lab 为 FR, FL, RR, RL**
-  （gazebo.yaml 的 RL joints 顺序），并补 `default_dof_pos` hips=0.0。
+  （FR, FL, RR, RL 顺序），并补 `default_dof_pos` hips=0.0。
 - 一个 `joint_order` 同时描述 action 与 dof 观测顺序；若某个工程二者顺序不同，需要后续拆字段。
 
 ## `robot_control.yaml`: FSM 槽位与一次性加载

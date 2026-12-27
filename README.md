@@ -65,13 +65,12 @@ broadcaster 的输出，不是控制器反馈输入。
 的 CycloneDDS 通道（`rt/lowstate` / `rt/lowcmd` / `rt/sportmodestate`，默认 domain 1、`lo`）。
 外部 `unitree_mujoco` 的 `Go2Bridge` 和真机 low-level 服务都是这些通道的对端，所以**同一个
 硬件插件、同一套 URDF/接口、同一套控制器**同时适用于两者；换真机主要改 `domain`/网卡参数并
-不启动仿真器（真机未验收）。换 Gazebo 或别的仿真器/硬件，则替换为另一个暴露同样接口名的
+不启动仿真器（真机未验收）。换别的仿真器/硬件，则替换为另一个暴露同样接口名的
 `SystemInterface` 插件，而不是加话题桥。
 
 - **[hardwares/README.md](hardwares/README.md)** — `controller_manager` 加载链、接口契约、
-  时序、MuJoCo ↔ 真机兼容表、Gazebo/非 Unitree 协议、接入新硬件 checklist
-- [hardware_unitree_sdk2/README.md](hardwares/hardware_unitree_sdk2/README.md) ·
-  [gz_quadruped_hardware/README.md](hardwares/gz_quadruped_hardware/README.md)
+  时序、MuJoCo ↔ 真机兼容表、非 Unitree 协议、接入新硬件 checklist
+- [hardware_unitree_sdk2/README.md](hardwares/hardware_unitree_sdk2/README.md)
 
 ## 快速开始（最短路径）
 

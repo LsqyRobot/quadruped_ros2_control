@@ -1,6 +1,6 @@
 # Leg PD Controller
 
-This package contains a simple PD controller for the leg joints of the quadruped robot. By using this controller, other ros2-control based on position control can also work on the hardware interface which only contain effort control (for example, gazebo ros2 control).
+This package contains a simple PD controller for the leg joints of the quadruped robot. By using this controller, other ros2-control based on position control can also work on a hardware interface which only contains effort control.
 
 Tested environment:
 * Ubuntu 24.04
@@ -29,4 +29,3 @@ colcon build --packages-up-to leg_pd_controller
 ```
 
 ## 3. Run
-* [Go1/A1 in gazebo simulation](../../descriptions/quadruped_gazebo)
