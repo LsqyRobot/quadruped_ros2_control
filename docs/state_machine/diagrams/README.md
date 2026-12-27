@@ -1,15 +1,15 @@
-# Excalidraw sources — Go2 RL FSM diagrams
+# Excalidraw sources — Go2 RL FSM diagrams (v0.0.6)
 
-Editable Excalidraw-style diagrams for [../README.md](../README.md).  They use
-Excalidraw's native elements (rounded cards, diamonds, multi-point arrows,
-Excalifont + pastel colours); the PNGs are rendered by the official
-[`@excalidraw/cli`](https://github.com/excalidraw/cli), not screenshots/mermaid.
+Editable Excalidraw-style diagrams for [../README.md](../README.md).  Native
+Excalidraw elements (rounded cards, diamonds, multi-point arrows, Excalifont +
+pastel colours); PNGs are rendered by the official
+[`@excalidraw/cli`](https://github.com/excalidraw/cli), not mermaid/screenshots.
 
 | File | What it shows |
 |---|---|
-| `go2_rl_fsm_overview.excalidraw` / `.png` | 4-state FSM, main flow, command fallbacks, auto handoff, fall recovery paths |
-| `go2_rl_fall_recovery.excalidraw` / `.png` | Per-tick fall detection → PASSIVE damping → stand_up → auto RL flowchart |
-| `go2_rl_stand_macro.excalidraw` / `.png` | rqt one-click stand macro (state-driven protocol) |
+| `go2_rl_fsm_overview.excalidraw` / `.png` | 3-state FSM (PASSIVE / FIXEDDOWN / RL), RL internal `stand_up → locomotion` phases, Action & fall-recovery paths, command fallbacks |
+| `go2_rl_standup_entry.excalidraw` / `.png` | StandUp Action route flowchart by current FSM state → RL stand_up → gate → RL locomotion → Action success |
+| `go2_rl_standup_action.excalidraw` / `.png` | rqt / Action sequence: click → goal → state-routed entry → stand_up gate → locomotion → result |
 | `build_diagrams.py` | stdlib Python scene generator (layout / colours / wording live here) |
 
 ## Edit in the browser
@@ -31,19 +31,21 @@ python3 docs/state_machine/diagrams/build_diagrams.py
 pnpm dlx @excalidraw/cli@1.4.0 render \
   docs/state_machine/diagrams/go2_rl_fsm_overview.excalidraw \
   --out docs/state_machine/diagrams/go2_rl_fsm_overview.png --scale 1.5
-# repeat for go2_rl_fall_recovery and go2_rl_stand_macro
+# repeat for go2_rl_standup_entry and go2_rl_standup_action
 ```
 
 Add `--browser-path "C:\Program Files\Google\Chrome\Application\chrome.exe"`
 on Windows when auto-discovery fails.  In this repo the PNGs were rendered on
-Windows with Chrome, CLI 1.4.0, scale 1.5 (2634×1644 / 2700×1767 / 2670×1014).
+Windows with Chrome, CLI 1.4.0, scale 1.5 (2688×1648 / 2662×1584 / 2670×1053).
 
-## Conventions
+## Conventions (v0.0.6)
 
-- State cards: blue=PASSIVE, amber=FIXEDDOWN, violet=FIXEDSTAND, green=RL.
-- Black solid = manual command; green solid = stand_up auto handoff; red dashed =
-  fall detection / damping recovery.
-- Full command mapping lives in [../README.md §3](../README.md#3-完整-command--next-状态表);
-  the overview only draws the main flow plus key command fallbacks.
+- State cards: blue=PASSIVE, amber=FIXEDDOWN; RL container green with violet
+  `stand_up` phase and green `locomotion` phase.
+- Black solid = command; green = stand_up → locomotion auto handoff; red dashed
+  = fall detection / damping recovery.  **No FIXEDSTAND state exists** in the RL
+  controller (removed in v0.0.6).
+- Full command mapping and conditions live in [../README.md §2–§5](../README.md);
+  the overview only draws the key transitions.
 - When the FSM changes, update the README tables, this builder's labels/layout,
   the rendered PNGs and the source code/config together.

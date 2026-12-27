@@ -1,64 +1,95 @@
-# TODO — v0.0.5 未完成 / 未解决问题
+# TODO — v0.0.6 未完成 / 未解决问题
 
-- 对应版本：`v0.0.5`（2026-12-26，基于 main@6cfc702 / v0.0.4 已合并）
+- 对应版本：`v0.0.6`（2026-12-27，基于 `main@5513e48`；v0.0.5 已合并）
 - 已完成事项摘要：[version.txt](version.txt)
-- v0.0.3 实测记录：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)
+- 当前状态机：**3 状态 `PASSIVE / FIXEDDOWN / RL`（无 FIXEDSTAND）+ RL 内部 `stand_up → locomotion` phase
+  + StandUp Action** → [docs/state_machine/README.md](docs/state_machine/README.md)
+- v0.0.6 实测记录：[docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)
 - 当前 RL 架构/槽位/验证边界：[controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)
+- 历史：v0.0.5 的 4 状态设计（含 FIXEDSTAND）与 rqt 宏记录在
+  [docs/validation/v0.0.5/README.md](docs/validation/v0.0.5/README.md)（v0.0.6 已取代；
+  2026-12-26 的问题记录保留在 git 历史 `0e21e83` / `todo.md` 旧版）。
 - AS2-W 官方描述（v0.0.5 已导入）：[descriptions/unitree/as2w_description/README.md](descriptions/unitree/as2w_description/README.md)
 
-## 已知问题 / 风险记录：摔倒恢复 & rqt 手动页（2026-12-26）
+## 已知问题 / 风险记录：v0.0.6（3 状态 FSM + StandUp Action，2026-12-27）
 
-> 用户要求先记录当前问题和风险。以下**不是已完成项**，后续接手请逐条确认；不要把演示通过
-> 等同于安全验收。主要涉及 `b416675`（fall recovery）和 `ee8fb7c`（rqt 手动页）。
+> v0.0.6 已按用户预期删除 RL 控制器的 `FIXEDSTAND`：FSM 只保留 `PASSIVE / FIXEDDOWN / RL`，
+> stand_up 归入 RL 的内部 phase，并通过 **StandUp Action** 调用。旧的 v0.0.5 问题记录中
+> “FIXEDSTAND 相关”项随之失效（见 git 历史）；下面列当前仍未解决/未验收的项。
 
-### A. 摔倒检测 → 阻尼 → stand_up 自动恢复
+### A. StandUp Action / RL stand_up phase / 3 状态 FSM
 
-- [ ] **真实物理摔倒未验证**：只做了 `fall_recovery.gravity_z_threshold=-1.5`（强制永远倒）
-  的状态机环测试；未在 MuJoCo 里实际把 Go2 推倒/侧翻后验证 gravity 触发 + stand_up 恢复。
-- [ ] **检测量单薄**：只看 IMU `projected_gravity_z > -0.5` 连续 0.4 s（约 >60° 倾斜）；
-  没有 base height / 足端接触 / 关节姿态。跳跃、爬楼、高台边缘等大姿态动作可能误触，
-  阈值/去抖需要按技能实测调参。
-- [ ] **覆盖状态有限**：只在 `RL` 中检测；`FIXEDSTAND(stand_up)`、`FIXEDDOWN` 中摔倒不会
-  触发“阻尼→stand_up”；`command=1/2` 时故意不做检测（保留人工覆盖）。
-- [ ] **stand_up 适用范围未扩大**：只在固定趴下姿态验证过；任意倾倒/侧翻/仰躺后是否可起身
-  未验证，也没有“恢复失败”判定。
-- [ ] **失败会停滞 / 无重试上限**：进入 FIXEDSTAND 后 stand_up 若一直起不来，无超时、无重试
-  次数上限、无回退 PASSIVE/告警，可能长期停留在 stand_up 尝试。
-- [ ] **无恢复统计 / 安全动作**：没有摔倒/恢复计数、指标或 bag；没有急停/扭矩关断/命令
-  看门狗；当前“阻尼”是软件 kp=0/kd=1，不等于硬件急停。
-- [ ] **时序未调参**：`hold_seconds=0.4`、`damping_seconds=0.6` 为初始拍定值；未做不同地面/
-  速度/技能下误触率与漏触率统计。
+- [ ] **真实摔倒 / 任意倾倒未系统验收**：只在固定 down 姿态→stand_up→loco 的既有链路和
+  强制阈值 −1.5 的摔倒环上验证；未系统测试任意侧翻/仰躺/楼梯/高台。一次错误地从 PASSIVE
+  （仍站立）直接触发 getup 造成真实 Sim 倒地和自动恢复循环，随后已改成
+  PASSIVE→FIXEDDOWN 的安全路线并验证通过；这不是受控摔倒验收。
+- [ ] **Action 没有超时 / 自动失败重试**：`auto_stand_to_rl: false`、门限长期不满足或 stand_up
+  一直起不来时，goal 会一直停在 `stand_up`；无 timeout、无自动 abort/retry、无失败诊断。
+  当前只能 cancel（回 PASSIVE）或 command 1/2 覆盖。
+- [ ] **stand_up phase 的最短 1.8 s 是硬编码**（`PolicyState` `transition != RL`），不是
+  manifest 可配字段；`auto_stand_to_rl` / `stand_complete_*` 仍来自 stand_up config。
+  gate 窗口/门限仅按固定场景调过，未按不同策略调参。
+- [ ] **`stand` 槽成为必需项**：无 `policy_models.stand` 的旧配置下 StandUp Action server
+  不启动、摔倒恢复不可用、RL 无法进入（`StateRL` 只打 warning，RL 路径不可达）。其他机器人
+  描述包（a1/aliengo/go1/gazebo 等）的旧 RL 配置未适配；未做兼容性 fallback。
+- [ ] **command 语义变更的兼容性**：`command 3` 现在不再进入 RL；FIXEDDOWN `command 2`
+  不再去站立；旧 `2→2→3` 脚本/用户流程会失效。本仓库的 probe、rqt、docs 已改；外部脚本/
+  说明需同步。
+- [ ] **Action 并发边界未全部实测**：同时只接受 1 个 goal；auto stand_up 期间新 goal 会被
+  abort；goal 在 WAIT_DOWN/DAMPING 时被 cancel/command 覆盖的分支逻辑实现了，但未逐条实机
+  走完；没有 preemption/替换语义。
+- [ ] **`FIXEDDOWN` 仍是旧 PD / 1.8 s dwell**：`down` 槽未配置（仍无趴下策略）；policy
+  DOWN 路径未实测；Action 的 PASSIVE 安全路线会先绕 FIXEDDOWN（约 3.7 s），对已经趴着的
+  PASSIVE 也这样；是否要更短路径需产品决定。
+- [ ] **无恢复统计 / 安全动作**：无摔倒/恢复计数、Action result 汇总、bag/指标；无看门狗、
+  急停、扭矩关断；PASSIVE 的“阻尼”是软件 kp=0/kd=1，不是硬件急停。
+- [ ] **`rl` 主模型替换仅验证到配置层**：stand_up 成功后固定切 `rl` 槽；
+  `policy_models.rl.folder` 换模型的设计成立，但还没有用第二套主模型完整实跑
+  “stand_up → 新主模型 locomotion”。`rl` 槽不能像以前可选的 `stand` 那样缺省。
+- [ ] **文档同步**：v0.0.5 验证记录/截图仍为历史 4 状态设计（已加“被 v0.0.6 取代”说明）；
+  任何旧提及 FIXEDSTAND 的章节需以 docs/state_machine/README.md 为准。
 
-### B. rqt 手动控制页（`commands/rqt_rl_fsm_control`）
+### B. 摔倒检测 / 自动恢复（v0.0.6 仍保留）
 
-- [ ] **只逐项实测了「一键翻身站立」**：阻尼、趴下、进入 RL、停止/取消宏、速度发送/停止、
-  超时分支尚未逐个实机点测（命令映射与静态契约已检查）。
-- [ ] **速度指令是 latched 的，没有 deadman/看门狗**：`/control_input` 最后一次值会被
-  controller 保持；若 rqt 被关闭/崩溃/失联，机器狗可能继续按最后速度行走，直到用户手动
-  停止或切换状态。需要在 controller 侧增加 command timeout（或 UI 持续重发 + 失联清零）。
-- [ ] **没有连续摇杆输入**：速度只发一次，没有按住/松开连续指令，也没有加减速平滑；
-  直接改 `ly/lx/rx` 会阶跃变化。
-- [ ] **topic / namespace 写死**：`/control_input`、`/rl_quadruped_controller/fsm_state`
-  是绝对名，不支持多机器人、namespace 或 controller 改名。
-- [ ] **状态显示可能过期**：controller 停止/崩溃时页面保留最后一次状态，无在线/心跳检测；
-  controller 重启后需等新 publisher 的 transient_local/5 Hz 更新。
-- [ ] **宏对状态抢占的鲁棒性**：若 fall recovery 或外部命令介入，宏只能按超时取消并发送 0，
-  不会自动重规划/重试；超时与中途状态跳转未做完整测试。
-- [ ] **安全 / 体验功能缺失**：无键盘快捷键、无急停按钮、无“当前发送 command/速度”回显、
-  无操作日志保存；固定约 600 px 宽窗口在高 DPI/小屏未完整验证（WSLg Qt 5.15 中文正常）。
-- [ ] **domain / 启动方式**：`run_rqt_control.sh` 不设置 `ROS_DOMAIN_ID`，需与 controller
-  同 domain（默认 0）；未随 bringup 自动启动，需要用户另开终端。
-- [ ] **自动测试缺口**：rqt GUI 无自动化测试，当前只有静态契约（文件/plugin.xml/topic）
-  和一次人工 xdotool 点击测试；真实机器人桌面上的 rqt 插件发现/依赖未验证。
-- [ ] **fall recovery 与手动页交互未验证**：一键站立宏基于 FSM 状态推进，若宏运行期间
-  fall recovery 触发，宏只能超时退出；该并发场景未验证。
+- [ ] **检测量单薄**：仅 `RL locomotion` + command≠1/2 时，IMU `projected_gz > −0.5` 连续
+  0.4 s；无 base height / 足端接触 / 关节姿态；跳跃、爬楼、高台边缘等大姿态动作可能误触，
+  阈值/去抖需按技能调参。只在 `RL locomotion` 检测；`FIXEDDOWN`、`RL stand_up` 中摔倒不触发。
+- [ ] **无高度/接触门限**：stand_up gate 用 `gz ≤ −0.90` + `mean|q−q_default| ≤ 0.35 rad`
+  持续 0.30 s，并用 1.8 s 最短 phase 防早切；训练成功门里的高度/接触仍不可观测。
+- [ ] **无恢复统计 / 无重试上限**：stand_up 失败即长期停留；无自动回 PASSIVE、告警或重试；
+  无真实物理摔倒的系统测试（仅为强制阈值和一次误触发观察）。
+- [ ] **自动恢复与 Action 的并发**：自动 stand_up 中调用 Action 会被 abort；PASSIVE pending
+  中 Action 会加入阻尼；这些分支部分测过但未做完整 concurrent 测试。
+- [ ] **`fall_recovery.enabled:false`** 只关闭自动检测；手动 StandUp Action 仍会经过
+  PASSIVE 阻尼（从 RL locomotion 调用时）；文档/使用者需知道。
 
-### C. 之前已记录、仍开放的项
+### C. rqt 页面（Action 版）
 
-见下方「Go2 翻身站立（stand_up / recovery）部署记录」「多技能 FSM」「AS2-W」各节的
-未完成/未验收条目；本次未改变其状态。
+- [ ] **实机只逐项验证了 green StandUp 按钮（from PASSIVE）**：另外 probe 验证了 action from
+  FIXEDDOWN / RL locomotion / cancel；rqt 的 `趴下 FIXEDDOWN` 按钮、速度发送/停止、页面
+  「停止移动 / 取消站立」的完整 UI 路径尚未逐项实机点测（controller 侧 cancel 已测）。
+- [ ] **速度指令锁存、无 deadman/看门狗**：`/control_input` 最后值被 controller 保持；rqt
+  关闭/崩溃/失联可能让狗继续按最后速度走，直到手动停止/切换状态；需要 controller command
+  timeout 或 UI 持续重发+失联清零。
+- [ ] **无连续摇杆 / 无快捷键 / 无急停按钮 / 无当前 command/速度回显**；速度发送仍为单次
+  锁存；没有加速度平滑。
+- [ ] **topic / namespace 写死**：`/control_input`、`/rl_quadruped_controller/fsm_state`、
+  `/rl_quadruped_controller/rl_phase`、`/rl_quadruped_controller/stand_up` 都是绝对名，不支持
+  多机器人 / namespace / controller 改名。
+- [ ] **状态可能过期**：controller 停止/崩溃时页面保留最后状态，无在线心跳；重开需等新
+  publisher 的 transient_local/5 Hz 更新；`rl_phase` 与 `fsm_state` 两 topic 之间可能短暂
+  不同步（约 1 tick/刷新周期）。
+- [ ] **rqt 无自动化测试**：目前只有静态契约 + 人工 xdotool 点击 + 截图；真实机器人桌面
+  的 rqt 插件发现/依赖未验证。`ROS_DOMAIN_ID` 需与 controller 一致（默认 0，脚本不强制设置）。
+- [ ] **旧 v0.0.5 rqt 的宏/“进入 RL”按钮被删除**：习惯旧流程的用户需要重新学习；页面无
+  “一键 macro”回退。
 
-## 策略布局 / 多技能 FSM 待办（v0.0.5）
+### D. 之前已记录、仍开放的项
+
+见下方「多技能 FSM」「AS2-W」「Guide/OCS2/其它」各节；与 v0.0.6 无关的未验收项保持原样。
+
+## 策略布局 / 多技能 FSM 待办（v0.0.5–v0.0.6）
+
 
 - [x] **训练结果/策略放描述包，启动方式不变**：模型目录 root = `<robot_pkg>/config`；
   `robot_control.yaml` 用 `policy_models.<slot>.folder` 声明；`on_init` 从参数 overrides
@@ -109,7 +140,12 @@
   `rl_sar` 所述：16 DOF、obs 57、默认姿态 `[0,0.75,-1.5]×4+[0]×4`、增益 40/40/60 与
   2/2/3 等；这些来自第三方参考，需与用户训练配置核对）。
 
-## Go2 翻身站立（stand_up / recovery）部署记录（v0.0.5）
+## Go2 翻身站立（stand_up / recovery）部署记录（v0.0.5 历史设计）
+
+> **v0.0.6 已改为 3 状态 FSM + StandUp Action + RL 内部 stand_up→locomotion phase**；
+> 本节保留 v0.0.5 的 4 状态（FIXEDSTAND）历史记录，当前实现/验收边界见
+> [docs/state_machine/README.md](docs/state_machine/README.md) 与
+> [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)。
 
 > 用户已提供 IsaacLab 3.1 Go2-GetUp-Mixed 训练检查点 `go2_getup_final.pt`（iter 1800）；
 > v0.0.5 已部署为 `stand_up`，并在站立完成后自动切 `rl=himloco`。当前只验证了 MuJoCo 中

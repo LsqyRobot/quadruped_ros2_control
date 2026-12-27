@@ -1,13 +1,58 @@
 Quadruped ROS2 Control — Version Notes
 ======================================
 
-当前版本: v0.0.5（进行中：AS2-W 接入准备 / 动态策略槽位 / ONNX 默认）
-上一版本: v0.0.4（已合并到 main@6cfc702）
-基线: main@6cfc702（v0.0.4 已合并）
-日期: 2026-12-26
+当前版本: v0.0.6（进行中：3 状态 FSM + StandUp Action；无 FIXEDSTAND）
+上一版本: v0.0.5（已合并到 main@5513e48）
+基线: main@5513e48（v0.0.5 已合并）
+日期: 2026-12-27
 验证环境: WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 + Conan 2.36.0 + libtorch 2.5.0 / ONNX Runtime 1.18.1 / MNN 3.0.0
 
-v0.0.5 本轮新增
+v0.0.6 本轮新增
+----------------
+- **RL 控制器 FSM 改为 3 状态：`PASSIVE / FIXEDDOWN / RL`**（按用户要求删除
+  `FIXEDSTAND`）：删除 `StateFixedStand.{h,cpp}`、`PolicyTransition::STAND`、RL 的
+  command 3→RL 路径与所有 FIXEDSTAND 转移；`FIXEDDOWN` dwell 后只认 `command 1→PASSIVE`
+  （command 2 不再站立）；command 3 不再使用；`FSMStateName::FIXEDSTAND` 只留给 guide 旧 FSM。
+- **RL 改为复合状态 `StateRL`**：内部 phase `stand_up`（policy slot `stand` = stand_up ONNX）
+  自动切 `locomotion`（slot `rl` = 主运动模型，当前 himloco；换 `policy_models.rl.folder`
+  即换模型，FSM 不变）。`fsm_state` 只有 passive/fixed down/rl；新增
+  `/rl_quadruped_controller/rl_phase`（stand_up / locomotion，切换+5Hz，transient_local）。
+  stand_up phase 最短 1.8 s + gate（gz≤−0.90、mean|q−q0|≤0.35、持续 0.30 s）→ 自动切换
+  （实测 1.80 s）。无 FSM dwell；`FIXEDDOWN` 1.8 s dwell 保留，StandUp Action 也等它。
+- **新增 StandUp Action**：`commands/control_input_msgs/action/StandUp.action`，
+  action `/rl_quadruped_controller/stand_up`（空 Goal；feedback waiting_down/damping/stand_up、
+  fsm_state、elapsed、gz、joint_error；result success/message；cancel 支持；约 10 Hz）。
+  按当前状态路由：FIXEDDOWN→等 dwell→RL stand_up；PASSIVE(无 pending)→先 FIXEDDOWN→dwell
+  →RL stand_up（安全路线）；PASSIVE(pending)→接续阻尼；RL locomotion→PASSIVE 阻尼 0.6 s
+  →RL stand_up；RL stand_up→reject/abort。cancel→PASSIVE；command 1/2 可 abort 覆盖；
+  success 仅在 stand_up 稳定并已自动切 locomotion（主模型）时返回。Action 无超时/重试。
+- **摔倒恢复改为无 FIXEDSTAND**：RL locomotion 中 gz>−0.5 连续 0.4 s（command≠1/2，无
+  action goal）→ PASSIVE 阻尼 0.6 s → RL stand_up → 自动 RL locomotion；与 Action 共用
+  stand_up→locomotion；不创建 goal/result。强制阈值 −1.5 环测试通过；另一次误从 PASSIVE
+  直接 getup 造成真实 Sim 倒地的观察暴露了安全路线问题，随后 PASSIVE Action 改为先
+  FIXEDDOWN 并实测通过。`fall_recovery.*` 参数与值不变。
+- **rqt 页面升级为 Action 版**：绿色「调用站立 StandUp Action」发真实 goal（带 feedback/
+  result/cancel），订阅 `fsm_state` + `rl_phase`；删除旧“一键 macro”与“进入 RL”按钮；
+  保留阻尼/趴下/取消站立与 RL locomotion 速度（仅 locomotion 时启用）。MuJoCo 实机从 PASSIVE
+  点击 Action 按钮：`PASSIVE→FIXEDDOWN→RL stand_up→RL locomotion`，action success，截图
+  `docs/validation/v0.0.6/rqt_standup_action.png`。probe 重写为 Action 流程。
+- **状态机文档 + Excalidraw 图 v0.0.6 重绘**：`docs/state_machine/README.md`（3 状态、
+  command 表、Action 路径/门限、摔倒恢复、时序、已知问题、重绘说明）+ 3 张新图
+  `go2_rl_fsm_overview` / `go2_rl_standup_entry` / `go2_rl_standup_action`
+  （`.excalidraw` + PNG，builder 可重现；删除了旧的 fall_recovery/stand_macro 图）。
+  Root README/RL README/tests README/todo/config comments 同步；v0.0.5 验证记录标历史。
+- **验证**：Build 10 packages；colcon 44 tests；gtest 37 cases（model_manager 7 / observation 6 /
+  policy_state 4（StandUpIsInternalPhase、NoFixedStandTarget）/ rl_inference 20）；静态 17。
+  probe：`passive→fixed down→rl stand_up→rl locomotion`（无 fixed stand），500/50 Hz、300
+  次推理；Action from FIXEDDOWN（1.8 s）/ PASSIVE（约 3.7 s）/ RL locomotion（先 0.6 s damping）
+  success；cancel 回 PASSIVE；强制阈值自动摔倒循环通过；rqt 点击实测成功。完整见
+  `docs/validation/v0.0.6/README.md`。
+- **已知问题**：Action 无 timeout/retry；stand_up phase 最短 1.8 s 硬编码；`stand` 槽变为
+  必需（旧配置/其他机器人未适配）；command 3 与 FIXEDDOWN command 2 语义变化；真实摔倒/
+  任意倾倒/楼梯未系统验证；rqt 速度锁存无 deadman、部分按钮未逐项点测等；详见
+  `todo.md` 的 v0.0.6 已知问题节。
+
+v0.0.5 本轮新增（历史设计，已合并到 main@5513e48；含已删除的 FIXEDSTAND）
 ----------------
 - **Go2 翻身站立（stand_up）部署**：用户训练 IsaacLab 3.1 `Go2-GetUp-Mixed` 检查点
   `go2_getup_final.pt`（iter 1800，actor 含 210 维 obs normalizer）。导出 TorchScript

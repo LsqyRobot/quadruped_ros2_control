@@ -15,6 +15,7 @@
   <depend>rl_inference</depend>
   <depend>backward_ros</depend>
   <depend>controller_interface</depend>
+  <depend>rclcpp_action</depend>
   <depend>pluginlib</depend>
   <depend>control_input_msgs</depend>
   <depend>std_msgs</depend>

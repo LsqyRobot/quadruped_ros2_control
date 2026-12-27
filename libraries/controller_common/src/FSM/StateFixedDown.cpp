@@ -9,9 +9,10 @@
 StateFixedDown::StateFixedDown(CtrlInterfaces& ctrl_interfaces,
                                const std::vector<double>& target_pos,
                                const double kp,
-                               const double kd)
+                               const double kd,
+                               const bool allow_stand_transition)
     : FSMState(FSMStateName::FIXEDDOWN, "fixed down", ctrl_interfaces),
-      kp_(kp), kd_(kd)
+      kp_(kp), kd_(kd), allow_stand_transition_(allow_stand_transition)
 {
     duration_ = ctrl_interfaces_.frequency_ * 1.2;
     for (int i = 0; i < 12; i++)
@@ -64,7 +65,7 @@ FSMStateName StateFixedDown::checkChange()
     case 1:
         return FSMStateName::PASSIVE;
     case 2:
-        return FSMStateName::FIXEDSTAND;
+        return allow_stand_transition_ ? FSMStateName::FIXEDSTAND : FSMStateName::FIXEDDOWN;
     default:
         return FSMStateName::FIXEDDOWN;
     }

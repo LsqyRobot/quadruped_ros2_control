@@ -1,130 +1,180 @@
-# Go2 RL 控制器状态机（当前设定）
+# Go2 RL 控制器状态机（v0.0.6 当前设定）
 
-> 适用对象：`rl_quadruped_controller`（`LeggedGymController`），分支 **`v0.0.6`**
-> （基于已合并的 `main@5513e48`，即 v0.0.5 之后）。
+> 适用对象：`rl_quadruped_controller`（`LeggedGymController`），分支 **`v0.0.6`**。
 >
-> 本文说的“当前状态机”是 **RL 控制器**的 4 状态 FSM：
-> `PASSIVE ↔ FIXEDDOWN ↔ FIXEDSTAND ↔ RL`，外加 `stand_up` 自动交接与
-> `RL → PASSIVE → stand_up` 的摔倒恢复。`unitree_guide_controller` 是另一套独立旧 FSM
-> （`FIXEDSTAND / FREESTAND / TROTTING / ...`），不在本文范围；OCS2 是可选的未验证模块。
+> **v0.0.6 状态机只有 3 个 FSM 状态：`PASSIVE` / `FIXEDDOWN` / `RL`。**
+> `FIXEDSTAND` 已从 RL 控制器删除（`StateFixedStand.{h,cpp}` 也已删除；`FSMStateName::FIXEDSTAND`
+> 只留给独立的旧 guide 控制器）。模型站立（stand_up）现在是 **`RL` 状态内部的 `stand_up` phase**，
+> 通过 **ROS2 Action** `/rl_quadruped_controller/stand_up` 或摔倒恢复进入；站立稳定后自动切到
+> `RL` 的 `locomotion` phase（主运动模型，当前配置为 himloco，之后更换主模型只改 policy 槽）。
+> 旧的 guide 控制器 FSM 与 OCS2 不在本文范围。
 >
-> 图是 **Excalidraw 风格**（手绘线条、圆角卡片、可编辑 `.excalidraw` 源文件），
-> 不是 Mermaid 截图。图源与重绘方法见 [§10](#10-流程图怎么画--怎么改)。
+> 图是 Excalidraw 风格的可编辑图（`.excalidraw` 源 + PNG），图源与重绘方法见
+> [§10](#10-流程图怎么画--怎么改)。
 
-相关代码：`controllers/rl_quadruped_controller/src/RlQuadrupedController.cpp`（FSM 调度与摔倒恢复）、
-`controllers/rl_quadruped_controller/src/FSM/PolicyState.cpp`（dwell / 自动交接）、
-`controllers/rl_quadruped_controller/include/rl_quadruped_controller/FSM/PolicyTransition.h`（command 映射）、
-`libraries/controller_common/src/FSM/StatePassive.cpp` / `StateFixedDown.cpp`、
-`commands/rqt_rl_fsm_control/`（无手柄 rqt 页）。
-配置：`descriptions/unitree/go2_description/config/robot_control.yaml`。
+主要代码：
+
+- `controllers/rl_quadruped_controller/src/RlQuadrupedController.cpp` — 3 状态调度、StandUp Action、摔倒恢复
+- `controllers/rl_quadruped_controller/src/FSM/StateRL.cpp` — RL 复合状态：`stand_up` ↔ `locomotion` 内部 phase
+- `controllers/rl_quadruped_controller/src/FSM/PolicyState.cpp` — 策略 runner、stand_up stability gate
+- `controllers/rl_quadruped_controller/include/rl_quadruped_controller/FSM/PolicyTransition.h` — command 映射
+- `commands/control_input_msgs/action/StandUp.action` — Action 接口
+- `commands/rqt_rl_fsm_control/` — 无手柄 rqt 页面
 
 ---
 
 ## 0. 一眼看懂
 
-- 启动后 FSM 默认在 **PASSIVE（阻尼）**；不会自动站起来。
-- 正常翻身站立链路：
+```text
+                         StandUp Action（/rl_quadruped_controller/stand_up）
+                         ┌──────────────────────────────────────────────┐
+                         │ 由当前状态决定路线：                          │
+                         │  PASSIVE（未在阻尼）→ FIXEDDOWN → dwell →     │
+                         │      RL stand_up                              │
+                         │  PASSIVE（摔倒阻尼中）→ 接续阻尼 → RL stand_up │
+                         │  FIXEDDOWN → 等 1.8 s dwell → RL stand_up     │
+                         │  RL locomotion → PASSIVE 阻尼 0.6 s →        │
+                         │      RL stand_up                              │
+                         └──────────────────────────────────────────────┘
+                                            │
+   PASSIVE --command 2--> FIXEDDOWN          ▼
+      ▲                       │        RL（内部 phase：stand_up → locomotion）
+      │  command 1 / 摔倒      │            ▲                         │
+      └───────────────────────┴────────────┘                         ▼
+                                              稳定后自动切主运动模型（slot `rl`，现为 himloco）
+```
 
-  ```text
-  PASSIVE --command 2--> FIXEDDOWN --(保持 1.8 s；再发 command 2)--> FIXEDSTAND
-      --stand_up 直立门限满足并保持 0.3 s--> RL (himloco)
-  ```
-
-- `FIXEDSTAND` 默认跑 **stand_up ONNX** 模型（翻身站立）；`RL` 默认跑 **himloco ONNX**。
-- `FIXEDDOWN` 目前没有训练模型，仍是旧 PD（`down` 槽未配置）。
-- **摔倒自动恢复**（默认开启）：`RL` 中检测到 `projected gz > −0.5` 连续 0.4 s
-  → 自动进 **PASSIVE 阻尼** 0.6 s → 自动进 **FIXEDSTAND** 调用 `stand_up`
-  → 直立门限满足后自动回 `RL`。
-- `command 1/2` 在 `RL` 中随时可手动退出；`PASSIVE` 的 `command 2` 进 `FIXEDDOWN`。
-- `FIXEDDOWN` / `FIXEDSTAND` 进入后 **1.8 s（dwell）内不响应 command 切换**；
-  `PASSIVE` 与 `RL` 没有 dwell。
-- 命令输入是 **latched**（`/control_input` 最后一条消息会被 controller 保持），
-  且进入 `PASSIVE` / `FIXEDDOWN` 会**清 command=0**；进入 `FIXEDSTAND` **不会**自动清 0。
-  这两点直接影响手动操作，详见 [§5](#5-command-清-0先记牢) 与 [§8](#8-无手柄-rqt-页怎么驱动状态机)。
+- **启动默认在 `PASSIVE`**（阻尼，kp=0、kd=1），不会自动站起；`command 2` → `FIXEDDOWN`。
+- **站立不是 FSM 状态**：调用 StandUp Action；控制器在 `RL` 内先跑 `stand_up`（policy 槽 `stand`），
+  稳定后自动进入 `locomotion`（policy 槽 `rl`，主运动模型；当前 himloco）。
+- **摔倒恢复**：`RL locomotion` 检测到摔倒 → `PASSIVE` 阻尼 0.6 s → `RL stand_up` →
+  稳定后自动 `RL locomotion`。全程没有 `FIXEDSTAND`。
+- **command 只剩 1/2 两个有效状态切换**（`3` 不再用于进入 RL，见 §2）。
+- `FIXEDDOWN` 仍保留 1.8 s dwell；`RL stand_up` phase 也有 1.8 s 最短阶段时间 + 稳定门限
+  （不是 FSM dwell）。`PASSIVE` 与 `RL locomotion` 无 dwell。
 
 ---
 
-## 1. 总览图（主流程 + 自动路径 + 命令回退）
+## 1. 总览图
 
-![Go2 RL FSM overview](diagrams/go2_rl_fsm_overview.png)
+![Go2 RL FSM overview (v0.0.6)](diagrams/go2_rl_fsm_overview.png)
 
 - 图源：[diagrams/go2_rl_fsm_overview.excalidraw](diagrams/go2_rl_fsm_overview.excalidraw)
-- 实线 = command 手动触发；绿色 = `stand_up` 自动交接；红色虚线 = 摔倒检测 / 阻尼恢复。
-- 图把最重要的 command 回退路径都画了；**所有 command 的完整映射见 §3 表**。
-- 未画的自环：`RL` 下 `command 0/3` 仍是 `RL`；`PASSIVE` 下 `command 0/1/3` 仍是
-  `PASSIVE`；`FIXEDDOWN` 下 `command 0/3` 仍是 `FIXEDDOWN`。
+- 状态只有 3 个：`PASSIVE`、`FIXEDDOWN`、`RL`；`stand_up` / `locomotion` 是 `RL` 的内部 phase。
+- 实线 = command 手动触发；绿色 = stand_up 稳定后的自动交接（phase 内，不是 FSM 转移）；
+  红色虚线 = 摔倒检测 / 自动恢复。
+- 未画的自环：`PASSIVE` 下 `command 0/1/3` 保持 PASSIVE；`FIXEDDOWN` 下 `command 0/2/3` 保持
+  FIXEDDOWN；`RL` 下 `command 0/3` 保持 RL。
 
 ---
 
-## 2. 四个状态：进入做什么、怎么控制、怎么退出
+## 2. FSM 状态与 command 映射
 
-| 状态（`fsm_state` 字符串） | 默认实现 / 控制 | `enter()` 行为 | 运行 | 退出条件（`checkChange` + 调度器） |
-|---|---|---|---|---|
-| **PASSIVE**（`passive`） | `StatePassive`（共享） | 所有关节 torque=0、position=0、velocity=0；**kp=0，kd=1**；`command=0` | 空操作 | `command 2` → `FIXEDDOWN`；`command 0/1/3` → 保持 PASSIVE；**无 dwell** |
-| **FIXEDDOWN**（`fixed down`） | 默认旧 PD `StateFixedDown`（没有 `down` 策略槽）；若配置了 `down` 槽则 `PolicyState(DOWN)` | 记录当前 `q_start`；`command=0`；kp=`stand_kp`（默认 80）、kd=`stand_kd`（默认 3.5）；设起始位置为 `q_start` | PD 目标：`tanh(percent)` 从 `q_start` 插值到 `down_pos`（约 1.2 s）；旧 PD 的 `checkChange` 在 `percent≥1.5`（约 **1.8 s**）后才接受切换 | dwell 后：`command 1`→`PASSIVE`；`command 2`→`FIXEDSTAND`；`command 0/3`→保持 FIXEDDOWN |
-| **FIXEDSTAND**（`fixed stand`） | 默认 `PolicyState(STAND)` 绑定 `stand` 槽 = **stand_up ONNX**；未配置 `stand` 槽时回退旧 PD `StateFixedStand` | 重置策略观测/动作/EMA 状态并启动推理 worker；`PolicyState` **不清 command**（只对 DOWN 清 0）；旧 PD 入口会清 0 | `stand_up` 翻身站立；`auto_stand_to_rl` 时同时累计直立门限（见 §4.1）；**dwell 1.8 s** 后才接受切换 | dwell 后：`command 1`→`PASSIVE`；`2`→`FIXEDDOWN`；`3`→`RL`；其它 command 且自动门限满足 → `RL`，否则保持 FIXEDSTAND |
-| **RL**（`rl`） | `StateRL` = `PolicyState(RL)` 绑定 `rl` 槽 = **himloco ONNX** | 重置观测历史/队列/动作；启动 500 Hz 观测、50 Hz 采样+推理 worker；不清 command | himloco 行走；`lx/ly/rx` 速度指令被策略消费 | `command 1`→`PASSIVE`；`command 2`→`FIXEDDOWN`；`command 0/3`→保持 RL；**无 dwell**；另有摔倒检测覆盖（§4.2） |
+### 2.1 状态总表
 
-补充：
+| 状态（`fsm_state` 字符串） | 默认实现 | 进入时 / 运行 | 离开条件 |
+|---|---|---|---|
+| **PASSIVE**（`passive`） | `StatePassive` | 所有 torque=0、position=0、velocity=0；**kp=0、kd=1**；`command=0` | `command 2` → `FIXEDDOWN`；`0/1/3` → 保持；无 dwell |
+| **FIXEDDOWN**（`fixed down`） | 默认旧 PD `StateFixedDown`（没有 `down` 槽）；若配置 `down` 槽则 `PolicyState(DOWN)` | 旧 PD：记录 `q_start`、`command=0`、kp=80 / kd=3.5；`tanh(percent)` 1.2 s 插值到 `down_pos`；约 1.8 s 后才接受切换。没有 `command 2 → 站立` | dwell 后：`command 1` → `PASSIVE`；`0/2/3` → 保持 FIXEDDOWN；**不再去 FIXEDSTAND** |
+| **RL**（`rl`）；内部 phase：`stand_up` / `locomotion` | `StateRL` 复合状态；`stand_up` 用 `stand` 槽（stand_up ONNX）；`locomotion` 用 `rl` 槽（himloco，可替换） | 见 §4；`fsm_state` 始终是 `rl`，phase 看 `rl_phase` | `command 1` → PASSIVE；`command 2` → FIXEDDOWN；其它 command 保持 RL；无 dwell |
 
-- 状态枚举在 `controller_common/common/enumClass.h`；RL controller 只构造且只映射
-  `PASSIVE / FIXEDDOWN / FIXEDSTAND / RL` 四个状态（`getNextState` 其它枚举返回 invalid）。
-- `FIXEDDOWN` 旧 PD 的目标 `down_pos`、`FIXEDSTAND` 旧 PD 的 `stand_pos` 来自
-  `robot_control.yaml`；旧 PD 的 `stand_kp`/`stand_kd` 在 YAML 未写时用代码默认
-  80 / 3.5，FIXEDDOWN 与旧 FIXEDSTAND 共用这两个增益。
-- 默认 `policy_models` 只有 `rl=himloco`、`stand=stand_up`；没有 `down`。
-- 状态切换不是瞬时同 tick 重进：发现目标变化后先 `FSMMode::CHANGE`，下一 tick
-  `current_state_->exit()` → 新状态 `enter()` → `FSMMode::NORMAL`。
-- 所有 `PolicyState`（含 RL）默认：观测 500 Hz、采样/推理 50 Hz、100 帧 ring queue；
-  进入状态时从当前关节位置初始化 EMA 动作（`action_ema_alpha=0.6` 的 stand_up）。
-- `on_activate` 结束后的初始状态固定为 `PASSIVE`（并立即 publish 一次 `fsm_state`）；
-  `on_deactivate` 会停止当前状态的 worker。
+- `FIXEDDOWN` 的旧 PD 仍保留 `1.2 s tanh 插值 + 1.8 s dwell`（`StateFixedDown`；
+  `state_age_ticks_` 也按 1.8 s 用于 StandUp Action 的等待）。
+- `FIXEDDOWN` 配置 `down` 槽时走 `PolicyState(DOWN)`：dwell 后同样只认 `command 1 → PASSIVE`，
+  其它 command 保持 FIXEDDOWN（`PolicyTransition::DOWN` 已没有 FIXEDSTAND 目标）。
+- **RL 是复合状态**：内部有两个 `PolicyState` runner，没有对应的 FSM 状态切换：
+  - `stand_up` phase：`stand` 槽；进入时清空 command 与 lx/ly/rx/ry；跑 stand_up 模型；
+  - `locomotion` phase：`rl` 槽（主运动模型）；进入时从零速度开始；接受 `lx/ly/rx`；
+  - `StateRL::checkChange()` 对两个 phase 都用 RL 的 command 映射。
+- **主运动模型可替换**：stand_up 稳定后自动切到 `policy_models.rl.folder` 指向的模型
+  （现在 `himloco`）。以后把 `rl` 槽换成别的模型/文件夹即可，FSM 不新增状态；`stand` 槽仍是
+  `stand_up`。`rl_phase` 只表示 `stand_up` / `locomotion`，不表示具体模型名。
+- **不再存在 FIXEDSTAND**：`FSMStateName::FIXEDSTAND` 仍在共享 enum 里给 guide 控制器使用；
+  RL controller 不构造、不映射、不发布 `fixed stand`。`StateFixedStand`、`PolicyTransition::STAND`、
+  RL 的 command 3→RL 路径都已删除。
 
----
+### 2.2 command → next 状态表
 
-## 3. 完整 command → next 状态表
-
-`command` 是 `/control_input`（`control_input_msgs/msg/Inputs`）的 `int32 command` 字段。
-`1 = PASSIVE`、`2 = FIXEDDOWN`、`3 = RL`（约定，不是通用枚举）；其它整数等价于 0
-（`RL` 下保持 `RL`，`PASSIVE` 下保持 `PASSIVE`，…）。
-
-| 当前状态 | dwell | `command 1` | `command 2` | `command 3` | 其它（含 0） | 自动转移 |
+| 当前状态 | dwell | `command 1` | `command 2` | `command 3` | 其它（0 等） | 自动转移 |
 |---|---:|---|---|---|---|---|
-| `PASSIVE` | 无 | `PASSIVE` | **`FIXEDDOWN`** | `PASSIVE` | `PASSIVE` | 无（除非 fall pending，见 §4.3） |
-| `FIXEDDOWN` | **1.8 s** | `PASSIVE` | **`FIXEDSTAND`** | `FIXEDDOWN` | `FIXEDDOWN` | 无 |
-| `FIXEDSTAND`（`auto_stand_to_rl=true`，默认） | **1.8 s** | `PASSIVE` | `FIXEDDOWN` | **`RL`** | 门限满足→**`RL`**；否则 `FIXEDSTAND` | **`RL`**（§4.1） |
-| `FIXEDSTAND`（`auto_stand_to_rl=false` / 旧 PD） | **1.8 s** | `PASSIVE` | `FIXEDDOWN` | `RL` | `FIXEDSTAND` | 无 |
-| `RL` | 无 | **`PASSIVE`** | **`FIXEDDOWN`** | `RL` | `RL` | 摔倒满足→**`PASSIVE`**（pending；§4.2） |
+| `PASSIVE` | 无 | `PASSIVE` | **`FIXEDDOWN`** | `PASSIVE` | `PASSIVE` | 无（fall pending 时的阻尼计时见 §5） |
+| `FIXEDDOWN` | **1.8 s** | `PASSIVE` | `FIXEDDOWN` | `FIXEDDOWN` | `FIXEDDOWN` | 无（StandUp Action 等完 dwell 后进入 RL stand_up） |
+| `RL`（两个 phase） | 无 | **`PASSIVE`** | **`FIXEDDOWN`** | `RL` | `RL` | stand_up gate 满足 → RL locomotion（phase 内）；RL locomotion 摔倒 → PASSIVE（见 §5） |
 
-读表注意：
+> **注意变化**：`command 3` 现在在所有状态都不触发切换（此前用于 `FIXEDSTAND → RL`）。
+> 进入 RL 只能由 StandUp Action（站立稳定后自动）或摔倒恢复自动路径；`PASSIVE` / `FIXEDDOWN`
+> 不再通过 command 2 去站立。旧脚本 `2 → 2 → 3` 需要改成 `2` + StandUp Action。
 
-1. **dwell 优先**：在 `FIXEDDOWN` / `FIXEDSTAND` 进入后的 1.8 s 内，
-   `checkChange` 直接返回当前状态，任何 command 1/2/3 都不生效。
-   `PASSIVE` / `RL` 无 dwell，command 立即参与判定。
-2. **进入 `FIXEDDOWN` 会清 command=0**（`StateFixedDown::enter` 或 `PolicyState(DOWN)::enter`），
-   所以从 `PASSIVE` 发 `2` 进入 `FIXEDDOWN` 后，即使 1.8 s 后也不自动上升；
-   必须**再发一次 `command 2`** → `FIXEDSTAND`。`probe` 与 rqt 宏都这么做。
-3. **进入 `FIXEDSTAND` 默认不清 command**（`PolicyState::enter` 只对 DOWN 清 0）：
-   从 `FIXEDDOWN` 发 `2` 切到 `FIXEDSTAND` 后，若仍保持 `command=2`，dwell 1.8 s
-   结束时 `checkChange` 会看到 `2` 而退回 `FIXEDDOWN`。所以进入 `FIXEDSTAND` 后要
-   释放为 `command=0`（rqt 宏在检测到 `fixed stand` 后立即发 0；状态反馈有最多约 200 ms
-   刷新延迟，但远小于 1.8 s dwell，安全）。
-4. 默认 `FIXEDSTAND` 是 `PolicyState(STAND)`；如果以后去掉 `stand` 槽，旧 PD 的
-   `StateFixedStand`（`BaseFixedStand::enter`）会清 command=0，行为略有不同。
-5. `RL` 中 `command 1/2` 的手动切换**优先于**摔倒检测；摔倒检测只在 `command ≠ 1/2`
-   时生效（所以手动 `1` 进 PASSIVE 不会带 pending，不会自动站起来）。
-6. `command 3` 在 `RL` 中只是保持 RL；速度控制是 `lx/ly/rx` 字段（himloco 中
-   x=ly、y=−lx、yaw=−rx；`ry` 未用）。
+命令语义：
+
+- `/control_input` 的最后一条值锁存；`StatePassive::enter`、`StateFixedDown::enter` 会把
+  `command` 清 0；进入 RL 时 controller/StateRL 会在开始 stand_up 前**清 command 与
+  lx/ly/rx/ry**（防止旧的行走速度在站立后立即生效）。
+- **操作员 command 1/2 优先于正在进行的 StandUp Action**：会 abort Action 并走手动切换
+  （`1 → PASSIVE`；在 RL/PASSIVE 下 `2 → FIXEDDOWN`）。`command 3/0` 不改变状态。
+- 取消 StandUp Action（action cancel）会回到 `PASSIVE` 阻尼，并 abort 该 goal。
+- `FIXEDDOWN` 的 dwell 内，直接发 `command 1` 仍要等 dwell 结束（除非 action 被取消/override 路径）；
+  StandUp Action 自己会按 `state_age_ticks_ >= 1.8 s × 500 Hz` 等完 dwell 再调 stand_up。
 
 ---
 
-## 4. 自动转移的精确条件
+## 3. StandUp Action：用 Action 调用模型站立
 
-### 4.1 `FIXEDSTAND → RL` 自动交接（stand_up 成功判定）
+接口定义：[`commands/control_input_msgs/action/StandUp.action`](../../commands/control_input_msgs/action/StandUp.action)
 
-代码：`PolicyState::run()` / `PolicyState::checkChange()`（`PolicyState.cpp`），
-配置在 `descriptions/unitree/go2_description/config/onnx/stand_up/config.yaml`
-（pytorch 目录同值）：
+```text
+action: /rl_quadruped_controller/stand_up
+type:   control_input_msgs/action/StandUp
+Goal:   （空；控制器根据当前 FSM 状态决定路径）
+Feedback: string phase        # waiting_down | damping | stand_up
+          string fsm_state    # passive | fixed down | rl
+          float64 elapsed_sec  # 从 goal 被处理起
+          float32 projected_gravity_z
+          float32 joint_error
+Result:  bool success
+         string message
+Cancel:  支持；取消后 controller 回 PASSIVE 阻尼，result 为 canceled / success=false
+```
+
+命令行直接调用（等 stand_up 稳定，可选择 --feedback 看阶段）：
+
+```bash
+ros2 action send_goal /rl_quadruped_controller/stand_up \
+  control_input_msgs/action/StandUp "{}" --feedback
+ros2 topic echo /rl_quadruped_controller/rl_phase std_msgs/msg/String --once
+```
+
+- 服务端由 `rl_quadruped_controller` 在 `on_activate` 创建，只有在配置了 `policy_models.stand`
+  （默认 `stand_up`）时启动；`on_deactivate` 会 abort 进行中的 goal。
+- 同时只接受一个 goal；已有 goal 时新 goal 在 goal response 阶段被 **REJECT**。
+- Feedback 约 10 Hz；`stand_up` phase 的 `projected_gravity_z` / `joint_error` 来自
+  stand_up 模型的实时门限计算。
+- **成功条件**：`stand_up` phase 达到最短阶段时间 + 稳定门限后，`StateRL` 已自动切到
+  `locomotion`（主运动模型活跃）；result `success=true`，`message="stand_up stable; main motion
+  model (slot 'rl') active"`。
+- 若正在 stand_up 时又收到 goal：goal 被 REJECT（如果正处在自动摔倒恢复的 stand_up phase，
+  没有 action goal；新 goal 会被接受后在 update 中 abort："stand_up is already in progress"）。
+
+### 3.1 Goal 按当前状态选择的路径
+
+| 收到 goal 时的状态 | 行为 | feedback 阶段（约） |
+|---|---|---|
+| `PASSIVE`，**没有** fall pending | **安全路线**：先 `command 2` 的逻辑等价地进入 `FIXEDDOWN`（旧 PD 趴下），等 **1.8 s dwell**，再进 `RL stand_up`；避免对仍站立的机器人直接跑 getup 模型 | `waiting_down` → `stand_up` |
+| `PASSIVE`，**有** fall pending（摔倒阻尼倒计时中） | 加入现有 damping 倒计时；阻尼满 0.6 s 后进 `RL stand_up` | `damping` → `stand_up` |
+| `FIXEDDOWN` | 等 `FIXEDDOWN` 的 1.8 s dwell（若已过则立即）→ `RL stand_up` | `waiting_down` → `stand_up` |
+| `RL` · `locomotion` | 先 `RL locomotion → PASSIVE` 阻尼 0.6 s（`fall_recovery.damping_seconds`）→ `RL stand_up` | `damping` → `stand_up` |
+| `RL` · `stand_up` | 已在站立中：goal 被拒绝/abort（不会并行跑第二个） | — |
+
+- 为什么 `PASSIVE` 默认要先趴下：启动时的 `PASSIVE` 机器人可能还站着，stand_up 模型是从跌倒/
+  趴下姿态训练的；直接对站立机器人跑 getup 会把它带倒。旧流程里用户先 `command 2 → FIXEDDOWN`
+  再站；现在 Action 自动把这条安全路线做了（实测从 PASSIVE 调用：`PASSIVE → FIXEDDOWN
+  (1.8 s dwell) → RL stand_up (1.8 s) → locomotion`，约 3.7 s）。
+- 摔倒自动恢复走的是独立路径（不创建 Action goal），见 §5；它一定先经过 PASSIVE 阻尼 0.6 s
+  再进 stand_up，不需要用户先按趴下。
+
+### 3.2 stand_up → locomotion 的自动交接门限
+
+`stand_up/config.yaml`（`config/onnx/stand_up/config.yaml` / pytorch 同值）：
 
 ```yaml
 auto_stand_to_rl: true
@@ -133,322 +183,258 @@ stand_complete_joint_error: 0.35
 stand_complete_hold_seconds: 0.30
 ```
 
-每个 500 Hz tick（进入 `FIXEDSTAND` 后立刻开始累计，不等到 dwell 结束）：
+每个 500 Hz tick（从进入 `RL stand_up` 立刻开始）：
 
-- 用 IMU 四元数把世界重力 `(0,0,-1)` 旋转到机体系，得到 `gravity[2]`；
-  直立时约 `−1.0`。
-- 计算 12 个关节相对 `stand_up` 默认姿态的平均绝对误差
-  `mean(|q_i − default_pos_i|)`（默认姿态已按 `joint_order` remap 到控制器顺序）。
-- 条件：`gravity[2] ≤ −0.90` **且** `mean error ≤ 0.35 rad`；满足则
-  `upright_ticks++`，否则清零。
-- `checkChange` 只有在 **dwell 1.8 s 结束后**才考虑自动交接。此时：
-  - `command 1/2/3` 仍优先，分别去 `PASSIVE/FIXEDDOWN/RL`；
-  - 其它 command（通常 `0`）且 `upright_ticks ≥ round(0.30 × 500) = 150` → **RL**；
-  - 否则继续 `FIXEDSTAND`，`stand_up` 继续跑。
-- 因为 `upright_ticks` 从进入即累计且 dwell 占主导，若一进入就已经直立且姿态
-  满足，最快在 **1.8 s dwell 结束时**切 RL（v0.0.5 实测 stand→RL 为 **1.80 s**）。
-- 若一直不满足门限，会**一直留在 FIXEDSTAND**（没有失败超时/重试上限，见 §9）。
-- `stand_up` `config.yaml` 的 `auto_stand_to_rl` 为 false（或旧 PD FIXEDSTAND）时
-  没有自动门限，只能靠 command 3 或其它 command 切出。
+- `gravity[2]`：IMU 四元数把 `(0,0,-1)` 旋转到机体系；直立约 `−1.0`；
+- `mean(|q_i − default_pos_i|)`：12 关节相对 stand_up 默认姿态的平均绝对误差；
+- 条件 `gravity[2] ≤ −0.90` **且** `mean error ≤ 0.35 rad`，连续保持
+  `stand_complete_hold_seconds`（0.30 s ≈ 150 ticks）→ `gate` 满足；
+- 还要 `dwell_ticks ≥ min_dwell_ticks`：stand_up phase 的**最短阶段时间 1.8 s（≈900 ticks）**，
+  防止在起立刚开始、关节快速经过默认姿态时就过早交给 himloco；
+- 两者都满足时 `StateRL::run()` 在**同一 tick**执行 `stand_up_->exit()` → `locomotion_->enter()`
+  （无 FSM 状态切换）并开始运行主运动模型；随后 Action goal 以 success 结束，`rl_phase`
+  发布 `locomotion`。
+- `auto_stand_to_rl` 为 false（或 manifest 无该值）时 `gate.enabled=false`，不会自动交接；
+  Action 会一直处于 stand_up（无超时）；当前默认 true。
+- command 1/2 可在 stand_up 期间直接离开 RL（手动覆盖，Action 被 abort）。
 
-### 4.2 `RL → PASSIVE` 摔倒检测
+---
 
-代码：`LeggedGymController::update()` 中 fall recovery 块 + `projectedGravityZ()`；
-配置在 `robot_control.yaml`：
+## 4. 进入 `RL stand_up` 的完整流程
+
+### 4.1 StandUp Action（手动/外部调用）——流程图
+
+![StandUp action entry flow](diagrams/go2_rl_standup_entry.png)
+
+- 图源：[diagrams/go2_rl_standup_entry.excalidraw](diagrams/go2_rl_standup_entry.excalidraw)
+- 对应实现：`RlQuadrupedController::update()` 的 StandUp action 块（`standup_stage_` =
+  `WAITING_DOWN / DAMPING / STAND_UP`）。
+- 路径汇总：
+  1. `PASSIVE`（无 pending）→ `FIXEDDOWN` → 1.8 s dwell → `RL stand_up`；
+  2. `PASSIVE`（pending）→ 继续阻尼至 0.6 s → `RL stand_up`；
+  3. `FIXEDDOWN` → 等剩余 dwell（1.8 s）→ `RL stand_up`；
+  4. `RL locomotion` → `PASSIVE` 阻尼 0.6 s → `RL stand_up`。
+- 取消/覆盖：action cancel → 回 `PASSIVE`；`command 1` → `PASSIVE` 并 abort；`command 2`
+  （在 RL/PASSIVE 时）→ `FIXEDDOWN` 并 abort。`command 3/0` 不改变状态。
+- 如果启动时机器人仍在 `PASSIVE` 站立：Action 先做 `FIXEDDOWN` 再站立，不会对站姿直接跑 getup。
+
+### 4.2 `RL stand_up → RL locomotion`（phase 内自动）
+
+```text
+RL stand_up（policy slot `stand` = stand_up）
+   │  最短 1.8 s；同时 gz ≤ −0.90 且 mean|q−q_default| ≤ 0.35 连续 0.30 s
+   │  （auto_stand_to_rl: true）
+   ▼  （无 FSM 状态变化；rl_phase: stand_up → locomotion）
+RL locomotion（policy slot `rl` = 主运动模型，当前 himloco；零速度起步）
+```
+
+之后 `rl_phase = locomotion`；Action goal 以 success 结束。
+
+---
+
+## 5. 摔倒检测 → 阻尼 → stand_up（自动恢复，不经过 Action）
+
+只在 **RL locomotion** 中做自动摔倒检测：
 
 ```yaml
 fall_recovery:
   enabled: true
   gravity_z_threshold: -0.5   # projected gravity z > 此值视为倒（直立=-1）
-  hold_seconds: 0.4           # 连续满足时间（防短暂倾斜）
-  damping_seconds: 0.6        # PASSIVE 阻尼多久后调用 stand_up
+  hold_seconds: 0.4           # 连续满足时间（≈200 ticks）
+  damping_seconds: 0.6        # PASSIVE 阻尼多久后进入 RL stand_up
 ```
 
-判定（每个 500 Hz tick）：
+判定：
 
-1. 当前状态是 **RL**；
-2. `command != 1 && command != 2`（手动 PASSIVE / FIXEDDOWN 时不检测摔倒）；
-3. `projected_gravity_z > gravity_z_threshold`（默认 −0.5）。其中
-   `projected_gz = 1 − 2(w² + z²)`，由 IMU 四元数 `(w,x,y,z)` 计算；直立约为 −1，
-   倒置/侧翻接近 0/+1；`−0.5` 约对应倾斜 **>60°**；
-4. 上述条件**连续**保持 `hold_seconds`（0.4 s ≈ 200 ticks）；任一个 tick 不满足就把
-   `fall_detect_ticks` 清零。
-5. 达到后：打 WARN 日志
-   `Fall detected in RL (...): entering PASSIVE damping before calling stand_up`，
-   设 `next_state = PASSIVE`、`fall_recovery_pending = true`、清计数；
-   下一 tick 执行 `StatePassive::enter()`（kp=0、kd=1、command=0）。
+1. `fall_recovery.enabled` 且 state 为 `RL`、phase 为 `locomotion`（stand_up 中不检测）；
+2. 没有进行中的 StandUp action goal / 没有 pending damping；
+3. `command != 1 && command != 2`（手动命令优先）；
+4. `projected_gravity_z > −0.5`（`1 − 2(w²+z²)`；约倾斜 >60°）**连续** `0.4 s`。
 
-> 检测只在 **RL** 中做；`FIXEDSTAND` / `FIXEDDOWN` 中摔倒不触发这条恢复。
-> 手动 `command 1` 进 PASSIVE 不会设置 pending，因此不会自动站起。
+触发后：
 
-### 4.3 `PASSIVE`（pending）→ `FIXEDSTAND` → `RL`
+```text
+RL locomotion
+  │  WARN Fall detected → 清 lx/ly/rx/ry、command=0
+  ▼
+PASSIVE 阻尼（kp=0、kd=1；pending=true、damping_ticks 从 0 计）
+  │  0.6 s（≈300 ticks），期间 command 1/2 会取消 pending 回到手动
+  ▼
+RL stand_up（slot `stand`；最短 1.8 s + 门限 0.3 s）
+  │  gate 满足 → phase 自动切换
+  ▼
+RL locomotion（slot `rl`；主运动模型）
+```
 
-`fall_recovery_pending` 只在摔倒触发后为 true。此后的 PASSIVE 每个 tick 由 controller
-fall 块处理（在 `StatePassive::checkChange()` 之后覆盖）：
-
-- `command 2`：`checkChange` 已给出 `FIXEDDOWN`；fall 块取消 pending，按普通命令去
-  `FIXEDDOWN`（**操作员覆盖**）。
-- `command 1`：取消 pending，保持 PASSIVE（手动要求阻尼，不自动恢复）。
-- 其它 command（通常 `0`）：`damping_ticks++`；累计到
-  `round(damping_seconds × 500) = 300` ticks（0.6 s）→ `next_state = FIXEDSTAND`，
-  pending=false，然后 `stand_up` 运行、按 §4.1 自动回 `RL`。
-- 阻尼期间 `StatePassive` 不主动发运动命令；`enter()` 已把 command 清 0。
-  如果你用 rqt 宏正在操作又恰好触发 fall recovery，宏的 command 也可能成为“其它
-  command”；宏超时/取消会发 0，详见 §8 和已知问题。
-- `fall_recovery_pending` 在进入任何非 PASSIVE 状态时会被清掉；再次进入 RL 后重新
-  开始检测。
-- 关闭方式：`fall_recovery.enabled: false`（或改阈值/时间）。触发阈值/时间没有做
-  范围校验（只校验 `hold_seconds`、`damping_seconds` ≥ 0）。
-
-![摔倒检测与自动恢复流程](diagrams/go2_rl_fall_recovery.png)
-
-- 图源：[diagrams/go2_rl_fall_recovery.excalidraw](diagrams/go2_rl_fall_recovery.excalidraw)
-- 左侧 ① 检测（仅 RL），右侧 ② PASSIVE 阻尼 → ③ stand_up → ④ 自动回 RL。
-- 图里写的是每个 tick 的**判定顺序**：先 `run()` + `checkChange()`（command 1/2 的普通
-  切换优先），再用 fall 块覆盖 `next_state`。
+- 手动 `command 1` 进入的 PASSIVE **没有** pending，不会自动站起；自动恢复只由摔倒检测或
+  PASSIVE pending 触发。
+- `FIXEDDOWN` / `RL stand_up` 中没有摔倒检测；stand_up 若一直不能稳定，没有失败超时/重试。
+- 自动摔倒恢复与 StandUp Action 共用同一段 `stand_up → locomotion` 逻辑与门限，但不创建
+  Action goal、不上报 Action result；用 `fsm_state` / `rl_phase` / 日志观察。
+- 自动恢复期间如果用户调用 StandUp Action：若还在 PASSIVE pending，会加入阻尼倒计时；
+  若已在 stand_up，则 goal 会被 abort（already in progress）。
 
 ---
 
-## 5. command 清 0：先记牢
+## 6. 时序实例（v0.0.6 实测）
 
-`/control_input` 的 `command` 是**锁存**的（controller 保存最后一条消息的值），
-状态 `enter()` 可能会把它改掉：
+**StandUp Action（从 FIXEDDOWN，dwell 已过）**：
 
-| 进入的状态 | 是否把 command 清 0 | 结果 |
-|---|---:|---|
-| `PASSIVE`（`StatePassive`） | ✅ | 阻尼期间不会因旧 command 自动切换；要出去需重新发 `2` |
-| `FIXEDDOWN`（默认 `StateFixedDown` / `PolicyState(DOWN)`） | ✅ | 从 PASSIVE 发 2 进入后，保持 0；dwell 后需**再发 2** 才去 FIXEDSTAND |
-| `FIXEDSTAND`（默认 `PolicyState(STAND)`） | ❌ | 从 FIXEDDOWN 发 2 进入后若仍保持 2，dwell 结束后会退回 FIXEDDOWN；必须释放 0（或发 3 去 RL） |
-| `FIXEDSTAND`（旧 PD `StateFixedStand` fallback） | ✅ | 仅在没有 `stand` 槽时；此时不需要手动释放 |
-| `RL`（`StateRL` / `PolicyState(RL)`） | ❌ | 从 FIXEDSTAND 发 3 进入后 command 仍为 3；RL 下 3 保持 RL；平时发 0 也保持 RL |
+```text
+Passive → command 2 → fixed down
+wait 1.8 s dwell
+StandUp action goal (accepted)
+  → "StandUp action: FIXEDDOWN dwell complete -> start stand_up in RL phase"
+  → Switched from fixed down to rl
+  → RL phase -> stand_up
+  → 1.8 s stand_up（gate 满足，实测 joint_error≈0.09 rad，gz≈−1.0）
+  → RL phase stand_up -> locomotion
+  → StandUp action succeeded（result.success=true）
+  → forward ly=0.15: 500 Hz updates / 50 Hz inference / 300 runs; backend=onnx
+```
 
-> 脚本操作时：`1.8 s dwell` 结束后再发目标 command，并在进入 `FIXEDSTAND` 后及时
-> 发 `command=0` 释放。rqt 的「一键翻身站立」宏就是按这个时序做的。
+**StandUp Action（从启动 PASSIVE）**：
+
+```text
+StandUp action goal
+  → PASSIVE -> FIXEDDOWN first（安全路线）
+  → 1.8 s dwell → Switched from fixed down to rl → RL stand_up
+  → 1.8 s → RL locomotion；action success
+（约 3.7 s；feedback: waiting_down → stand_up）
+```
+
+**StandUp Action（从 RL locomotion）**：
+
+```text
+StandUp action goal
+  → RL locomotion -> PASSIVE damping (0.60 s) → RL stand_up
+  → 1.8 s → RL locomotion；action success
+```
+
+**取消**：`cancel_goal_async()` → `StandUp action canceled` → `PASSIVE`；
+`fsm_state=passive`，phase 置空；状态机不会卡在 stand_up。
+
+**自动摔倒恢复**（强制阈值 −1.5 的测试；以及一次真实跌倒观察）：
+
+```text
+RL locomotion → Fall detected → Switched rl→passive → 0.6 s
+→ PASSIVE damping complete → Switched passive→rl → RL stand_up
+→ 1.8 s → RL locomotion …（循环可重复）
+```
 
 ---
 
-## 6. 参数、时间与 tick 对照（500 Hz）
+## 7. 参数与时间（500 Hz）
 
-| 参数 | 默认 | 位置 | 说明 / tick |
+| 参数 / 项 | 默认 | 位置 | 说明 |
 |---|---:|---|---|
-| controller `update_rate` | 500 Hz | `robot_control.yaml` / `controller_manager` | FSM 与观测的主 tick；`imu` / `joint_states` 广播也按此频率 |
-| 观测率 / 推理率 / 队列 | 500 Hz / 50 Hz / 100 帧 | `rl_quadruped_controller.ros__parameters` | `StateRL`、`PolicyState` 共有；sampler/inference 线程；进入 RL 时重置 |
-| FIXEDDOWN / FIXEDSTAND dwell | **1.8 s**（≈900 ticks） | 代码：`PolicyState` 构造器 `lround(1.8*freq)`；旧 PD `StateFixedDown` 的 `percent<1.5`（1.2 s 插值） | `PASSIVE` / `RL` 无 dwell；dwell 期间忽略 command |
-| `fall_recovery.enabled` | `true` | `robot_control.yaml` | 关闭后只有手动 command 切换，无自动阻尼→站起 |
-| `fall_recovery.gravity_z_threshold` | `−0.5` | 同上 | `projected_gz > 此值` 视为倒（约 >60°；直立约 −1） |
-| `fall_recovery.hold_seconds` | `0.4 s`（200 ticks） | 同上 | 连续满足才触发；瞬时倾斜/跳跃不触发（需持续 >0.4 s） |
-| `fall_recovery.damping_seconds` | `0.6 s`（300 ticks） | 同上 | PASSIVE 阻尼多久后切 FIXEDSTAND |
-| `stand_complete_gravity_z` | `−0.90` | `config/onnx/stand_up/config.yaml` | `gravity[2] ≤ 此值` |
+| controller `update_rate` | 500 Hz | `robot_control.yaml` | 主 tick |
+| 观测率 / 推理率 / 队列 | 500 Hz / 50 Hz / 100 | `rl_quadruped_controller.ros__parameters` | `stand_up` 与 `locomotion` 两个 runner 共用；进入各自 phase 时重置 |
+| `FIXEDDOWN` dwell | 1.8 s（≈900 ticks） | 代码 `StateFixedDown`（percent<1.5，1.2 s 插值）；`down_dwell_ticks_` 同 1.8 s | 旧 PD / DOWN 槽；StandUp Action 在 FIXEDDOWN 也等它 |
+| stand_up phase 最短时间 | **1.8 s**（≈900 ticks） | `PolicyState` `min_dwell_ticks_`（`transition != RL`） | 不是 FSM dwell；gate 必须同时满足 |
+| `stand_complete_gravity_z` | `−0.90` | `config/onnx/stand_up/config.yaml`（pytorch 同值） | `gravity[2] ≤ 此值` |
 | `stand_complete_joint_error` | `0.35 rad` | 同上 | 12 关节平均绝对误差上限 |
-| `stand_complete_hold_seconds` | `0.30 s`（150 ticks） | 同上 | 门限连续满足时间；从进入 FIXEDSTAND 即开始累计 |
-| `auto_stand_to_rl` | `true` | 同上 | 关闭则 FIXEDSTAND 不会自动切 RL |
-| `stand_kp` / `stand_kd`（旧 PD） | 80 / 3.5 | 代码默认（YAML 可覆盖） | 仅默认 down / fallback stand PD 使用；stand_up 模型有自己 manifest 的 kp/kd |
-| `observation_queue_size` | 100 | `robot_control.yaml` | 500 Hz 观测 ring；sampler 锁 50 Hz |
-| 默认策略槽 | `rl=himloco`、`stand=stand_up` | `robot_control.yaml` → `policy_models` | 都在 `config/onnx/...`（默认 backend=onnx）；没有 `down` 槽 |
+| `stand_complete_hold_seconds` | `0.30 s`（≈150 ticks） | 同上 | 门限连续保持时间；从进入 stand_up 开始累计 |
+| `auto_stand_to_rl` | `true` | 同上 | false 时不会自动从 stand_up 切 locomotion（Action 无超时，会等待） |
+| `fall_recovery.enabled` | `true` | `robot_control.yaml` | 关闭自动摔倒检测；手动 StandUp Action 仍可用 |
+| `fall_recovery.gravity_z_threshold` | `−0.50` | 同上 | `projected_gz > 此值` 视为倒（约 >60°） |
+| `fall_recovery.hold_seconds` | `0.4 s`（≈200 ticks） | 同上 | 连续满足才触发 |
+| `fall_recovery.damping_seconds` | `0.6 s`（≈300 ticks） | 同上 | PASSIVE 阻尼时间；也是 RL locomotion 手动 StandUp 前的阻尼时间 |
+| 默认 policy 槽 | `rl=himloco`、`stand=stand_up`；`down` 未配置 | `robot_control.yaml` → `policy_models` | `rl`=主运动模型（可替换）；`stand`=stand_up；`down` 可选模型，缺省旧 PD |
+| `stand_kp` / `stand_kd`（旧 PD） | 80 / 3.5 | 代码默认（YAML 可覆盖） | 仅 FIXEDDOWN 旧 PD 使用；stand_up 模型自带 kp/kd |
+| Max velocity in rqt | 0.60/0.40/0.60 | rqt 页面 | 只是 UI 默认范围，不是控制器限制 |
 
-**实测时序**（v0.0.5，默认配置，MuJoCo）：
-
-```text
-configured controller 后 +0.34 s  passive → fixed down（probe 发 2）
-                      +3.09 s  fixed down → fixed stand（dwell 后 probe 再发 2）
-                      +4.90 s  fixed stand → rl（自动交接；stand 阶段实测 1.80 s）
-```
-
-摔倒恢复强制状态机测试（临时把 `gravity_z_threshold` 设为 `−1.5`，强制“永远判倒”）：
-
-```text
-进入 RL  →  ~0.40 s  WARN Fall detected → PASSIVE
-         →  ~0.60 s  Fall recovery: PASSIVE damping complete → FIXEDSTAND
-         →  ~1.80 s  自动 → RL
-         （循环可重复；默认阈值下 himloco 前行 6 s 未误触）
-```
-
-> 以上是**状态机与时序**证据；不代表真实摔倒/任意姿态的物理恢复已验证。
-> 真实物理摔倒未验证、检测量单薄、失败无重试上限等见 §9 与 [todo.md](../../todo.md)。
+- 所有门限/时长都按 500 Hz tick 取整（`std::lround(seconds × frequency)`）。
+- 观测、命令锁存、无运行时模型热切换等性质保持 v0.0.5 不变；主模型替换只在初始化时按
+  `policy_models.rl` 读取。
 
 ---
 
-## 7. 典型时序：正常站立 & 摔倒恢复
+## 8. `fsm_state` / `rl_phase` 与 rqt 页面
 
-### 7.1 正常翻身站立（`rl_pipeline_probe` / 手动 / rqt 一键）
+- `fsm_state`：`/rl_quadruped_controller/fsm_state`，`std_msgs/String`，值只有
+  **`passive` / `fixed down` / `rl`**；on_activate、每次切换、5 Hz 刷新；`transient_local`。
+- `rl_phase`：`/rl_quadruped_controller/rl_phase`，`std_msgs/String`；
+  在 RL 时为 **`stand_up` / `locomotion`**，非 RL 为空字符串；同样切换+5 Hz、`transient_local`。
+- StandUp Action feedback/result 也在 `/rl_quadruped_controller/stand_up` 上述。页面：
+  `commands/rqt_rl_fsm_control`（`bash scripts/run_rqt_control.sh`）。
 
-```text
-[controller active]  PASSIVE
-   │  /control_input: command=2
-   ▼
-FIXEDDOWN（清 command=0；旧 PD tanh 1.2 s 插向下探；dwell 1.8 s）
-   │  等 ≥1.8 s；再发 command=2
-   ▼
-FIXEDSTAND（PolicyState, stand_up ONNX；dwell 1.8 s，同时累计 upright 门限）
-   │  gravity_z≤−0.90 且 mean|q−q_default|≤0.35 持续 0.30 s
-   │  （command 1/2/3 仍可优先覆盖）
-   ▼
-RL（himloco；command=0/3 保持；lx/ly/rx 速度；无 dwell）
-```
+![rqt / StandUp Action 时序图](diagrams/go2_rl_standup_action.png)
 
-`FIXEDDOWN` 的 PD 在 1.2 s 内以 `tanh(percent)` 平滑地从进入时关节位置插到
-`down_pos`；`percent` 在 1.8 s 时才到 1.5 的 dwell 门限，所以 `down→stand` 不能早于
-约 1.8 s。`FIXEDSTAND` 的自动交接从 1.8 s dwell 结束后才被 `checkChange` 采纳；如果
-早就满足直立门限，切换发生在 dwell 结束时（约 1.8 s），否则继续等待并重新累计
-0.3 s。
+- 图源：[diagrams/go2_rl_standup_action.excalidraw](diagrams/go2_rl_standup_action.excalidraw)
+- 页面现在**没有“一键翻身站立”宏、没有“进入 RL”按钮**：顶部绿色按钮直接发
+  **StandUp Action goal**；`阻尼 PASSIVE (command 1)`、`趴下 FIXEDDOWN (command 2)` 只发一条
+  command；`停止移动 / 取消站立` 取消 action（controller 回 PASSIVE）并清零。
+- 速度 `ly/lx/rx` 只在 `RL · locomotion` 且无 action pending 时允许发送；RL stand_up 期间禁用。
+- 实机测试（v0.0.6，MuJoCo）：从 PASSIVE 页面点击绿色 StandUp 按钮 →
+  `PASSIVE → FIXEDDOWN → RL stand_up → RL locomotion`，action success，页面显示
+  「RL · locomotion 主运动模型（himloco）」；点击 `阻尼` 后回到 PASSIVE；单独 action 的
+  cancel 也测试过回 PASSIVE。rqt 实机截图见 `docs/validation/v0.0.6/rqt_standup_action.png`。
 
-### 7.2 摔倒自动恢复
-
-```text
-RL 运行（command 0/3，速度 lx/ly/rx）
-   │  projected_gz > −0.5 连续 0.4 s（command ≠1/2）
-   ▼
-WARN Fall detected → PASSIVE 阻尼（kp=0、kd=1、command=0；pending=true）
-   │  0.6 s 阻尼（期间 command 1/2 可取消 pending）
-   ▼
-FIXEDSTAND → stand_up ONNX（dwell 1.8 s + 直立门限 0.3 s）
-   │  门限满足
-   ▼
-RL（himloco）
-```
-
-- 若阻尼期间按 `1`：取消 pending，保持 PASSIVE（手动要求阻尼）。
-- 若阻尼期间按 `2`：取消 pending，进入 FIXEDDOWN。
-- 若 `fall_recovery.enabled=false`：不检测摔倒；由人工 command 1/2 接管。
-- 手动 `command 1` 进入的 PASSIVE 不带 pending，**不会**自动调用 stand_up。
-- FIXEDSTAND / FIXEDDOWN 中不检测摔倒；没有“恢复失败 → 重试/报警”的状态。
-
-### 7.3 command 覆盖示例
-
-| 当前状态 | 操作 | 结果 |
-|---|---|---|
-| `PASSIVE` | 发 `command 2` | 进 FIXEDDOWN（清 command=0）；dwell 后需再发 2 才上站 |
-| `RL` | 发 `command 1` | 立即 PASSIVE 阻尼（手动，无 pending） |
-| `RL` | 发 `command 2` | 立即 FIXEDDOWN（清 command=0；dwell 后需再发 2 才上站） |
-| `FIXEDSTAND` | 发 `command 3`（dwell 后） | 立即 RL（不等自动门限） |
-| `FIXEDSTAND` | 发 `command 2`（dwell 后） | 回 FIXEDDOWN（清 command=0） |
-| `FIXEDSTAND` | 发 `command 1`（dwell 后） | 回 PASSIVE 阻尼 |
-| `FIXEDDOWN` | 发 `command 1`（dwell 后） | 回 PASSIVE 阻尼 |
-
----
-
-## 8. 无手柄 rqt 页怎么驱动状态机
-
-页面：`commands/rqt_rl_fsm_control`（rqt_gui_py 插件，`scripts/run_rqt_control.sh`）。
-它只做两件事：发布 `/control_input`（command + lx/ly/rx）、订阅
-`/rl_quadruped_controller/fsm_state` 显示/推进。
-
-![rqt 一键翻身站立宏](diagrams/go2_rl_stand_macro.png)
-
-- 图源：[diagrams/go2_rl_stand_macro.excalidraw](diagrams/go2_rl_stand_macro.excalidraw)
-- 状态反馈：`/rl_quadruped_controller/fsm_state`（`std_msgs/msg/String`，值
-  `passive` / `fixed down` / `fixed stand` / `rl`；`on_activate`、每次切换都发，
-  并以 5 Hz 刷新；`transient_local` QoS，晚打开页面也能拿到当前值）。
-- 「一键翻身站立」是 **20 Hz QTimer 状态驱动宏**（不是单次发命令）：
-  1. 起点读状态：`RL` → 发 `command=1` 等 `passive`；`PASSIVE` → 直接下一步；
-     `FIXEDDOWN` → 跳到保持阶段；`FIXEDSTAND` → 已完成（等自动切 RL）。
-  2. `PASSIVE`：持续发 `command=2`，等 `fixed down`。
-  3. `FIXEDDOWN`：发 `command=0` 保持 **2.0 s**（>1.8 s dwell）。
-  4. 再发 `command=2`，等 `fixed stand`；**一收到 `fixed stand` 立刻发 `command=0`**
-     （否则 dwell 1.8 s 后 command 2 会把状态退回 FIXEDDOWN）。
-  5. `FIXEDSTAND`：`stand_up` 门限满足后自动交接到 `RL`；宏完成。
-- 取消/超时：点击「停止 / 取消宏」立即发 `command=0` 与零速度。宏的等待超时约
-  3–6 s；若 fall recovery 或外部命令抢走状态，宏不会重新规划完整链路，只能按当前状态
-  做有限重试（如回到 to_down）或在超时后取消发 0（该并发场景未验证）；重新点按钮即可。
-- 其它按钮：
-  - **阻尼 PASSIVE (1)**：持续发 1 直到 `passive`（含等当前 dwell 结束）。
-  - **趴下 FIXEDDOWN (2)**：持续发 2 直到 `fixed down`，然后发 0 保持趴下。
-  - **进入 RL himloco (3)**：仅在 `FIXEDSTAND` 时持续发 3 等 `rl`（或已在 `rl`）。
-  - **RL 速度**：`ly/lx/rx` 的发送/停止；只在页面状态为 `rl` 时发送；**不是连续摇杆**，
-    一次发送后 controller 锁存速度，要停车必须点「停止移动」；无 deadman/看门狗。
-  - **停止 / 取消宏**：只发 `command=0` + 零速度，不改变 FSM 状态（RL 中会保持 RL）。
-
-> v0.0.5 逐项实机点测的只有「一键翻身站立」：日志看到
-> `passive → fixed down → fixed stand → rl`，页面同步到 RL（截图
-> `docs/validation/v0.0.5/rqt_rl_fsm_control.png`）。其它按钮是同一套命令逻辑，但**未逐项实机点测**。
-> 自动摔倒恢复不依赖 rqt 页；页面只是手动覆盖入口。
+> 只测试了上述路径（含 action from FIXEDDOWN / PASSIVE / RL locomotion 与 cancel）；
+> 无 `FIXEDSTAND`；`command` 的 dwell/override 边界与 rqt 速度按钮仍未逐项实机验证，见 §9。
 
 ---
 
 ## 9. 边界与已知问题（先看这里）
 
-已实现 ≠ 安全验收。当前主要缺口：
-
-- **真实物理摔倒未验证**：只做了阈值 `−1.5` 的强制触发状态机环测试；未在 MuJoCo 里实际
-  推倒/侧翻后再验证 gravity 触发 + stand_up 恢复。
-- **检测量单薄**：只看 IMU `projected_gz > −0.5` 连续 0.4 s；没有 base height / 足端接触 /
-  关节姿态；跳跃、爬楼、高台边缘的大姿态动作可能误触；阈值未调参。
-- **只覆盖 RL**：FIXEDSTAND / FIXEDDOWN 中摔倒不触发“阻尼→stand_up”。
-- **stand_up 只在固定趴下姿态验证过**；任意倾倒/侧仰后是否可起未验证；无恢复失败判定。
-- **失败会停滞**：stand_up 一直起不来时无超时、无重试上限、无 fallback/告警，会一直留在
-  FIXEDSTAND 尝试。
-- **无恢复统计 / 安全动作**：无计数、指标、bag；无看门狗/急停/扭矩关断。
-- **rqt**：只逐项测过一键站立；速度 latched 无 deadman（页面崩溃可能保持最后速度）；
-  无连续摇杆、无快捷键/急停、topic/namespace 写死、controller 停止后状态显示可能过期；
-  domain 默认 0 需对齐；GUI 无自动化测试。
-- 完整问题/风险清单见
-  [todo.md — 「已知问题 / 风险记录：摔倒恢复 & rqt 手动页」](../../todo.md#已知问题--风险记录摔倒恢复--rqt-手动页2026-12-26)。
+- **FIXEDSTAND 已删除（v0.0.6）**：RL controller 的 FSM 只有 PASSIVE / FIXEDDOWN / RL；
+  `StateFixedStand` 文件已删除；`command 3` 不再进入 RL；`FIXEDDOWN` 的 `command 2` 不再去
+  站立。旧脚本 / 旧文档里的 `2 → 2 → 3` 流程作废，必须改用 StandUp Action。
+- **Action 入口**：`PASSIVE` 无 pending 时 Action 会先做 `FIXEDDOWN` 再站（避免对站立机器人
+  直接跑 getup）；所以“从启动 PASSIVE 一键站”约需 3.7 s；从 FIXEDDOWN 约 1.8 s；从 RL
+  locomotion 约 0.6 + 1.8 s。
+- **没有 Action 超时/重试**：`auto_stand_to_rl: false`、模型不收敛或持续门限不满足时，
+  goal 会一直处于 stand_up；取消只能显式 cancel / command 1/2。需要后续加 timeout/failure
+  诊断。
+- **stand_up 最短 1.8 s 是硬编码**（与旧 dwell 相同），不是模型 manifest 的可配字段；
+  `auto_stand_to_rl`/`stand_complete_*` 仍来自 manifest。
+- **摔倒检测**仍仅用 IMU projected gravity z + 0.4 s hold；无 base height/足端接触；只在 RL
+  locomotion 生效；跳跃/爬楼/高台大姿态可能误触；阈值需按技能调。没有系统性真实摔倒验收
+  （仅在一次错误从 PASSIVE 直接站立的测试中观察到真实 Sim 倒地和自动恢复循环；随后已改为
+  PASSIVE→FIXEDDOWN 安全路径）。
+- **无 FIXEDSTAND 后的恢复边界**：stand_up 若失效无 fallback/重试上限；任意侧翻/仰躺姿态
+  未验证；无恢复统计、急停、看门狗；`PASSIVE` / `FIXEDDOWN` 中摔倒不触发自动恢复。
+- **兼容性**：`StateRL` 需要 `policy_models.stand`；没有 `stand` 槽的旧配置下 StandUp Action
+  不启动、摔倒恢复不可用、RL 无法进入（仅保留代码路径）。其他机器人描述包的旧 RL 配置
+  需要补 `stand` 槽或另行适配。
+- **rqt**：只验证了 action success/PASSIVE/cancel 主路径；速度按钮、`趴下` 按钮、速度锁存
+  无 deadman/看门狗、topic/namespace 写死、controller 停止后状态可能过期等旧问题仍在。
+- 完整问题/风险清单见 [todo.md 的「已知问题 / 风险记录：v0.0.6」](../../todo.md)。
 
 ---
 
 ## 10. 流程图怎么画 / 怎么改
 
-图不是截图，也不是 mermaid；是**可编辑的 Excalidraw 场景**：
+图是**可编辑 Excalidraw 场景**（不是 mermaid/截图）：
 
-| 图 | PNG（文档展示） | Excalidraw 源（可拖进 excalidraw.com 编辑） |
+| 图 | PNG | Excalidraw 源 |
 |---|---|---|
-| 总览：主流程 + 自动路径 + command 回退 | [go2_rl_fsm_overview.png](diagrams/go2_rl_fsm_overview.png) | [go2_rl_fsm_overview.excalidraw](diagrams/go2_rl_fsm_overview.excalidraw) |
-| 摔倒检测 → 阻尼 → stand_up 流程图 | [go2_rl_fall_recovery.png](diagrams/go2_rl_fall_recovery.png) | [go2_rl_fall_recovery.excalidraw](diagrams/go2_rl_fall_recovery.excalidraw) |
-| rqt 一键翻身站立宏时序 | [go2_rl_stand_macro.png](diagrams/go2_rl_stand_macro.png) | [go2_rl_stand_macro.excalidraw](diagrams/go2_rl_stand_macro.excalidraw) |
+| FSM 总览（3 状态 + RL 两个 phase + Action/摔倒入口） | [go2_rl_fsm_overview.png](diagrams/go2_rl_fsm_overview.png) | [go2_rl_fsm_overview.excalidraw](diagrams/go2_rl_fsm_overview.excalidraw) |
+| StandUp Action 按状态选择路径的流程图 | [go2_rl_standup_entry.png](diagrams/go2_rl_standup_entry.png) | [go2_rl_standup_entry.excalidraw](diagrams/go2_rl_standup_entry.excalidraw) |
+| rqt 页面 / Action / 状态反馈时序 | [go2_rl_standup_action.png](diagrams/go2_rl_standup_action.png) | [go2_rl_standup_action.excalidraw](diagrams/go2_rl_standup_action.excalidraw) |
 
-三个场景由标准库 Python 脚本生成：
-[diagrams/build_diagrams.py](diagrams/build_diagrams.py)。它只生成 `.excalidraw` JSON；
-PNG 用 **官方 `@excalidraw/cli`**（v1.4.0，本地 Chrome/firefox 渲染；Excalifont 手写字体 +
-圆角 + 手绘 wiggle + pastel 配色），所以和 [excalidraw.com](https://excalidraw.com/) 的
-白板风格一致。
+- 场景由标准库 Python 生成：[diagrams/build_diagrams.py](diagrams/build_diagrams.py)；
+  用官方 **`@excalidraw/cli` v1.4.0**（本地 Chrome）渲染 PNG；Excalifont 手写体 +
+  圆角 + 手绘 wiggle + pastel 配色。中文由系统 sans 字体回退（Excalifont 无 CJK）。
+- 手工编辑：打开 <https://excalidraw.com/> → File → Open / 拖入 `.excalidraw`；
+  卡片/文字/箭头/菱形都是原生元素；改完导出 PNG 覆盖同名文件（或命令行重渲染）。
+- 重渲染（仓库根目录，需要 Python3 + node/pnpm + Chrome/Chromium/Edge/Firefox）：
 
-### 10.1 在 excalidraw.com 手工编辑
+  ```bash
+  python3 docs/state_machine/diagrams/build_diagrams.py
+  pnpm dlx @excalidraw/cli@1.4.0 render \
+    docs/state_machine/diagrams/go2_rl_fsm_overview.excalidraw \
+    --out docs/state_machine/diagrams/go2_rl_fsm_overview.png --scale 1.5
+  # 同样处理 go2_rl_standup_entry / go2_rl_standup_action
+  ```
+  Windows 上发现不了 Chrome 时加 `--browser-path "C:\Program Files\Google\Chrome\Application\chrome.exe"`。
 
-1. 打开 <https://excalidraw.com/> → **File → Open** / 直接把 `.excalidraw` 拖进画布；
-2. 所有卡片、文字、箭头、菱形都是 Excalidraw 原生元素，可单独移动/改字/调色；
-   卡片是 group（卡片 + 文字一起移动），箭头是手工路由的多段 arrow（free points）；
-3. 导出 PNG（建议 background on、scale 1.5–2）；或用下方命令重新渲染；
-4. 改动状态机时请**同步**更新：
-   `README.md` 的表/条件、`build_diagrams.py` 的文案与布局、重渲染的 PNG，
-   以及 `RlQuadrupedController.cpp` / `PolicyState.cpp` / `robot_control.yaml`。
-
-### 10.2 命令行重绘
-
-在仓库根目录（需要 Python 3 和 `node`+`pnpm`；PNG 渲染还需已安装 Chrome/Chromium/Edge/Firefox）：
-
-```bash
-# 1) 重新生成三个 .excalidraw（默认写到脚本所在目录；也可用 DIAGRAM_OUT 指到别处）
-python3 docs/state_machine/diagrams/build_diagrams.py
-
-# 2) 用官方 Excalidraw CLI 渲染（Linux/macOS 一般不用传 --browser-path）
-pnpm dlx @excalidraw/cli@1.4.0 render \
-  docs/state_machine/diagrams/go2_rl_fsm_overview.excalidraw \
-  --out docs/state_machine/diagrams/go2_rl_fsm_overview.png \
-  --scale 1.5
-# 同样处理 go2_rl_fall_recovery / go2_rl_stand_macro
-```
-
-Windows 上如果自动发现 Chrome 失败，在命令后加：
-
-```powershell
---browser-path "C:\Program Files\Google\Chrome\Application\chrome.exe"
-```
-
-> 本机实际渲染：`@excalidraw/cli@1.4.0` + Chrome，Windows；中文文字用系统
-> 字体回退（Excalifont 本身无 CJK），所以中文是 sans 字形、拉丁/数字是 Excalifont 手写体，
-> 这也是 Excalidraw 混合语言时的正常观感。若换机器中文显示成方块，给 CLI 加
-> `--fonts-url` 指向 CJK 字体镜像/本地目录；或在 excalidraw.com 中用浏览器字体回退编辑。
-
-### 10.3 图的约定（便于以后扩展）
-
-- 状态卡片：蓝=PASSIVE、黄=FIXEDDOWN、紫=FIXEDSTAND、绿=RL；红色虚线=摔倒保护路径，
-  绿色实线=自动交接，深色实线=command。
-- 主线只画主流程 + command 回退；完整 command 映射在 §3 表里，改映射时以表为准并同步图。
-- 布局坐标写在 `build_diagrams.py`；`Scene` 的 `arrow()` 接收绝对坐标的折线点
-  （自动归一化成 Excalidraw points）；`card()`/`note()`/`text_box()` 负责分组和居中。
-- 以后加入新技能状态（爬楼、高台、纯盲走等）时，请增一张新 overview 或在总览上扩展，
-  并同步更新本文 §2/§3/§4 与 `PolicyTransition.h` 的映射表（当前只有 rl/stand/down 三槽、
-  四个状态被 FSM 使用）。
+- 约定：蓝=PASSIVE（阻尼）、黄=FIXEDDOWN、绿/紫=RL；`stand_up` phase=紫蓝、`locomotion`=绿；
+  绿色实线=自动交接，红色虚线=摔倒恢复，深色实线=command/Action。
+- 改状态机时同步更新：`RlQuadrupedController.cpp` / `StateRL.cpp` / `PolicyTransition.h` /
+  `robot_control.yaml` / `stand_up/config.yaml`、本文各表、`build_diagrams.py` 的图、
+  重渲染 PNG，以及 `docs/validation/v0.0.6/README.md` 的实测记录。
 
 ---
 
@@ -456,12 +442,14 @@ Windows 上如果自动发现 Chrome 失败，在命令后加：
 
 | 看什么 | 去哪里 |
 |---|---|
-| FSM 调度、fall recovery、`fsm_state` 发布 | `controllers/rl_quadruped_controller/src/RlQuadrupedController.cpp` |
-| 摔倒参数 / 槽位 / 观测率 / backend | `descriptions/unitree/go2_description/config/robot_control.yaml` |
-| `FIXEDSTAND→RL` auto gate、dwell、命令 | `controllers/rl_quadruped_controller/src/FSM/PolicyState.cpp` |
-| command 映射（RL/STAND/DOWN） | `controllers/rl_quadruped_controller/include/rl_quadruped_controller/FSM/PolicyTransition.h` |
-| PASSIVE 阻尼 / 旧 FIXEDDOWN / 旧 FIXEDSTAND | `libraries/controller_common/src/FSM/StatePassive.cpp`、`StateFixedDown.cpp`、`BaseFixedStand.cpp`；`controllers/rl_quadruped_controller/src/FSM/StateFixedStand.cpp` |
-| stand_up 门限与默认姿态 | `descriptions/unitree/go2_description/config/onnx/stand_up/config.yaml`（+ pytorch 副本） |
-| rqt 页面与宏 | `commands/rqt_rl_fsm_control/rqt_rl_fsm_control/fsm_control.py`、`README.md` |
-| 实测记录、视频 | `docs/validation/v0.0.5/README.md` |
-| 未解决问题 | `todo.md`（尤其开头「已知问题 / 风险记录」） |
+| 3 状态调度、StandUp Action server、fall recovery、状态发布 | `controllers/rl_quadruped_controller/src/RlQuadrupedController.cpp` |
+| RL 复合状态：stand_up → locomotion | `controllers/rl_quadruped_controller/include/rl_quadruped_controller/FSM/StateRL.h` + `src/FSM/StateRL.cpp` |
+| command 映射（RL / DOWN / 内部 STAND_UP） | `controllers/rl_quadruped_controller/include/rl_quadruped_controller/FSM/PolicyTransition.h` |
+| stand_up 门限、最短 1.8 s、dwell | `controllers/rl_quadruped_controller/src/FSM/PolicyState.cpp` |
+| PASSIVE / 旧 FIXEDDOWN | `libraries/controller_common/src/FSM/StatePassive.cpp` / `StateFixedDown.cpp` |
+| StandUp Action 定义 | `commands/control_input_msgs/action/StandUp.action` |
+| stand_up 门限 / 默认姿态 | `descriptions/unitree/go2_description/config/onnx/stand_up/config.yaml` |
+| rqt 页 | `commands/rqt_rl_fsm_control/rqt_rl_fsm_control/fsm_control.py` |
+| v0.0.6 实测记录 | `docs/validation/v0.0.6/README.md` |
+| 旧设计（v0.0.5，有 FIXEDSTAND，历史） | `docs/validation/v0.0.5/README.md`（已注明被 v0.0.6 取代） |
+| 未解决问题 | `todo.md` |

@@ -1,17 +1,21 @@
-"""rqt page for the Go2 RL FSM (rl_quadruped_controller).
+"""rqt page for the Go2 RL FSM (v0.0.6).
 
-Publishes ``/control_input`` (control_input_msgs/Inputs) and listens to the
-controller's ``/rl_quadruped_controller/fsm_state`` topic.  It replaces the
-gamepad for the simple bring-up sequence:
-
-    PASSIVE (damping) -> FIXEDDOWN -> FIXEDSTAND (stand_up model) -> RL (himloco)
-
-The "one-click stand" macro uses the published FSM state to wait for each
-transition and only holds the command that is valid for the current state.
+The FSM has only three states: PASSIVE / FIXEDDOWN / RL.  Model-based stand-up
+is no longer an FSM state: this page sends a StandUp action goal
+(control_input_msgs/action/StandUp) to /rl_quadruped_controller/stand_up.
+The controller starts RL in its internal stand_up phase and automatically
+switches to the main motion model (policy slot `rl`, currently himloco) when
+stand_up is stable.  All state comes from:
+  /rl_quadruped_controller/fsm_state   std_msgs/String  passive|fixed down|rl
+  /rl_quadruped_controller/rl_phase    std_msgs/String  stand_up|locomotion|""
+Commands still use /control_input (command 1 = PASSIVE, 2 = FIXEDDOWN; other
+values stay in RL).  Velocity lx/ly/rx is sent only in RL locomotion.
 """
 
+import threading
 import time
 
+from rclpy.action import ActionClient
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from python_qt_binding.QtCore import Qt, QTimer, pyqtSignal
 from python_qt_binding.QtWidgets import (
@@ -27,44 +31,39 @@ from python_qt_binding.QtWidgets import (
 )
 from rqt_gui_py.plugin import Plugin
 
+from control_input_msgs.action import StandUp
 from control_input_msgs.msg import Inputs
 from std_msgs.msg import String
 
 STATE_TOPIC = '/rl_quadruped_controller/fsm_state'
+PHASE_TOPIC = '/rl_quadruped_controller/rl_phase'
 CONTROL_TOPIC = '/control_input'
+STANDUP_ACTION = '/rl_quadruped_controller/stand_up'
 
-STATE_TEXT = {
-    'passive': 'PASSIVE · 阻尼模式 (kp=0, kd=1)',
-    'fixed down': 'FIXEDDOWN · 趴下 (PD)',
-    'fixed stand': 'FIXEDSTAND · 翻身站立 (stand_up)',
-    'rl': 'RL · himloco 行走',
-}
 STATE_COLOR = {
     'passive': '#37474f',
     'fixed down': '#5d4037',
-    'fixed stand': '#1565c0',
     'rl': '#2e7d32',
 }
-
-# Command values understood by the FSM.
-CMD_DAMP = 1
-CMD_DOWN = 2
-CMD_RL = 3
 
 
 class FsmControlWidget(QWidget):
     state_received = pyqtSignal(str)
+    phase_received = pyqtSignal(str)
+    action_event = pyqtSignal(str, object)
 
     def __init__(self, node):
         super().__init__()
         self._node = node
         self._state = 'unknown'
-        self._last_label_state = None
-        self._macro = None
-        self._phase = None
-        self._deadline = 0.0
-        self._hold_until = 0.0
+        self._phase = ''
+        self._last_phase_logged = None
         self._closed = False
+
+        self._action_lock = threading.Lock()
+        self._standup_goal_handle = None
+        self._standup_pending = False
+        self._last_action_log = 0.0
 
         self._pub = node.create_publisher(Inputs, CONTROL_TOPIC, 10)
         state_qos = QoSProfile(
@@ -76,17 +75,24 @@ class FsmControlWidget(QWidget):
         self._state_sub = node.create_subscription(
             String, STATE_TOPIC, self._on_state_message, state_qos
         )
+        self._phase_sub = node.create_subscription(
+            String, PHASE_TOPIC, self._on_phase_message, state_qos
+        )
+        self._standup_client = ActionClient(node, StandUp, STANDUP_ACTION)
+
         self.state_received.connect(self._apply_state)
+        self.phase_received.connect(self._apply_phase)
+        self.action_event.connect(self._handle_action_event)
 
         self._build_ui()
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._tick)
-        self._timer.start(50)  # 20 Hz: enough for state-driven command macros
+        self._refresh_ui()
+        self._log('等待 controller 状态…（/rl_quadruped_controller/fsm_state）')
+        self._log('流程：PASSIVE → command 2 → FIXEDDOWN → StandUp Action → RL stand_up → RL locomotion')
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
         self.setWindowTitle('Go2 RL FSM Control')
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(480)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(8)
@@ -95,17 +101,16 @@ class FsmControlWidget(QWidget):
         title.setStyleSheet('font-size: 16px;')
         layout.addWidget(title)
         hint = QLabel(
-            '无手柄操作：直接发布 <code>/control_input</code>。'
-            '“一键翻身站立”会按 FSM 状态自动切换命令：'
-            '<b>PASSIVE → FIXEDDOWN → FIXEDSTAND(stand_up) → RL(himloco)</b>。'
+            'FSM 只有 <b>PASSIVE / FIXEDDOWN / RL</b>；没有 FIXEDSTAND。'
+            '站立由 <b>StandUp Action</b> 触发（控制器在 RL 内部先跑 stand_up，稳定后自动切主运动模型 himloco）。'
         )
         hint.setWordWrap(True)
         hint.setStyleSheet('color: #555;')
         layout.addWidget(hint)
 
-        self._state_label = QLabel('FSM 状态：等待控制器 /rl_quadruped_controller/fsm_state ...')
+        self._state_label = QLabel('FSM 状态：等待 controller…')
         self._state_label.setWordWrap(True)
-        self._state_label.setMinimumHeight(42)
+        self._state_label.setMinimumHeight(44)
         self._state_label.setAlignment(Qt.AlignCenter)
         self._state_label.setStyleSheet(
             'background:#eceff1; color:#263238; border-radius:4px; padding:8px; font-size:14px; font-weight:bold;'
@@ -117,37 +122,41 @@ class FsmControlWidget(QWidget):
         self._status_label.setStyleSheet('color: #1565c0;')
         layout.addWidget(self._status_label)
 
-        # ---- FSM controls -------------------------------------------------
-        fsm_group = QGroupBox('FSM 手动控制')
-        fsm_layout = QVBoxLayout(fsm_group)
-
-        self._stand_btn = QPushButton('一键翻身站立  (PASSIVE → FIXEDDOWN → stand_up → RL)')
-        self._stand_btn.setMinimumHeight(48)
-        self._stand_btn.setStyleSheet(
+        # ---- Stand-up action + FSM commands --------------------------------
+        ctrl_group = QGroupBox('站立（Action）与状态命令')
+        ctrl_layout = QVBoxLayout(ctrl_group)
+        self._standup_btn = QPushButton('调用站立  StandUp Action  (stand_up → 自动 himloco)')
+        self._standup_btn.setMinimumHeight(48)
+        self._standup_btn.setStyleSheet(
             'QPushButton { background:#2e7d32; color:white; font-weight:bold; font-size:14px; border-radius:4px; padding:8px; }'
             'QPushButton:hover { background:#388e3c; }'
             'QPushButton:pressed { background:#1b5e20; }'
+            'QPushButton:disabled { background:#9e9e9e; }'
         )
-        self._stand_btn.clicked.connect(self._on_stand)
-        fsm_layout.addWidget(self._stand_btn)
+        self._standup_btn.clicked.connect(self._on_standup_click)
+        ctrl_layout.addWidget(self._standup_btn)
 
         row = QGridLayout()
-        self._damp_btn = QPushButton('阻尼  PASSIVE (1)')
-        self._down_btn = QPushButton('趴下  FIXEDDOWN (2)')
-        self._rl_btn = QPushButton('进入 RL  himloco (3)')
-        self._stop_btn = QPushButton('停止 / 取消宏')
-        for i, btn in enumerate((self._damp_btn, self._down_btn, self._rl_btn, self._stop_btn)):
+        self._damp_btn = QPushButton('阻尼  PASSIVE (command 1)')
+        self._down_btn = QPushButton('趴下  FIXEDDOWN (command 2)')
+        self._stop_btn = QPushButton('停止移动 / 取消站立')
+        for i, btn in enumerate((self._damp_btn, self._down_btn, self._stop_btn)):
             btn.setMinimumHeight(34)
-            row.addWidget(btn, i // 2, i % 2)
+        row.addWidget(self._damp_btn, 0, 0)
+        row.addWidget(self._down_btn, 0, 1)
+        row.addWidget(self._stop_btn, 0, 2)
         self._damp_btn.clicked.connect(self._on_damp)
         self._down_btn.clicked.connect(self._on_lie)
-        self._rl_btn.clicked.connect(self._on_rl)
         self._stop_btn.clicked.connect(self._on_stop)
-        fsm_layout.addLayout(row)
-        layout.addWidget(fsm_group)
+        ctrl_layout.addLayout(row)
+        note = QLabel('没有“进入 RL”按钮：RL 只能由 StandUp Action（站立稳定后自动）或摔倒恢复进入。')
+        note.setWordWrap(True)
+        note.setStyleSheet('color: #555;')
+        ctrl_layout.addWidget(note)
+        layout.addWidget(ctrl_group)
 
-        # ---- RL velocity ---------------------------------------------------
-        vel_group = QGroupBox('RL 速度指令（仅在 RL 状态生效）')
+        # ---- RL locomotion velocity ---------------------------------------
+        vel_group = QGroupBox('RL locomotion 速度指令（只在 RL · locomotion 生效）')
         vel_layout = QGridLayout(vel_group)
         self._ly = self._spin_box(-0.60, 0.60, 0.05, 0.15)
         self._lx = self._spin_box(-0.40, 0.40, 0.05, 0.00)
@@ -158,13 +167,13 @@ class FsmControlWidget(QWidget):
         vel_layout.addWidget(self._lx, 0, 3)
         vel_layout.addWidget(QLabel('转向 rx (rad/s):'), 1, 0)
         vel_layout.addWidget(self._rx, 1, 1)
-        self._send_vel_btn = QPushButton('发送移动（RL）')
+        self._send_vel_btn = QPushButton('发送移动')
         self._stop_vel_btn = QPushButton('停止移动')
         self._send_vel_btn.clicked.connect(self._on_send_velocity)
         self._stop_vel_btn.clicked.connect(self._on_stop_velocity)
         vel_layout.addWidget(self._send_vel_btn, 1, 2)
         vel_layout.addWidget(self._stop_vel_btn, 1, 3)
-        vel_hint = QLabel('控制映射来自控制器：x=ly, y=-lx, yaw=-rx；只在 RL 状态发送。')
+        vel_hint = QLabel('控制映射：x=ly，y=−lx，yaw=−rx；速度是锁存的，停车请点停止。')
         vel_hint.setWordWrap(True)
         vel_hint.setStyleSheet('color: #555;')
         vel_layout.addWidget(vel_hint, 2, 0, 1, 4)
@@ -174,12 +183,9 @@ class FsmControlWidget(QWidget):
         self._log_view = QPlainTextEdit()
         self._log_view.setReadOnly(True)
         self._log_view.setMaximumBlockCount(200)
-        self._log_view.setMinimumHeight(105)
+        self._log_view.setMinimumHeight(125)
         self._log_view.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         layout.addWidget(self._log_view)
-
-        self._log('等待控制器状态… 启动 controller 后本页会自动同步。')
-        self._log('提示：先启动常规 RL bringup，再运行 scripts/run_rqt_control.sh。')
 
     @staticmethod
     def _spin_box(low, high, step, value):
@@ -191,7 +197,7 @@ class FsmControlWidget(QWidget):
         box.setKeyboardTracking(False)
         return box
 
-    # -------------------------------------------------------------- messaging
+    # --------------------------------------------------------------- helpers
     def _publish(self, command=0, lx=0.0, ly=0.0, rx=0.0):
         msg = Inputs()
         msg.command = int(command)
@@ -201,267 +207,213 @@ class FsmControlWidget(QWidget):
         msg.ry = 0.0
         self._pub.publish(msg)
 
-    def _on_state_message(self, msg):
-        # Called from rqt's rclpy spinner thread; emit a Qt signal so the
-        # widget is only touched from the GUI thread.
-        self.state_received.emit(str(msg.data))
-
-    def _apply_state(self, text):
-        state = text.strip().lower()
-        if state not in STATE_TEXT:
-            state = 'unknown'
-        if state != self._state:
-            self._state = state
-            self._log('FSM → ' + self._state_name())
-        self._refresh_state_label()
-        if state == 'unknown' and self._state_label.text().startswith('FSM 状态：等待'):
-            self._set_status('未收到控制器状态；请确认 rl_quadruped_controller 已启动。')
-
-    def _state_name(self):
-        return STATE_TEXT.get(self._state, 'UNKNOWN（等待控制器）')
-
-    def _refresh_state_label(self):
-        text = 'FSM 状态：' + self._state_name()
-        self._state_label.setText(text)
-        color = STATE_COLOR.get(self._state, '#78716c')
-        self._state_label.setStyleSheet(
-            'background:#eceff1; color:%s; border-radius:4px; padding:8px; '
-            'font-size:14px; font-weight:bold;' % color
-        )
-
     def _log(self, text):
         stamp = time.strftime('%H:%M:%S')
         self._log_view.appendPlainText('[%s] %s' % (stamp, text))
-        self._log_view.verticalScrollBar().setValue(self._log_view.verticalScrollBar().maximum())
+        bar = self._log_view.verticalScrollBar()
+        bar.setValue(bar.maximum())
 
     def _set_status(self, text, color='#1565c0'):
         self._status_label.setText(text)
         self._status_label.setStyleSheet('color: %s;' % color)
 
-    # ----------------------------------------------------------------- macros
-    def _cancel_macro(self):
-        self._macro = None
-        self._phase = None
-        self._deadline = 0.0
-        self._hold_until = 0.0
-        self._publish(0)
+    def _on_state_message(self, msg):
+        # Called from rqt's rclpy spinner thread -> Qt signal.
+        self.state_received.emit(str(msg.data))
 
-    def _finish_macro(self, message, success=True):
-        self._publish(0)
-        self._macro = None
-        self._phase = None
-        self._set_status(message, '#2e7d32' if success else '#c62828')
-        self._log(('✓ ' if success else '⚠ ') + message)
+    def _on_phase_message(self, msg):
+        self.phase_received.emit(str(msg.data))
 
-    def _on_stop(self):
-        if self._macro is not None:
-            self._log('取消宏: %s' % self._macro)
-        self._cancel_macro()
-        self._set_status('已取消；已发送 command=0 与零速度。', '#37474f')
+    def _apply_state(self, text):
+        state = text.strip().lower()
+        if state not in STATE_COLOR:
+            state = 'unknown'
+        if state != self._state:
+            self._state = state
+            if state != 'rl':
+                self._phase = ''
+            self._log('FSM → ' + self._state_name())
+        self._refresh_ui()
 
-    def _on_damp(self):
-        self._start_macro('damp')
+    def _apply_phase(self, text):
+        phase = text.strip().lower()
+        if phase != self._phase:
+            self._phase = phase
+            if phase:
+                self._log('RL phase → ' + phase)
+        self._refresh_ui()
 
-    def _on_lie(self):
-        self._start_macro('lie')
+    def _state_name(self):
+        if self._state == 'passive':
+            return 'PASSIVE · 阻尼 (kp=0, kd=1)'
+        if self._state == 'fixed down':
+            return 'FIXEDDOWN · 趴下 (PD)'
+        if self._state == 'rl':
+            if self._phase == 'stand_up':
+                return 'RL · stand_up 翻身站立中（stand_up 模型）'
+            if self._phase == 'locomotion':
+                return 'RL · locomotion 主运动模型（himloco）'
+            return 'RL（等待 phase）'
+        return 'UNKNOWN（等待 controller）'
 
-    def _on_stand(self):
-        self._start_macro('stand')
+    def _refresh_ui(self):
+        text = 'FSM 状态：' + self._state_name()
+        self._state_label.setText(text)
+        if self._state == 'rl' and self._phase == 'stand_up':
+            color = '#1565c0'
+        elif self._state == 'rl' and self._phase == 'locomotion':
+            color = '#2e7d32'
+        else:
+            color = STATE_COLOR.get(self._state, '#78716c')
+        self._state_label.setStyleSheet(
+            'background:#eceff1; color:%s; border-radius:4px; padding:8px; '
+            'font-size:14px; font-weight:bold;' % color
+        )
+        self._standup_btn.setEnabled(not self._standup_pending)
+        can_move = (
+            self._state == 'rl'
+            and self._phase == 'locomotion'
+            and not self._standup_pending
+        )
+        self._send_vel_btn.setEnabled(can_move)
+        self._ly.setEnabled(can_move)
+        self._lx.setEnabled(can_move)
+        self._rx.setEnabled(can_move)
+        if self._state == 'unknown':
+            self._set_status('未收到 controller 状态；请确认 rl_quadruped_controller 已启动。', '#c62828')
+        elif self._status_label.text().startswith('未收到 controller 状态'):
+            self._set_status('已连接 controller。')
 
-    def _on_rl(self):
-        self._start_macro('rl')
-
-    def _start_macro(self, name):
-        # Cancel any previous macro but do NOT send command 0 before defining
-        # the first phase; each macro defines its own first command.
-        self._macro = name
-        self._phase = 'init'
-        self._deadline = time.monotonic() + 5.0
-        self._hold_until = 0.0
-        now = time.monotonic()
-
-        if name == 'damp':
-            if self._state == 'passive':
-                self._finish_macro('已在 PASSIVE 阻尼模式。')
-                return
-            self._phase = 'wait_passive'
-            self._deadline = now + 4.0
-            self._set_status('阻尼：等待进入 PASSIVE…')
-            self._publish(CMD_DAMP)
-            self._log('▶ 阻尼宏：发送 command=1 (PASSIVE)')
-        elif name == 'lie':
-            if self._state == 'fixed down':
-                self._finish_macro('已在 FIXEDDOWN。')
-                return
-            self._phase = 'wait_down'
-            self._deadline = now + 5.0
-            self._set_status('趴下：等待进入 FIXEDDOWN…')
-            self._publish(CMD_DOWN)
-            self._log('▶ 趴下宏：发送 command=2 (FIXEDDOWN)')
-        elif name == 'rl':
-            if self._state == 'rl':
-                self._finish_macro('已在 RL (himloco)。')
-                return
-            if self._state != 'fixed stand':
-                self._macro = None
-                self._phase = None
-                self._set_status('进入 RL 需要在 FIXEDSTAND；请先点“一键翻身站立”。', '#c62828')
-                self._log('⚠ 进入 RL 需要先处于 FIXEDSTAND；当前: ' + self._state_name())
-                return
-            self._phase = 'to_rl'
-            self._deadline = now + 3.5
-            self._set_status('进入 RL：等待进入 rl 状态…')
-            self._publish(CMD_RL)
-            self._log('▶ RL 宏：发送 command=3 (RL=himloco)')
-        elif name == 'stand':
-            self._log('▶ 一键翻身站立：目标 PASSIVE → FIXEDDOWN → FIXEDSTAND(stand_up) → RL')
-            if self._state == 'fixed stand':
-                self._finish_macro('已在 FIXEDSTAND（stand_up）；等待自动切 RL。')
-            elif self._state == 'rl':
-                self._phase = 'to_passive'
-                self._deadline = now + 3.0
-                self._set_status('第一步：RL → PASSIVE 阻尼…')
-                self._publish(CMD_DAMP)
-            elif self._state == 'passive':
-                self._phase = 'to_down'
-                self._deadline = now + 4.0
-                self._set_status('第二步：PASSIVE → FIXEDDOWN…')
-                self._publish(CMD_DOWN)
-            elif self._state == 'fixed down':
-                self._phase = 'down_hold'
-                self._hold_until = now + 2.0
-                self._deadline = now + 6.0
-                self._set_status('FIXEDDOWN 保持 2.0 s（等 dwell）…')
-                self._publish(0)
-            else:
-                self._phase = 'wait_known'
-                self._deadline = now + 3.0
-                self._set_status('等待控制器 FSM 状态…')
-                self._publish(0)
-
-    def _tick(self):
-        if self._closed or self._macro is None:
+    # -------------------------------------------------------------- stand-up
+    def _on_standup_click(self):
+        if self._standup_pending:
+            self._set_status('StandUp Action 正在进行中…', '#e67700')
             return
-        now = time.monotonic()
-        if now > self._deadline:
-            self._finish_macro(
-                '超时 (%s/%s)，当前状态: %s' % (self._macro, self._phase, self._state_name()),
-                success=False,
-            )
-            return
-        if self._macro == 'damp':
-            self._step_damp(now)
-        elif self._macro == 'lie':
-            self._step_lie(now)
-        elif self._macro == 'rl':
-            self._step_rl(now)
-        elif self._macro == 'stand':
-            self._step_stand(now)
-
-    def _step_damp(self, now):
-        if self._phase == 'wait_passive':
-            if self._state == 'passive':
-                self._finish_macro('已进入 PASSIVE 阻尼模式 (kp=0, kd=1)。')
-            else:
-                self._publish(CMD_DAMP)
-
-    def _step_lie(self, now):
-        if self._phase == 'wait_down':
-            if self._state == 'fixed down':
-                self._finish_macro('已进入 FIXEDDOWN（趴下）。')
-            else:
-                self._publish(CMD_DOWN)
-
-    def _step_rl(self, now):
-        if self._phase == 'to_rl':
-            if self._state == 'rl':
-                self._finish_macro('已进入 RL (himloco)，可发送速度指令。')
-            else:
-                self._publish(CMD_RL)
-
-    def _step_stand(self, now):
-        if self._phase == 'wait_known':
-            if self._state != 'unknown':
-                self._macro = None
-                self._start_macro('stand')
-            return
-
-        if self._phase == 'to_passive':
-            if self._state == 'passive':
-                self._phase = 'to_down'
-                self._deadline = now + 4.0
-                self._set_status('第二步：PASSIVE → FIXEDDOWN…')
-                self._publish(CMD_DOWN)
-            else:
-                self._publish(CMD_DAMP)
-            return
-
-        if self._phase == 'to_down':
-            if self._state == 'fixed down':
-                self._phase = 'down_hold'
-                self._hold_until = now + 2.0
-                self._deadline = now + 6.0
-                self._set_status('FIXEDDOWN 保持 2.0 s（等 dwell）…')
-                self._publish(0)
-            else:
-                self._publish(CMD_DOWN)
-            return
-
-        if self._phase == 'down_hold':
-            if self._state == 'fixed stand':
-                self._finish_macro('已翻身站立（FIXEDSTAND / stand_up）；随后自动切 RL。')
-                return
-            if self._state == 'rl':
-                self._finish_macro('已翻身站立并进入 RL (himloco)。')
-                return
-            if self._state == 'passive':
-                self._phase = 'to_down'
-                self._deadline = now + 4.0
-                self._set_status('回到 PASSIVE，重新进入 FIXEDDOWN…')
-                self._publish(CMD_DOWN)
-                return
-            self._publish(0)
-            if now >= self._hold_until:
-                self._phase = 'to_stand'
-                self._deadline = now + 5.0
-                self._set_status('发送 command=2 → FIXEDSTAND（stand_up 模型）…')
-                self._log('发送 command=2 → FIXEDSTAND(stand_up)')
-                self._publish(CMD_DOWN)
-            return
-
-        if self._phase == 'to_stand':
-            if self._state == 'fixed stand':
-                self._finish_macro('已翻身站立（FIXEDSTAND / stand_up）；随后自动切 RL。')
-                return
-            if self._state == 'rl':
-                self._finish_macro('已翻身站立并进入 RL (himloco)。')
-                return
-            if self._state == 'fixed down':
-                self._publish(CMD_DOWN)
-            elif self._state == 'passive':
-                self._phase = 'to_down'
-                self._deadline = now + 4.0
-                self._set_status('回到 PASSIVE，重新进入 FIXEDDOWN…')
-                self._publish(CMD_DOWN)
-            else:
-                self._publish(CMD_DOWN)
-
-    # -------------------------------------------------------------- velocity
-    def _on_send_velocity(self):
-        if self._macro is not None:
-            self._cancel_macro()
-        if self._state != 'rl':
+        if not self._standup_client.wait_for_server(timeout_sec=0.2):
             self._set_status(
-                '当前不是 RL 状态（%s）；请先一键翻身站立并等自动进入 RL。' % self._state_name(),
+                'StandUp Action server 不可用（/rl_quadruped_controller/stand_up）。'
+                '确认 controller 已 active 且配置了 policy_models.stand。',
                 '#c62828',
             )
-            self._log('⚠ 未发送速度：当前状态不是 RL。')
+            return
+        self._standup_pending = True
+        self._refresh_ui()
+        self._set_status('StandUp goal 发送中…')
+        self._log('▶ 发送 StandUp action goal')
+        future = self._standup_client.send_goal_async(
+            StandUp.Goal(), feedback_callback=self._on_standup_feedback
+        )
+        future.add_done_callback(self._on_standup_goal_response)
+
+    def _on_standup_goal_response(self, future):
+        try:
+            goal_handle = future.result()
+        except Exception as exc:  # noqa: BLE001
+            self.action_event.emit('rejected', str(exc))
+            return
+        if goal_handle is None or not goal_handle.accepted:
+            self.action_event.emit('rejected', 'goal 被 controller 拒绝')
+            return
+        with self._action_lock:
+            self._standup_goal_handle = goal_handle
+        self.action_event.emit('accepted', None)
+        goal_handle.get_result_async().add_done_callback(self._on_standup_result)
+
+    def _on_standup_feedback(self, feedback_msg):
+        fb = feedback_msg.feedback
+        self.action_event.emit(
+            'feedback',
+            (str(fb.phase), str(fb.fsm_state), float(fb.elapsed_sec),
+             float(fb.projected_gravity_z), float(fb.joint_error)),
+        )
+
+    def _on_standup_result(self, future):
+        wrapped = future.result()
+        with self._action_lock:
+            self._standup_goal_handle = None
+        result = wrapped.result
+        self.action_event.emit(
+            'result', (int(wrapped.status), bool(result.success), str(result.message))
+        )
+
+    def _handle_action_event(self, kind, payload):
+        if kind == 'accepted':
+            self._log('StandUp goal 已接受')
+            self._set_status('调用站立中：等待 stand_up 稳定后自动进入 himloco…')
+        elif kind == 'rejected':
+            self._standup_pending = False
+            self._refresh_ui()
+            self._log('⚠ StandUp goal 被拒绝：' + str(payload))
+            self._set_status('StandUp goal 被拒绝：' + str(payload), '#c62828')
+        elif kind == 'feedback':
+            phase, fsm_state, elapsed, gz, qerr = payload
+            self._set_status(
+                'StandUp Action: phase=%s · fsm=%s · %.2f s · gz=%.3f · qerr=%.3f'
+                % (phase, fsm_state, elapsed, gz, qerr)
+            )
+            now = time.monotonic()
+            if phase != self._last_phase_logged or now - self._last_action_log >= 1.0:
+                self._last_phase_logged = phase
+                self._last_action_log = now
+                self._log(
+                    'StandUp feedback: phase=%s fsm=%s elapsed=%.2f gz=%.3f qerr=%.3f'
+                    % (phase, fsm_state, elapsed, gz, qerr)
+                )
+        elif kind == 'result':
+            status, success, message = payload
+            self._standup_pending = False
+            self._last_phase_logged = None
+            self._refresh_ui()
+            if success:
+                self._log('✓ StandUp Action 成功：' + message)
+                self._set_status('✓ 站立稳定 → 已自动进入 himloco（RL locomotion）。', '#2e7d32')
+            else:
+                self._log('⚠ StandUp Action 结束：status=%s success=%s message=%s'
+                          % (status, success, message))
+                self._set_status('StandUp Action 未成功：' + message, '#c62828')
+
+    # -------------------------------------------------------------- commands
+    def _on_damp(self):
+        self._publish(1)
+        self._set_status('已发送 command=1（PASSIVE 阻尼）。')
+        self._log('command=1 → PASSIVE 阻尼')
+
+    def _on_lie(self):
+        self._publish(2)
+        self._set_status('已发送 command=2（FIXEDDOWN 趴下）。')
+        self._log('command=2 → FIXEDDOWN 趴下')
+
+    def _on_stop(self):
+        goal = None
+        with self._action_lock:
+            goal = self._standup_goal_handle
+        if goal is not None:
+            goal.cancel_goal_async()
+            self._log('取消 StandUp goal（controller 将回 PASSIVE 阻尼）')
+        for box in (self._ly, self._lx, self._rx):
+            box.setValue(0.0)
+        self._publish(0)
+        self._set_status('已发 command=0、零速度' + ('；StandUp 取消中…' if goal is not None else '。'))
+        if goal is None:
+            self._log('停止：command=0、零速度')
+
+    def _on_send_velocity(self):
+        if self._state != 'rl' or self._phase != 'locomotion':
+            self._set_status(
+                '当前不是 RL locomotion（%s）；请先调用站立并等自动进入 himloco。'
+                % self._state_name(),
+                '#c62828',
+            )
+            self._log('⚠ 未发送速度：当前不是 RL locomotion。')
+            return
+        if self._standup_pending:
+            self._set_status('StandUp Action 进行中，暂不发送速度。', '#c62828')
             return
         ly = self._ly.value()
         lx = self._lx.value()
         rx = self._rx.value()
         self._publish(0, lx=lx, ly=ly, rx=rx)
-        self._set_status('已发送 RL 速度: ly=%.2f lx=%.2f rx=%.2f' % (ly, lx, rx))
+        self._set_status('已发送 RL locomotion 速度: ly=%.2f lx=%.2f rx=%.2f' % (ly, lx, rx))
         self._log('速度指令: ly=%.2f lx=%.2f rx=%.2f' % (ly, lx, rx))
 
     def _on_stop_velocity(self):
@@ -487,8 +439,10 @@ class FsmControlWidget(QWidget):
 
     def shutdown(self):
         self._closed = True
-        if getattr(self, '_timer', None) is not None:
-            self._timer.stop()
+        with self._action_lock:
+            goal = self._standup_goal_handle
+        if goal is not None:
+            goal.cancel_goal_async()
 
 
 class RlFsmControl(Plugin):

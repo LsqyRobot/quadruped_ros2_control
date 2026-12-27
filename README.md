@@ -1,8 +1,8 @@
 # Quadruped ROS2 Control
 
-> **状态机与流程图（Excalidraw 风格，v0.0.5 引入 / v0.0.6 沿用）**：
-> [`docs/state_machine/README.md`](docs/state_machine/README.md) — 4 状态总览、
-> 完整 command 转移表、`stand_up` 自动交接 / 摔倒恢复的精确条件、rqt 宏时序，以及可编辑的
+> **状态机与流程图（Excalidraw 风格，v0.0.6 当前设计）**：
+> [`docs/state_machine/README.md`](docs/state_machine/README.md) — **3 状态（PASSIVE / FIXEDDOWN / RL，无 FIXEDSTAND）**、
+> RL 内部 `stand_up → locomotion` phase、StandUp Action、自动摔倒恢复、rqt/Action 时序，以及可编辑的
 > `.excalidraw` 源文件（[diagrams/](docs/state_machine/diagrams/)）。
 
 > **日志约定（v0.0.4 起）**：生成的 `.log` / `.typescript` 原始日志不再入库（已加入 `.gitignore`）；`docs/validation/` 只保留 README、JSON、stats/measurements 等摘要。历史记录中以代码字体出现的 `.log` 文件名是当时的原始日志名，对应文件已移除；运行脚本可在本地 `build/` 重新生成。
@@ -78,7 +78,7 @@ source scripts/env.sh
 ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description
 # 纯强化（当前 RL 重点）：
 ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description
-# 无手柄手动操作（另开终端；RL FSM rqt 页：一键翻身站立 / 阻尼 / 趴下 / RL / 速度）：
+# 无手柄手动操作（另开终端；rqt 页：调用站立 StandUp Action / 阻尼 / 趴下 / 速度）：
 bash scripts/run_rqt_control.sh
 # OCS2 模块保留可选入口；但不在当前验证流程里，本机缺依赖、未构建/未实跑：
 # ros2 launch ocs2_quadruped_controller mujoco.launch.py pkg_description:=go2_description
@@ -95,12 +95,14 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   `imu_sensor_broadcaster`、所选 controller 插件与可选 RViz。**只 spawn 所选 controller**；
   `robot_control.yaml` 保留全部 controller type/参数注册（OCS2 只有被显式选择时才可能启动）。
   当前回归/验证只启动 **guide 与 RL**，不运行 OCS2。
-- **无手柄 rqt 手动控制页**：`bash scripts/run_rqt_control.sh`（等价于
-  `ros2 run rqt_gui rqt_gui -s RlFsmControl`）打开 `commands/rqt_rl_fsm_control` 的自定义页面；
-  按钮发布 `/control_input`，并订阅 `/rl_quadruped_controller/fsm_state`
-  （`std_msgs/String`，切换+5Hz，transient_local）显示当前状态。「一键翻身站立」按状态自动走
-  PASSIVE→FIXEDDOWN→FIXEDSTAND(stand_up)→RL(himloco)；另有阻尼/趴下/进入 RL/停止宏与
-  RL 速度指令（ly/lx/rx）。详见
+- **无手柄 rqt 控制页（v0.0.6 Action 版）**：`bash scripts/run_rqt_control.sh`（等价于
+  `ros2 run rqt_gui rqt_gui -s RlFsmControl`）打开 `commands/rqt_rl_fsm_control` 的自定义页面。
+  绿色按钮发送 **StandUp Action** `/rl_quadruped_controller/stand_up`
+  （`control_input_msgs/action/StandUp`，带 feedback/result/cancel）；controller 在 RL 内部先跑
+  stand_up（slot `stand`），稳定后自动切主运动模型 slot `rl`（当前 himloco）。页面订阅
+  `/rl_quadruped_controller/fsm_state`（`passive` / `fixed down` / `rl`）与
+  `/rl_quadruped_controller/rl_phase`（`stand_up` / `locomotion`）；另有阻尼/趴下/取消站立与
+  RL locomotion 速度。**没有 FIXEDSTAND，也没有“进入 RL”按钮 / 旧一键宏**；详见
   [`commands/rqt_rl_fsm_control/README.md`](commands/rqt_rl_fsm_control/README.md)。
 - 默认 `start_sim:=true`、`bridge_rate_hz:=500`、`sim_startup_delay:=3.0`；
   先起仿真器，等待 3 s 后再起控制栈。参数：`pkg_description`、`controller`、
@@ -281,7 +283,12 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   `joint_order` 同时用于 action 与 dof 观测；无运行时 unload/reload；其它模型 ONNX/MNN 转换未验证。
   详见 [`controllers/rl_quadruped_controller/README.md`](controllers/rl_quadruped_controller/README.md)。
 
-### 0.7 v0.0.5（进行中）：AS2-W 描述 / 动态策略槽位 / ONNX 默认
+### 0.7 v0.0.5（历史设计，已合并到 main@5513e48）：AS2-W 描述 / 动态策略槽位 / ONNX 默认
+
+> 以下为 v0.0.5 的历史记录（当时的 4 状态 FSM 含 `FIXEDSTAND`）。**v0.0.6 已删除 RL 控制器的
+> FIXEDSTAND、StateFixedStand 与 command 3 路径**；当前状态机、StandUp Action、摔倒恢复与
+> rqt 行为以 §0.8 与
+> [docs/state_machine/README.md](docs/state_machine/README.md) 为准。
 
 - **AS2-W 官方描述**：导入官方 `unitree_ros` `robots/as2w_description`（URDF + 18 STL，
   BSD-3-Clause）到 [`descriptions/unitree/as2w_description/`](descriptions/unitree/as2w_description/README.md)；
@@ -317,6 +324,47 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   build.sh 现构建 10 包。
 - 待办：AS2-W 16-DOF 轮足接口、MuJoCo 模型、AS2 `unitree_hg` 硬件接口、多技能 FSM、
   down/慢速平稳/任意倾倒与真机验收（详见 todo.md）。
+
+### 0.8 v0.0.6（当前）：3 状态 FSM + StandUp Action（无 FIXEDSTAND）
+
+- **FSM 只保留 3 个状态：`PASSIVE` / `FIXEDDOWN` / `RL`**。RL 控制器不再有 `FIXEDSTAND`：
+  `StateFixedStand.{h,cpp}` 已删除；`FSMStateName::FIXEDSTAND` 仅留给独立旧 guide 控制器；
+  RL 的 `PolicyTransition::STAND`、command 3→RL 路径已删除；`FIXEDDOWN` 的 `command 2`
+  不再触发站立（dwell 后只认 `command 1 → PASSIVE`）。
+- **RL 是复合状态**：`StateRL` 内部两个 phase（不是 FSM 状态）——
+  `stand_up`（policy slot `stand` = stand_up ONNX）→ 稳定后自动切 `locomotion`
+  （policy slot `rl` = 主运动模型；当前 himloco，以后换 `policy_models.rl.folder` 即换模型，
+  FSM 不变）。phase 通过 `/rl_quadruped_controller/rl_phase`（`stand_up` / `locomotion`）发布；
+  `fsm_state` 始终只有 `passive` / `fixed down` / `rl`。
+- **新增 StandUp Action**：`control_input_msgs/action/StandUp`，action
+  `/rl_quadruped_controller/stand_up`（空 Goal；feedback：phase/fsm_state/elapsed/gz/qerr；
+  result success/message；支持 cancel）。入口路线：
+  - `FIXEDDOWN` → 等 1.8 s dwell → `RL stand_up`；
+  - `PASSIVE`（无 fall pending）→ 先 `FIXEDDOWN`（安全趴下）→ dwell → `RL stand_up`；
+  - `PASSIVE`（fall pending）→ 接续阻尼到 0.6 s → `RL stand_up`；
+  - `RL locomotion` → 先 `PASSIVE` 阻尼 0.6 s → `RL stand_up`；
+  - `RL stand_up` → reject/abort；cancel → 回 PASSIVE；command 1/2 可 abort/覆盖；
+  - action success 仅当 stand_up 稳定并自动切到 locomotion（主模型）。
+- **自动摔倒恢复**：`RL locomotion` 中 `projected gz > −0.5` 连续 0.4 s → `PASSIVE` 阻尼
+  0.6 s → `RL stand_up` → 稳定后自动 `RL locomotion`；**没有 FIXEDSTAND**，与 StandUp Action
+  共用 stand_up→locomotion 段。`stand_up` 最短 phase 1.8 s + gate 0.3 s（`gz ≤ −0.90`、
+  `mean|q−q0| ≤ 0.35`）；没有失败超时/重试。
+- **rqt 页面改为 Action 版**：`调用站立 StandUp Action` + `阻尼`/`趴下`/`停止/取消` +
+  `RL locomotion` 速度；订阅 `fsm_state` 与 `rl_phase`；没有旧“一键 macro”/“进入 RL”按钮。
+  MuJoCo 实机从 PASSIVE 点击 Action 按钮 → `PASSIVE→FIXEDDOWN→RL stand_up→RL locomotion`
+  （action success）；从 `FIXEDDOWN` / `RL locomotion` 的 Action 与 cancel、强制摔倒恢复
+  测试均通过。详见 [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)。
+- **状态机文档与 Excalidraw 图已重绘**：3 状态总览、StandUp Action 按状态路径流程图、
+  rqt/Action 时序图（`.excalidraw` 可编辑 + PNG），见
+  [docs/state_machine/README.md](docs/state_machine/README.md) 与
+  [diagrams/](docs/state_machine/diagrams/)。
+- 验证：Build 10 packages；colcon 44 tests；gtest 37 cases（policy_state 4）；静态 17；
+  默认 probe（`rl=himloco, stand=stand_up`, ONNX）：`passive → fixed down → rl stand_up →
+  rl locomotion`，500/50 Hz、300 次推理；stand_up→locomotion 实测 1.80 s；Action from PASSIVE
+  约 3.7 s、from RL locomotion 先 0.6 s damping。完整记录见
+  [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)。
+- 待办：见 [todo.md](todo.md)（Action 超时/重试、真实摔倒/楼梯/高台、`stand` 槽兼容、rqt 细节、
+  AS2-W/多技能 FSM）。
 
 ## 1. v0.0.2 做了什么
 
@@ -578,11 +626,13 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   （默认 ONNX/himloco）；OCS2：`ros2 launch ocs2_quadruped_controller mujoco.launch.py ...`
   （OCS2 依赖本轮未安装/未实跑）。
 - **RL 无手柄操作**：另开终端 `bash scripts/run_rqt_control.sh`（或先 `ros2 run rqt_gui rqt_gui`，
-  再从 Plugins → Robot Control → RL FSM Control 添加）。点「一键翻身站立」即可自动走
-  PASSIVE→FIXEDDOWN→FIXEDSTAND(stand_up)→RL；顶部状态条订阅
-  `/rl_quadruped_controller/fsm_state`。也可单独点阻尼/趴下/进入 RL；RL 状态内用 ly/lx/rx
-  发速度（「停止移动」清零）。详见
-  [`commands/rqt_rl_fsm_control/README.md`](commands/rqt_rl_fsm_control/README.md)。
+  再从 Plugins → Robot Control → RL FSM Control 添加）。绿色「调用站立 StandUp Action」
+  发送 Action `/rl_quadruped_controller/stand_up`；controller 在 RL 内先跑 stand_up，稳定后
+  自动切主运动模型（himloco），顶部状态条同时显示 `fsm_state` 与 `rl_phase`。
+  没有 FIXEDSTAND / “进入 RL”按钮；旧 `2→2→3` 流程作废（guide 键盘流程不受影响，见 §4.3.1）。
+  RL locomotion 内用 ly/lx/rx 发速度（「停止移动」清零）。详见
+  [`commands/rqt_rl_fsm_control/README.md`](commands/rqt_rl_fsm_control/README.md) 与
+  [docs/state_machine/README.md](docs/state_machine/README.md)。
 - 等控制器 active 后，另开**第二个终端**做键盘控制（仅 guide 需要）：
 
   ```bash
@@ -592,7 +642,8 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
 
   按键流程：`2` → 等约 2–3 秒 → `2` → `4` → 连按 `W` 加速；空格清零；`2` 回
   FIXEDSTAND；`1` 回 PASSIVE（详见下方 §4.3.1）。RL 用 `/control_input` 的
-  command=2→2→3 进入（见 `docs/validation/v0.0.3/README.md` 的 probe）。
+  command=2→2→3 进入（见 `docs/validation/v0.0.3/README.md` 的 probe；该流程是 v0.0.3–v0.0.5 的
+  旧 RL 设计，v0.0.6 起 RL 改用 StandUp Action，见 docs/state_machine/README.md）。
 - 兼容旧流程：`bash scripts/run_control.sh` 现在也自动起仿真器；若要复用单独启动的
   仿真器，传 `start_sim:=false`。`bash scripts/run_mujoco.sh` 保留用于单独调试仿真器
   或测试（`run_tests.sh`/`verify_mujoco_sim.sh` 自行管理仿真器并传 `start_sim:=false`）。

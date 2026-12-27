@@ -21,6 +21,7 @@ set(dependencies
         pluginlib
         rcpputils
         controller_interface
+        rclcpp_action
         realtime_tools
         control_input_msgs
         std_msgs
@@ -36,7 +37,7 @@ endforeach ()
 add_library(${PROJECT_NAME} SHARED
         src/RlQuadrupedController.cpp
 
-        src/FSM/StateFixedStand.cpp
+        src/FSM/StateRL.cpp
         src/FSM/PolicyState.cpp
 
         src/observation/ObservationHistory.cpp

@@ -1,4 +1,4 @@
-# 测试套件（v0.0.4 RL 模型管理重构）
+# 测试套件（v0.0.6：3 状态 FSM + StandUp Action）
 
 基于 pytest 的自动回归/功能测试，全部从仓库根目录通过 `scripts/run_tests.sh` 运行。
 共 **29 项**：17 项静态/契约 + 12 项 MuJoCo 4.2.0 实机集成（需 WSLg）。
@@ -71,6 +71,11 @@ v0.0.3 单命令 launch 的自动仿真器重复）；验证的是用户实际�
   gravity_z_threshold=-0.5、hold_seconds=0.4、damping_seconds=0.6；并校验
   `commands/rqt_rl_fsm_control` 的文件、plugin.xml 类导出、`scripts/run_rqt_control.sh`
   以及控制器源码中的 `/rl_quadruped_controller/fsm_state` 状态发布 topic。
+  **v0.0.6 追加**：控制器源码不含 `FSMStateName::FIXEDSTAND`、RL 包无 `StateFixedStand.{h,cpp}`
+  且含 `StateRL.cpp`、`/rl_quadruped_controller/stand_up` action server 与
+  `/rl_quadruped_controller/rl_phase` 发布；`control_input_msgs/action/StandUp.action` 存在
+  且 CMakeLists 引用；rqt 页使用 `control_input_msgs.action.StandUp` + `ActionClient`，
+  订阅 `rl_phase`。`fall_recovery` 默认值仍 enabled=true / -0.5 / 0.4 / 0.6。
 - `test_unitree_mujoco_go2_config`：external `simulate/config.yaml` 的
   `bridge_rate_hz == 500`，且等于 controller_manager.update_rate。
 - `test_unitree_mujoco_4_2_0_patch_is_applied`：同时验证 v0.0.3 bridge-rate patch
@@ -100,9 +105,13 @@ colcon test-result --verbose
   robot_control per-slot 后端 override（全部已编译 torch/onnx/mnn；torch 从 config/pytorch/、onnx 从 config/onnx/、mnn 从 config/mnn/ 解析）、getup stand_up 的类型分组
   joint_order/默认姿态/term 历史/EMA/自动交接配置；7 cases。
 - `controllers/rl_quadruped_controller/test/test_policy_state.cpp`：`PolicyTransition`
-  的 RL/STAND/DOWN command→FSM 映射；3 cases。
-- RL 端到端采样/推理（500/50/50 Hz）由 `docs/validation/v0.0.3/` 的 RL pipeline probe
-  与日志验证，尚未并入 pytest 自动门禁；当前共 7 个 gtest 套件、36 cases（rl_inference 4/20、observation 1/6、model_manager 1/7、policy_state 1/3）。
+  的 RL/DOWN command→FSM 映射、`STAND_UP` 只作 RL 内部 phase（不产生 FIXEDSTAND target）；
+  `NoFixedStandTarget` 遍历三 transition × command 0–5 断言无 FIXEDSTAND 目标；**4 cases**。
+- RL 端到端采样/推理（500/50/50 Hz）由 RL pipeline probe 与日志验证（v0.0.6 起 probe 通过
+  StandUp Action 调用站立并等待自动 locomotion phase；见 `docs/validation/v0.0.6/`），
+  尚未并入 pytest 自动门禁；当前共 7 个 gtest 套件、**37 cases**
+  （rl_inference 4/20、observation 1/6、model_manager 1/7、policy_state 1/4）；
+  colcon test-result 汇总 44 tests。
 
 ## 产物与证据
 

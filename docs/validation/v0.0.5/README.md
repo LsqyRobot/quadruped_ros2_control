@@ -1,5 +1,12 @@
 # v0.0.5 验证记录 — Go2 翻身站立（stand_up）部署演示
 
+> **历史记录（v0.0.5）**：本文描述 v0.0.5 的旧 4 状态设计（含 `FIXEDSTAND` 与旧 rqt 一键宏）。
+> v0.0.6 已按用户要求删除 FIXEDSTAND，改为 **3 状态 FSM（PASSIVE / FIXEDDOWN / RL）+ StandUp
+> Action + RL 内部 stand_up → locomotion phase**；当前状态机与图见
+> [docs/state_machine/README.md](../../state_machine/README.md)，当前实测见
+> [docs/validation/v0.0.6/README.md](../v0.0.6/README.md)。本页的视频/旧截图作为历史演示保留。
+
+
 - 日期：2026-12-26（Asia/Shanghai）
 - 分支/提交：`v0.0.5`，演示时 HEAD `f101adb210cda6fcb6d9cffa21682f6042d6739b`
   （`Deploy Go2 getup stand_up policy with joint remap and automatic himloco handoff`）
@@ -68,7 +75,7 @@
 
 当前摔倒恢复与 rqt 手动页**已实现但未全面验收**的条目（真实物理摔倒未测、检测量单薄、
 失败无重试上限、速度 latched 无看门狗、rqt 仅一键站立逐项点测等）统一记录在
-[todo.md 的“已知问题 / 风险记录”](../../../todo.md#已知问题--风险记录摔倒恢复--rqt-手动页2026-12-26)。
+[todo.md 的“已知问题 / 风险记录”](../../../todo.md)。
 请勿把演示通过等同于安全验收。
 
 ## 边界
