@@ -13,20 +13,19 @@
 
 #include <atomic>
 #include <chrono>
+#include <control_input_msgs/action/stand_up.hpp>
+#include <control_input_msgs/msg/inputs.hpp>
+#include <controller_interface/controller_interface.hpp>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <rclcpp_action/rclcpp_action.hpp>
+#include <std_msgs/msg/string.hpp>
 #include <string>
 #include <unordered_map>
 #include <vector>
-
-#include <control_input_msgs/action/stand_up.hpp>
-#include <control_input_msgs/msg/inputs.hpp>
-#include <controller_interface/controller_interface.hpp>
-#include <rclcpp_action/rclcpp_action.hpp>
-#include <std_msgs/msg/string.hpp>
 
 #include "controller_common/FSM/StateFixedDown.h"
 #include "controller_common/FSM/StatePassive.h"
@@ -91,11 +90,8 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     bool consumeStandupGoalPending();
     bool consumeStandupCancelRequest();
 
-    rclcpp_action::GoalResponse handleStandUpGoal(
-        const rclcpp_action::GoalUUID& uuid,
-        std::shared_ptr<const StandUpAction::Goal> goal);
-    rclcpp_action::CancelResponse handleStandUpCancel(
-        const std::shared_ptr<StandUpGoalHandle> goal_handle);
+    rclcpp_action::GoalResponse handleStandUpGoal(const rclcpp_action::GoalUUID& uuid, std::shared_ptr<const StandUpAction::Goal> goal);
+    rclcpp_action::CancelResponse handleStandUpCancel(const std::shared_ptr<StandUpGoalHandle> goal_handle);
     void handleStandUpAccepted(const std::shared_ptr<StandUpGoalHandle> goal_handle);
 
     CtrlComponent ctrl_component_;

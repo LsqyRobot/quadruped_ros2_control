@@ -4,8 +4,8 @@
 
 #include "rl_quadruped_controller/RlQuadrupedController.h"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <algorithm>
+#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -93,10 +93,14 @@ double LeggedGymController::projectedGravityZ() const {
 
 std::string LeggedGymController::standupStageName() const {
     switch (standup_stage_) {
-        case StandUpStage::WAITING_DOWN: return "waiting_down";
-        case StandUpStage::DAMPING: return "damping";
-        case StandUpStage::STAND_UP: return "stand_up";
-        default: return "pending";
+        case StandUpStage::WAITING_DOWN:
+            return "waiting_down";
+        case StandUpStage::DAMPING:
+            return "damping";
+        case StandUpStage::STAND_UP:
+            return "stand_up";
+        default:
+            return "pending";
     }
 }
 
@@ -184,9 +188,7 @@ void LeggedGymController::finishStandupGoal(const bool success, const std::strin
     }
 }
 
-rclcpp_action::GoalResponse LeggedGymController::handleStandUpGoal(
-    const rclcpp_action::GoalUUID&/*uuid*/,
-    std::shared_ptr<const StandUpAction::Goal>/*goal*/) {
+rclcpp_action::GoalResponse LeggedGymController::handleStandUpGoal(const rclcpp_action::GoalUUID& /*uuid*/, std::shared_ptr<const StandUpAction::Goal> /*goal*/) {
     std::lock_guard<std::mutex> lock(standup_mutex_);
     if (!standup_action_active_.load() || standup_goal_) {
         return rclcpp_action::GoalResponse::REJECT;
@@ -194,8 +196,7 @@ rclcpp_action::GoalResponse LeggedGymController::handleStandUpGoal(
     return rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE;
 }
 
-rclcpp_action::CancelResponse LeggedGymController::handleStandUpCancel(
-    const std::shared_ptr<StandUpGoalHandle>/*goal_handle*/) {
+rclcpp_action::CancelResponse LeggedGymController::handleStandUpCancel(const std::shared_ptr<StandUpGoalHandle> /*goal_handle*/) {
     std::lock_guard<std::mutex> lock(standup_mutex_);
     standup_goal_cancel_ = true;
     return rclcpp_action::CancelResponse::ACCEPT;
@@ -240,21 +241,18 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
             standup_goal_start_ = now;
             standup_last_feedback_ = now - std::chrono::milliseconds(200);
             standup_stage_ = StandUpStage::NONE;
-            RCLCPP_INFO(get_node()->get_logger(), "StandUp action accepted (current fsm_state='%s')",
-                        current_state_->state_name_string.c_str());
+            RCLCPP_INFO(get_node()->get_logger(), "StandUp action accepted (current fsm_state='%s')", current_state_->state_name_string.c_str());
             if (!state_rl_ || !state_rl_->hasStandUpModel()) {
                 RCLCPP_WARN(get_node()->get_logger(), "StandUp action rejected: no 'stand' policy model configured");
                 finishStandupGoal(false, "no 'stand' policy model configured");
                 action_goal_active = false;
             } else if (current_state_->state_name == FSMStateName::FIXEDDOWN) {
                 standup_stage_ = StandUpStage::WAITING_DOWN;
-                RCLCPP_INFO(get_node()->get_logger(),
-                            "StandUp action: waiting for FIXEDDOWN dwell before calling stand_up");
+                RCLCPP_INFO(get_node()->get_logger(), "StandUp action: waiting for FIXEDDOWN dwell before calling stand_up");
             } else if (current_state_->state_name == FSMStateName::PASSIVE) {
                 if (standup_damping_pending_) {
                     standup_stage_ = StandUpStage::DAMPING;
-                    RCLCPP_INFO(get_node()->get_logger(),
-                                "StandUp action: joining the ongoing PASSIVE damping countdown");
+                    RCLCPP_INFO(get_node()->get_logger(), "StandUp action: joining the ongoing PASSIVE damping countdown");
                 } else {
                     // PASSIVE is also the startup state (the robot may still be
                     // standing).  Do not run the getup policy on an upright
@@ -280,9 +278,7 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
                     fall_damping_ticks_ = 0;
                     standup_stage_ = StandUpStage::DAMPING;
                     next_state_name_ = FSMStateName::PASSIVE;
-                    RCLCPP_INFO(get_node()->get_logger(),
-                                "StandUp action: RL locomotion -> PASSIVE damping (%.2f s) before stand_up",
-                                fall_damping_seconds_);
+                    RCLCPP_INFO(get_node()->get_logger(), "StandUp action: RL locomotion -> PASSIVE damping (%.2f s) before stand_up", fall_damping_seconds_);
                 }
             } else {
                 finishStandupGoal(false, "unsupported FSM state for stand-up");
@@ -293,10 +289,7 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
         // ---- Explicit operator commands win over a running action ---------
         if (action_goal_active) {
             const int command = ctrl_interfaces_.control_inputs_.command;
-            const bool operator_overrode =
-                command == 1 ||
-                (command == 2 && (current_state_->state_name == FSMStateName::RL ||
-                                  current_state_->state_name == FSMStateName::PASSIVE));
+            const bool operator_overrode = command == 1 || (command == 2 && (current_state_->state_name == FSMStateName::RL || current_state_->state_name == FSMStateName::PASSIVE));
             if (operator_overrode) {
                 RCLCPP_INFO(get_node()->get_logger(), "StandUp action aborted by operator command=%d", command);
                 finishStandupGoal(false, "stand-up aborted by operator command");
@@ -313,8 +306,7 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
                 if (state_age_ticks_ >= down_dwell_ticks_) {
                     beginStandUpInRL();
                     standup_stage_ = StandUpStage::STAND_UP;
-                    RCLCPP_INFO(get_node()->get_logger(),
-                                "StandUp action: FIXEDDOWN dwell complete -> start stand_up in RL phase");
+                    RCLCPP_INFO(get_node()->get_logger(), "StandUp action: FIXEDDOWN dwell complete -> start stand_up in RL phase");
                 }
             } else if (current_state_->state_name == FSMStateName::PASSIVE) {
                 if (standup_damping_pending_) {
@@ -340,11 +332,8 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
         }
 
         // ---- Automatic fall detection: RL locomotion only, no action goal ---
-        const bool can_detect_fall =
-            fall_recovery_enabled_ && state_rl_ && state_rl_->hasStandUpModel() &&
-            !action_goal_active && !standup_damping_pending_ &&
-            current_state_->state_name == FSMStateName::RL &&
-            state_rl_->phaseIsLocomotion();
+        const bool can_detect_fall = fall_recovery_enabled_ && state_rl_ && state_rl_->hasStandUpModel() && !action_goal_active && !standup_damping_pending_ &&
+                                     current_state_->state_name == FSMStateName::RL && state_rl_->phaseIsLocomotion();
         if (can_detect_fall) {
             const int command = ctrl_interfaces_.control_inputs_.command;
             if (command != 1 && command != 2) {
@@ -384,8 +373,7 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
             } else {
                 ++fall_damping_ticks_;
                 if (fall_damping_ticks_ >= fall_damping_duration_ticks_) {
-                    RCLCPP_INFO(get_node()->get_logger(),
-                                "PASSIVE damping complete -> start stand_up in RL phase");
+                    RCLCPP_INFO(get_node()->get_logger(), "PASSIVE damping complete -> start stand_up in RL phase");
                     beginStandUpInRL();
                     if (action_goal_active) {
                         standup_stage_ = StandUpStage::STAND_UP;
@@ -397,9 +385,7 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
         }
 
         // ---- StandUp action succeeded when StateRL switched to locomotion ---
-        if (action_goal_active && standup_stage_ == StandUpStage::STAND_UP &&
-            current_state_->state_name == FSMStateName::RL && state_rl_ &&
-            state_rl_->phaseIsLocomotion()) {
+        if (action_goal_active && standup_stage_ == StandUpStage::STAND_UP && current_state_->state_name == FSMStateName::RL && state_rl_ && state_rl_->phaseIsLocomotion()) {
             finishStandupGoal(true, "stand_up stable; main motion model (slot 'rl') active");
             action_goal_active = false;
         }
@@ -407,8 +393,7 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
         if (next_state_name_ != current_state_->state_name) {
             mode_ = FSMMode::CHANGE;
             next_state_ = getNextState(next_state_name_);
-            RCLCPP_INFO(get_node()->get_logger(), "Switched from %s to %s",
-                        current_state_->state_name_string.c_str(), next_state_->state_name_string.c_str());
+            RCLCPP_INFO(get_node()->get_logger(), "Switched from %s to %s", current_state_->state_name_string.c_str(), next_state_->state_name_string.c_str());
         }
     } else if (mode_ == FSMMode::CHANGE) {
         current_state_->exit();
@@ -479,12 +464,10 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
         }
         const auto joint_count = joint_names_.size();
         if (!stand_pos_.empty() && stand_pos_.size() != joint_count) {
-            throw std::runtime_error("stand_pos must contain one value per joint in 'joints' (expected " + std::to_string(joint_count) +
-                                     ", got " + std::to_string(stand_pos_.size()) + ")");
+            throw std::runtime_error("stand_pos must contain one value per joint in 'joints' (expected " + std::to_string(joint_count) + ", got " + std::to_string(stand_pos_.size()) + ")");
         }
         if (!down_pos_.empty() && down_pos_.size() != joint_count) {
-            throw std::runtime_error("down_pos must contain one value per joint in 'joints' (expected " + std::to_string(joint_count) +
-                                     ", got " + std::to_string(down_pos_.size()) + ")");
+            throw std::runtime_error("down_pos must contain one value per joint in 'joints' (expected " + std::to_string(joint_count) + ", got " + std::to_string(down_pos_.size()) + ")");
         }
 
         // robot_control.yaml policy_models.<slot>.{folder,inference_backend,inference_model}.
@@ -534,12 +517,12 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
         }
 
         if (policy_model_slots_.find("down") == policy_model_slots_.end() && down_pos_.size() != joint_count) {
-            throw std::runtime_error("down_pos with one value per joint is required when no 'down' policy slot is configured "
-                                     "(used by the legacy FIXEDDOWN PD state)");
+            throw std::runtime_error(
+                "down_pos with one value per joint is required when no 'down' policy slot is configured "
+                "(used by the legacy FIXEDDOWN PD state)");
         }
         fall_recovery_enabled_ = auto_declare<bool>("fall_recovery.enabled", fall_recovery_enabled_);
-        fall_gravity_z_threshold_ =
-            auto_declare<double>("fall_recovery.gravity_z_threshold", fall_gravity_z_threshold_);
+        fall_gravity_z_threshold_ = auto_declare<double>("fall_recovery.gravity_z_threshold", fall_gravity_z_threshold_);
         fall_hold_seconds_ = auto_declare<double>("fall_recovery.hold_seconds", fall_hold_seconds_);
         fall_damping_seconds_ = auto_declare<double>("fall_recovery.damping_seconds", fall_damping_seconds_);
         if (fall_hold_seconds_ < 0.0 || fall_damping_seconds_ < 0.0) {
@@ -552,16 +535,11 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
         RCLCPP_INFO(get_node()->get_logger(),
                     "FSM: 3 states PASSIVE / FIXEDDOWN / RL; stand_up is an internal RL phase "
                     "(slot 'stand') -> locomotion (slot 'rl'); no FIXEDSTAND state");
-        RCLCPP_INFO(get_node()->get_logger(),
-                    "Fall recovery: %s (gravity_z_threshold=%.2f, hold=%.2fs, damping=%.2fs -> PASSIVE -> RL stand_up -> RL locomotion)",
-                    fall_recovery_enabled_ ? "enabled" : "disabled", fall_gravity_z_threshold_,
-                    fall_hold_seconds_, fall_damping_seconds_);
-        fall_detect_hold_ticks_ = std::max<std::size_t>(
-            1, static_cast<std::size_t>(std::lround(fall_hold_seconds_ * ctrl_interfaces_.frequency_)));
-        fall_damping_duration_ticks_ = std::max<std::size_t>(
-            1, static_cast<std::size_t>(std::lround(fall_damping_seconds_ * ctrl_interfaces_.frequency_)));
-        down_dwell_ticks_ = std::max<std::size_t>(
-            1, static_cast<std::size_t>(std::lround(1.8 * ctrl_interfaces_.frequency_)));
+        RCLCPP_INFO(get_node()->get_logger(), "Fall recovery: %s (gravity_z_threshold=%.2f, hold=%.2fs, damping=%.2fs -> PASSIVE -> RL stand_up -> RL locomotion)",
+                    fall_recovery_enabled_ ? "enabled" : "disabled", fall_gravity_z_threshold_, fall_hold_seconds_, fall_damping_seconds_);
+        fall_detect_hold_ticks_ = std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(fall_hold_seconds_ * ctrl_interfaces_.frequency_)));
+        fall_damping_duration_ticks_ = std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(fall_damping_seconds_ * ctrl_interfaces_.frequency_)));
+        down_dwell_ticks_ = std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(1.8 * ctrl_interfaces_.frequency_)));
 
         ctrl_component_.node_ = get_node();
     } catch (const std::exception& e) {
@@ -685,10 +663,8 @@ controller_interface::CallbackReturn LeggedGymController::on_activate(const rclc
     }
     standup_action_active_.store(false);
 
-    fsm_state_publisher_ = get_node()->create_publisher<std_msgs::msg::String>(
-        "/rl_quadruped_controller/fsm_state", rclcpp::QoS(1).transient_local());
-    rl_phase_publisher_ = get_node()->create_publisher<std_msgs::msg::String>(
-        "/rl_quadruped_controller/rl_phase", rclcpp::QoS(1).transient_local());
+    fsm_state_publisher_ = get_node()->create_publisher<std_msgs::msg::String>("/rl_quadruped_controller/fsm_state", rclcpp::QoS(1).transient_local());
+    rl_phase_publisher_ = get_node()->create_publisher<std_msgs::msg::String>("/rl_quadruped_controller/rl_phase", rclcpp::QoS(1).transient_local());
     last_published_rl_phase_.clear();
     publishFsmState();
     publishRlPhase();
@@ -697,21 +673,14 @@ controller_interface::CallbackReturn LeggedGymController::on_activate(const rclc
         standup_action_active_.store(true);
         standup_action_server_ = rclcpp_action::create_server<StandUpAction>(
             get_node(), "/rl_quadruped_controller/stand_up",
-            [this](const rclcpp_action::GoalUUID& uuid, std::shared_ptr<const StandUpAction::Goal> goal) {
-                return handleStandUpGoal(uuid, std::move(goal));
-            },
-            [this](const std::shared_ptr<StandUpGoalHandle> goal_handle) {
-                return handleStandUpCancel(goal_handle);
-            },
-            [this](std::shared_ptr<StandUpGoalHandle> goal_handle) {
-                handleStandUpAccepted(std::move(goal_handle));
-            });
+            [this](const rclcpp_action::GoalUUID& uuid, std::shared_ptr<const StandUpAction::Goal> goal) { return handleStandUpGoal(uuid, std::move(goal)); },
+            [this](const std::shared_ptr<StandUpGoalHandle> goal_handle) { return handleStandUpCancel(goal_handle); },
+            [this](std::shared_ptr<StandUpGoalHandle> goal_handle) { handleStandUpAccepted(std::move(goal_handle)); });
         RCLCPP_INFO(get_node()->get_logger(),
                     "StandUp action server ready: /rl_quadruped_controller/stand_up "
                     "(control_input_msgs/action/StandUp; feedback + cancel)");
     } else {
-        RCLCPP_WARN(get_node()->get_logger(),
-                    "StandUp action and automatic fall recovery disabled: policy_models.stand is not configured");
+        RCLCPP_WARN(get_node()->get_logger(), "StandUp action and automatic fall recovery disabled: policy_models.stand is not configured");
     }
 
     return CallbackReturn::SUCCESS;

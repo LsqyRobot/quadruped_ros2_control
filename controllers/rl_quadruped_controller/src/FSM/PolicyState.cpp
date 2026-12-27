@@ -143,18 +143,12 @@ void PolicyState::configureForModel(const std::shared_ptr<const rl_quadruped_con
     const auto& config = active_model_->config;
 
     num_dofs_ = static_cast<std::size_t>(config.num_of_dofs);
-    if (num_dofs_ == 0 ||
-        ctrl_interfaces_.joint_position_state_interface_.size() != num_dofs_ ||
-        ctrl_interfaces_.joint_velocity_state_interface_.size() != num_dofs_ ||
-        ctrl_interfaces_.joint_effort_state_interface_.size() != num_dofs_ ||
-        ctrl_interfaces_.joint_position_command_interface_.size() != num_dofs_ ||
-        ctrl_interfaces_.joint_velocity_command_interface_.size() != num_dofs_ ||
-        ctrl_interfaces_.joint_torque_command_interface_.size() != num_dofs_ ||
-        ctrl_interfaces_.joint_kp_command_interface_.size() != num_dofs_ ||
-        ctrl_interfaces_.joint_kd_command_interface_.size() != num_dofs_) {
+    if (num_dofs_ == 0 || ctrl_interfaces_.joint_position_state_interface_.size() != num_dofs_ || ctrl_interfaces_.joint_velocity_state_interface_.size() != num_dofs_ ||
+        ctrl_interfaces_.joint_effort_state_interface_.size() != num_dofs_ || ctrl_interfaces_.joint_position_command_interface_.size() != num_dofs_ ||
+        ctrl_interfaces_.joint_velocity_command_interface_.size() != num_dofs_ || ctrl_interfaces_.joint_torque_command_interface_.size() != num_dofs_ ||
+        ctrl_interfaces_.joint_kp_command_interface_.size() != num_dofs_ || ctrl_interfaces_.joint_kd_command_interface_.size() != num_dofs_) {
         throw std::runtime_error("PolicyState: model '" + config.id + "' declares " + std::to_string(num_dofs_) +
-                                 " joints, but the controller's command/state interface counts differ (state pos=" +
-                                 std::to_string(ctrl_interfaces_.joint_position_state_interface_.size()) +
+                                 " joints, but the controller's command/state interface counts differ (state pos=" + std::to_string(ctrl_interfaces_.joint_position_state_interface_.size()) +
                                  ", command pos=" + std::to_string(ctrl_interfaces_.joint_position_command_interface_.size()) + ")");
     }
 
@@ -213,8 +207,7 @@ void PolicyState::enter() {
         std::fill(last_action_.begin(), last_action_.end(), 0.0f);
     }
     resetCommandState();
-    if (active_model_ && active_model_->config.action_ema_alpha < 1.0 && num_dofs_ > 0 &&
-        ctrl_interfaces_.joint_position_state_interface_.size() >= num_dofs_) {
+    if (active_model_ && active_model_->config.action_ema_alpha < 1.0 && num_dofs_ > 0 && ctrl_interfaces_.joint_position_state_interface_.size() >= num_dofs_) {
         // SmoothJointPositionAction initializes its filter from current joint
         // positions on the first step after reset. Do the same here so the first
         // getup command does not snap the robot toward the default pose.
@@ -623,8 +616,8 @@ void PolicyState::inferOnce(const rl_quadruped_controller::ProprioceptiveFrame& 
 
     const std::size_t num_dofs = static_cast<std::size_t>(config.num_of_dofs);
     if (action_tensor->data.size() != num_dofs || (!action_tensor->shape.empty() && action_tensor->numel() != static_cast<int64_t>(num_dofs))) {
-        throw std::runtime_error("Inference action tensor must contain exactly " + std::to_string(num_dofs) + " float32 values (shape [1, " + std::to_string(num_dofs) +
-                                 "]); got " + std::to_string(action_tensor->data.size()) + " values");
+        throw std::runtime_error("Inference action tensor must contain exactly " + std::to_string(num_dofs) + " float32 values (shape [1, " + std::to_string(num_dofs) + "]); got " +
+                                 std::to_string(action_tensor->data.size()) + " values");
     }
 
     std::vector<float> raw_actions(num_dofs);
