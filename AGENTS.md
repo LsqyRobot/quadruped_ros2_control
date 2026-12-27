@@ -1,12 +1,12 @@
 # AGENTS.md — 智能体工程接手说明
 
 > 给第一次接触本仓库的 coding agent：先读本文件，再读状态机设计文档；不要凭目录名猜行为。
-> 当前已验证版本 **v0.0.6**；当前迭代分支 **`v0.0.7`**（基于已合并的 v0.0.6）：
-> **3 状态 FSM + StandUp Action（RL 控制器无 FIXEDSTAND）**。
-> v0.0.7 已移除 Gazebo，新增 **Webots R2025a 基础适配**（RL stand-up smoke 已跑通；
-> 见 [docs/webots.md](docs/webots.md)），并把 RL 控制器的 **关节数改为配置驱动**
-> （`joints`/`num_of_dofs`，见 [controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)）。
-> 其余限制见 [todo.md](todo.md) §4/§8。
+> v0.0.6 的 RL 3 状态 FSM + StandUp Action 已合并到 main 并继续作为 Go2 验证基线；
+> **当前迭代分支 `v0.0.8`**（基于已合并的 v0.0.7）。v0.0.7 已合并：移除 Gazebo、Webots
+> R2025a 基础适配、关节数配置驱动。**v0.0.8 新增 G1 29-DoF 人形 passive-only 接入**
+> （[g1_description](descriptions/unitree/g1_description/README.md)、`HardwareUnitreeG1`、
+> `passive_only`、`scripts/run_g1_passive.sh`）。
+> 其余限制见 [todo.md](todo.md) §4/§8/§9。
 > 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支 **`main`**。
 > 行为以代码 + [docs/state_machine/README.md](docs/state_machine/README.md) 为准。
@@ -108,9 +108,9 @@ RL 控制器 FSM **只有 `PASSIVE` / `FIXEDDOWN` / `RL`**，没有 `FIXEDSTAND`
 cd /home/lsqy_robot/quadruped_ros2_control
 source scripts/env.sh          # ROS2 Humble + workspace + FastDDS + Conan runtime（必须）
 
-bash scripts/build.sh          # 11 个包（含 rqt_rl_fsm_control、webots_quadruped_hardware）
-bash scripts/run_tests.sh -m "not integration"   # 快速静态/契约 17 项（~2 s）
-bash scripts/run_tests.sh                       # 完整 pytest 29 项；需要 WSLg；会自启停 sim/ctrl
+bash scripts/build.sh          # 12 个包（含 rqt、webots_quadruped_hardware、g1_description）
+bash scripts/run_tests.sh -m "not integration"   # 快速静态/契约 18 项（~2 s）
+bash scripts/run_tests.sh                       # 完整 pytest 30 项；需要 WSLg；会自启停 sim/ctrl
 colcon test --packages-select rl_inference rl_quadruped_controller --event-handlers console_direct+
 colcon test-result --verbose                    # 当前 45 tests / 38 gtest cases
 bash scripts/run_rl_pipeline_probe.sh           # domain 43；build/rl_pipeline_probe/
@@ -119,6 +119,9 @@ bash scripts/run_random_pose_demo.sh            # 随机摔倒演示；domain 55
 # Webots R2025a（可选；本机 Linux Webots，先见 docs/webots.md 的前置条件）
 bash scripts/run_webots_smoke.sh                # 自动 headless smoke（启动→StandUp→SUCCEEDED→清理）
 ros2 launch webots_quadruped_hardware webots.launch.py gui:=false
+
+# G1 29-DoF 人形 passive-only（v0.0.8；自动选 default-route 网卡，本机 eth4）
+bash scripts/run_g1_passive.sh                  # 3 controllers active + fsm_state=passive；会倒地
 ```
 
 手动运行：
@@ -134,17 +137,18 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   ONNX Runtime 1.18.1 / MNN 3.0.0；外部 `unitree_mujoco` 在 `~/quadruped_deps/...`。
 - **ROS domain**：手动/rqt 默认 0；`run_tests.sh` 43；`verify_mujoco_sim.sh` 42；RL probe 43；
   随机摔倒演示 55；unitree DDS 固定 domain 1。rqt/Action 必须与 controller 同 domain。
-- `scripts/build.sh` 用 `--symlink-install`，11 包包含 `rqt_rl_fsm_control` 与
-  `webots_quadruped_hardware`，不要漏（Webots ROS 包由 `setup_env.sh` apt 安装；Webots 本体需
-  单独安装 R2025a）。
-- 修改 FSM 的最低验证：build + 静态 17 + colcon 45 + probe + Action from FIXEDDOWN/PASSIVE/
+- `scripts/build.sh` 用 `--symlink-install`，12 包包含 `rqt_rl_fsm_control`、
+  `webots_quadruped_hardware` 与 `g1_description`，不要漏（Webots ROS 包由 `setup_env.sh` apt
+  安装；Webots 本体需单独安装 R2025a）。
+- 修改 FSM 的最低验证：build + 静态 18 + colcon 45 + probe + Action from FIXEDDOWN/PASSIVE/
   RL locomotion + cancel + 强制摔倒阈值循环；涉及 rqt 时实机点一次并保存当前版本截图；
   涉及随机演示时跑 `run_random_pose_demo.sh`。
-- 全量 pytest 29 项（12 项 MuJoCo 集成）当前版本未重跑；改 guide/common 时必须跑全量。
-- 当前基线：11 packages（v0.0.6 验证时 10，v0.0.7 新增 Webots package）/ 45 colcon tests /
-  38 gtest cases（model_manager 8、observation 6、policy_state 4、rl_inference 20）/ 静态 17 /
-  pytest 29 items。v0.0.7 的 Webots 有 `scripts/run_webots_smoke.sh`（headless + RL StandUp →
-  locomotion，手工运行，非 pytest/CI 门禁）；静态 17 已含 Webots plugin/xacro 契约。
+- 全量 pytest 30 项（12 项 MuJoCo 集成）当前版本未重跑；改 guide/common 时必须跑全量。
+- 当前基线：12 packages（v0.0.6 验证时 10，v0.0.7 新增 Webots package，v0.0.8 新增
+  `g1_description`）/ 45 colcon tests / 38 gtest cases（model_manager 8、observation 6、
+  policy_state 4、rl_inference 20）/ 静态 18 / pytest 30 items。v0.0.7 的 Webots 有
+  `scripts/run_webots_smoke.sh`（headless + RL StandUp → locomotion，手工运行，非 pytest/CI
+  门禁）；静态 18 已含 Webots 与 G1 的 plugin/xacro 契约。
 
 ### WSL / 本机小贴士
 
@@ -165,6 +169,12 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   由 runner 用 xdotool 点击 MuJoCo `Load key`（窗口相对坐标 (75,540)，client 1706×960）载入；
   换 UI 缩放改 `LOAD_KEY_CLICK`；换 seed 若穿地用 `--lift`。这是演示工具，不是产品接口。
 - 演示 runner 使用 `ROS_DOMAIN_ID=55` 并清理残留 sim/controller；别与手动 rqt 栈同时跑。
+- **G1 适配的坑（v0.0.8）**：G1 29-DoF 用 `unitree_hg` 的 LowState（2092 B）；在 WSL `lo` 上
+  **跨进程收不到** hg LowState（Go2 1180 B / hg LowCmd 1004 B 正常），不能据此判定没发；用
+  default-route multicast-capable 接口（本机 `eth4`）同时配置 `unitree_mujoco -n` 与 hardware
+  的 `network_interface`。`run_g1_passive.sh` 自动选接口并导出 `G1_DDS_INTERFACE`；Go2 仍用
+  `lo`。`passive_only: true` 时 RL 控制器不加载 `policy_models`、忽略 `/control_input` 与
+  StandUp，`fsm_state` 恒为 passive；G1 会倒地（预期），没有 G1 站立/行走策略。
 - **Webots 适配的坑（v0.0.7）**：本机 Webots 是 WSL 内 Linux R2025a（`/usr/local/webots/webots`），
   必须用 `webots-controller --protocol=ipc`（`webots_ros2_driver` 的默认 WSL 逻辑假设 Windows
   Webots/TCP，不能直接用）；`webots_ros2_control::Ros2Control` 内嵌 controller_manager，
@@ -191,6 +201,9 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `hardwares/README.md` | 硬件层总览：ros2_control 加载链、接口合同、非话题通信、MuJoCo/真机兼容、新增硬件清单 |
 | `hardwares/hardware_unitree_sdk2/` | Go2 `SystemInterface` 插件（`HardwareUnitree`）：DDS 通道、read/write、接口映射、xacro plugin |
 | `hardwares/webots_quadruped_hardware/` | Webots R2025a Go2 硬件插件（`WebotsGo2System`，Webots C API）+ launch/proto/world；只跑通 RL stand-up smoke（`docs/webots.md`） |
+| `descriptions/unitree/g1_description/` | G1 29-DoF 人形 xacro/URDF+网格、passive-only `robot_control.yaml`（`passive_only: true`）；README 有 eth4 说明与限制 |
+| `hardwares/hardware_unitree_sdk2/{include/.../HardwareUnitreeG1.h,src/HardwareUnitreeG1.cpp}` | G1 `HardwareUnitreeG1`：`unitree_hg` 29 关节+IMU、PASSIVE 默认 kd=1、CRC、按名映射 |
+| `scripts/run_g1_passive.sh` | G1 passive 一键启动（自动选 default-route 网卡并导出 `G1_DDS_INTERFACE`） |
 | `commands/README.md` | 输入/状态话题总览；`commands/control_input_msgs/` = `msg/Inputs.msg` + `action/StandUp.action` |
 | `docs/README.md` | 分类文档总索引；`docs/{quickstart,architecture,build_test,troubleshooting,webots}.md` 为对应主题详情 |
 | `commands/rqt_rl_fsm_control/` | rqt Action 页面（Python 插件：`rqt_rl_fsm_control/fsm_control.py`） |
@@ -255,7 +268,13 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
 - 验证记录格式：`docs/validation/v0.0.6/README.md`（改动摘要、环境、测试计数、时序、截图、
   限制）；历史版本资料只在 git 历史，不在工作树。
 - 改完检查：`git diff --check`、`python3 /tmp/check_all_md_links.py`（若在）、静态测试。
-- 当前基线：11 packages（v0.0.6 为 10，新增 Webots）/ 45 colcon / 38 gtest / 静态 17 / pytest 29 items。
+- 当前基线：12 packages（v0.0.6 为 10，v0.0.7 加 Webots，v0.0.8 加 G1 description）/ 45 colcon /
+  38 gtest / 静态 18 / pytest 30 items。
+- **G1**：改 `g1_description`、`HardwareUnitreeG1`、`passive_only` 或 `run_g1_passive.sh` 时，同步
+  [g1_description README](descriptions/unitree/g1_description/README.md)、
+  [docs/quickstart.md](docs/quickstart.md) §9、[docs/architecture.md](docs/architecture.md)、
+  `tests/test_static_config.py` 的 `test_g1_passive_description_contract` 与 todo §9；记住
+  WSL 用 eth4 而不是 lo。
 - **Webots**：写/改 `hardwares/webots_quadruped_hardware`、`xacro/webots_control.xacro` 或
   `WEBOTS=true` 分支时，同步 [docs/webots.md](docs/webots.md)、包 README、`docs/quickstart.md` §8、
   `tests/test_static_config.py` 的 Webots 契约与 todo §8；smoke 步骤见包 README §6。
@@ -272,6 +291,9 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   无 deadman；topic/namespace 写死；状态可能过期；无 GUI 自动化。
 - 多技能 FSM、AS2-W、`lin_vel`、模型热切换、可视化观测、500 Hz CPU 基准、RL 纳入 pytest
   门禁、CI、真实 Go2/其他机型等均为开放项（todo.md）。
+- **G1（v0.0.8 passive-only）**：只有 PASSIVE；无 G1 策略/站立/行走、无 fall recovery、无 StandUp；
+  只支持 29-DoF（无 23-DoF/带手），只验证 MuJoCo + `unitree_hg`（eth4），Webots/真机未测；
+  PASSIVE 下会倒；无自动弹力带；`LowState` CRC 未校验。
 - **Webots（v0.0.7 基础）**：只验证 RL stand-up smoke；guide、速度指令、fall recovery、随机摔倒、
   cancel、`gui:=true`/`mode:=fast`、长时稳定性未测；无 `/clock`（`use_sim_time=false`，wall 与
   仿真时间可能偏离）；只有 12 关节 + IMU（无 foot_force/odometer/相机）；torque PD 近似 + 有限

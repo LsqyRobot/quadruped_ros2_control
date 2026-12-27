@@ -26,6 +26,7 @@
 | [quadruped_bringup](../libraries/quadruped_bringup/README.md) | 共享 `mujoco.launch.py` 与启动参数 |
 | [rl_inference](../libraries/rl_inference/README.md) | TorchScript/ONNX/MNN 后端、观测历史 |
 | [go2_description](../descriptions/unitree/go2_description/README.md) / [as2w_description](../descriptions/unitree/as2w_description/README.md) | 机型 xacro/模型/控制参数；AS2-W 待办 |
+| [g1_description](../descriptions/unitree/g1_description/README.md) | **G1 29-DoF 人形（v0.0.8 passive-only）**：xacro/URDF+网格、`HardwareUnitreeG1`、PASSIVE 启动、eth4 接口说明、限制 |
 
 ## 验证、测试与参考
 
@@ -33,7 +34,7 @@
 |---|---|
 | [当前验证记录（v0.0.6）](validation/v0.0.6/README.md) | Action/rqt/自动恢复/随机摔倒演示、测试计数、完整实测与限制 |
 | [验证索引](validation/README.md) | 当前版本验证记录入口 |
-| [tests/README.md](../tests/README.md) | pytest 29 项、gtest 38 cases、断言清单、测试产物与限制 |
+| [tests/README.md](../tests/README.md) | pytest 30 项、gtest 38 cases、断言清单、测试产物与限制 |
 | [conan/README.md](../conan/README.md) | Conan 2 recipes/consumer/lock/toolchain 与集成说明 |
 | [tests/test_static_config.py](../tests/test_static_config.py) | 接口/plugin/xacro/模型/FSM 的静态契约测试源码 |
 | [todo.md](../todo.md) | 当前未解决问题 / 未验收项（RL、rqt、AS2-W、guide、测试/Conan） |

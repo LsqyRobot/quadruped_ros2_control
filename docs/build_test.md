@@ -10,12 +10,12 @@
 ```bash
 cd ~/quadruped_ros2_control
 source scripts/env.sh
-bash scripts/build.sh        # 11 个 ROS2 包（含 rqt_rl_fsm_control 与 webots_quadruped_hardware）
+bash scripts/build.sh        # 12 个 ROS2 包（含 rqt、webots_quadruped_hardware 与 g1_description）
 ```
 
 - 首次环境（apt、Conan、unitree_mujoco、补丁）由 `scripts/setup_env.sh` 负责；
-  `scripts/build.sh` 用 Conan toolchain + `--symlink-install` 构建 11 包（v0.0.6 验证时 10 包，
-  v0.0.7 新增 `webots_quadruped_hardware`）。
+  `scripts/build.sh` 用 Conan toolchain + `--symlink-install` 构建 12 包（v0.0.6 验证时 10 包，
+  v0.0.7 新增 `webots_quadruped_hardware`，v0.0.8 新增 `g1_description`）。
 - 直接对仓库根 `colcon build` 会因 OCS2 等可选依赖缺失而失败；请用 `build.sh`。
 - 干净重建：清 `build/ install/ log/` 后重跑 `setup_env.sh` → `build.sh`；先看
   [troubleshooting.md](troubleshooting.md)。
@@ -111,11 +111,27 @@ python3 scripts/cpu_monitor.py --duration 30
 - 未验证：本轮没有非 12-DOF 的真实机器人端到端运行（只有 4-DOF manifest/映射单测）；轮足/
   人形/手指的 action/observation 语义、硬件插件与状态机 profile 化仍是开放项（todo §4/§5）。
 
+## 3.3 v0.0.8 追加：G1 29-DoF 人形 passive-only
+
+- 新增 `descriptions/unitree/g1_description`（官方 unitree_ros 29-DoF URDF/35 mesh 子集
+  + ros2_control + 配置）、`hardware_unitree_sdk2/HardwareUnitreeG1`（`unitree_hg` LowCmd/
+  LowState，29 关节 + IMU）、RL 控制器 `passive_only: true`（无策略、仅 PASSIVE，忽略
+  `/control_input` 与 StandUp）与 `scripts/run_g1_passive.sh`；Build **12 packages**。
+- 静态 pytest **18 passed**（新增 `test_g1_passive_description_contract` + plugin 双类检查）；
+  gtest 仍为 45 tests / 38 cases（未改 RL 观测/推理代码）；静态无 G1 运行态单测。
+- G1 passive smoke（MuJoCo `-r g1` + `eth4`，2026-12-27）：3 控制器 active、
+  `fsm_state=passive`、`/joint_states` 29 个关节有非零位置、IMU 四元数/角速度/加速度有效；
+  PASSIVE 下逐步倒地（预期）；详见 [../descriptions/unitree/g1_description/README.md](../descriptions/unitree/g1_description/README.md)。
+- 关键环境坑：`unitree_hg::LowState_` 2092 B 在 WSL `lo` 上跨进程收不到（Go2 1180 B 正常）；
+  `run_g1_passive.sh` 自动用 default-route 接口（本机 `eth4`）并同时配置 simulator/hardware。
+  **未验证**：G1 策略/站立/行走、23-DoF/带手、Webots G1、真机。
+
 ## 4. 维护约定
 
-- 改 FSM/Action/模型/硬件接口后：先跑静态 17 → 至少 build + 相关 probe/集成；再更新
+- 改 FSM/Action/模型/硬件接口后：先跑静态 18 → 至少 build + 相关 probe/集成；再更新
   [state_machine/README.md](state_machine/README.md)、[../hardwares/README.md](../hardwares/README.md)
   （若接口变化）、验证记录与 [../todo.md](../todo.md)。
 - 验证记录只保留当前版本：`docs/validation/v0.0.x/`；旧版本在 git 历史中，不要留在工作树。
 - 新增测试/断言时同步 [tests/README.md](../tests/README.md) 与基线计数；当前基线：
-  11 packages（v0.0.6 为 10，新增 Webots package）/ 45 colcon / 38 gtest / 静态 17 / pytest 29 items。
+  12 packages（v0.0.6 为 10，v0.0.7 新增 Webots，v0.0.8 新增 G1 description）/ 45 colcon /
+  38 gtest / 静态 18 / pytest 30 items。

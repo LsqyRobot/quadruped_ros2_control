@@ -15,7 +15,7 @@ cd ~/quadruped_ros2_control
 # 首次：apt 依赖、Conan 2、固定版本 unitree_mujoco/unitree_sdk2、补丁与 unitree_mujoco 构建
 bash scripts/setup_env.sh
 
-# 构建 11 个 ROS2 包（含 rqt 与 webots_quadruped_hardware）
+# 构建 12 个 ROS2 包（含 rqt、webots_quadruped_hardware 与 g1_description）
 bash scripts/build.sh
 
 # 每个新终端都要 source，设置 ROS2 Humble + workspace + FastDDS + Conan runtime
@@ -125,7 +125,7 @@ DDS/ROS 话题），`controller_manager` 内嵌在 Webots external controller �
   R2025a）。Webots 不在 ROS apt 源里，需要单独安装；`webots_bin:=...` 可指定路径。
 - `webots_ros2_control` / `webots_ros2_driver` 2025.0.0（`scripts/setup_env.sh` 会 apt 安装；
   已有环境：`sudo apt-get install -y ros-humble-webots-ros2-control ros-humble-webots-ros2-driver`）。
-- 已 `bash scripts/build.sh`（11 包）并 `source scripts/env.sh`。
+- 已 `bash scripts/build.sh`（12 包）并 `source scripts/env.sh`。
 
 ```bash
 # headless（已验证）：
@@ -147,10 +147,39 @@ controller。当前 smoke：3 控制器 active；从 PASSIVE 调 StandUp 成功�
 `gui:=true`/`mode:=fast`、guide 控制器、速度/摔倒恢复/随机演示尚未在 Webots 验证。详细参数、
 架构和限制：[../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)。
 
-## 9. 下一步
+## 9. G1 29-DoF 人形（v0.0.8 passive-only）
+
+G1 复用同一个 `rl_quadruped_controller`，但当前**强制 `passive_only: true`**：不加载任何
+`policy_models`，`/control_input` 与 StandUp Action 都被忽略，只执行 `PASSIVE` 的
+`kp=0, kd=1` 关节阻尼。**没有 G1 站立/行走策略，G1 会在重力下逐渐倒地，这是预期行为。**
+
+```bash
+source scripts/env.sh
+bash scripts/run_g1_passive.sh          # 自动选择 default-route 网卡（本机 eth4）
+# 查看：
+ros2 control list_controllers
+ros2 topic echo /rl_quadruped_controller/fsm_state --once
+ros2 topic echo /joint_states --once
+ros2 topic echo /imu_sensor_broadcaster/imu --once
+```
+
+- 组成：`g1_description`（29-DoF URDF/网格/配置）+ `hardware_unitree_sdk2/HardwareUnitreeG1`
+  （`unitree_hg` LowCmd/LowState）+ `passive_only` 控制器模式；MuJoCo 侧用 `-r g1`（默认
+  `scene.xml` 的 29-DoF G1）。
+- **WSL 网络接口坑**：`unitree_hg::LowState_` 约 2092 B，在 `lo` 上跨进程收不到；`Go2` 的
+  1180 B LowState 在 `lo` 正常。`run_g1_passive.sh` 会自动取 default-route 的 multicast-capable
+  接口（本机 `eth4`），同时传给 simulator 与硬件参数；如自动选择不对，可用
+  `G1_DDS_INTERFACE=<iface> bash scripts/run_g1_passive.sh`。Go2 默认仍用 `lo`，不受影响。
+- 已实测：3 控制器 active、`fsm_state=passive`、`/joint_states` 29 个关节非零、
+  IMU 有有效四元数/角速度/加速度；细节、限制与排错见
+  [../descriptions/unitree/g1_description/README.md](../descriptions/unitree/g1_description/README.md)。
+- 未做：G1 策略/平衡/行走、23-DoF/带手版本、Webots G1、真机、自动弹力带。
+
+## 10. 下一步
 
 - 硬件/接口/MuJoCo ↔ 真机兼容：[../hardwares/README.md](../hardwares/README.md)
 - Webots 适配：[../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)
+- G1 人形（passive-only）：[../descriptions/unitree/g1_description/README.md](../descriptions/unitree/g1_description/README.md)
 - 状态机与图：[state_machine/README.md](state_machine/README.md)
 - 构建、测试与当前验证：[build_test.md](build_test.md)、
   [validation/v0.0.6/README.md](validation/v0.0.6/README.md)

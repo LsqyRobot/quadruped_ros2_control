@@ -20,6 +20,7 @@
 | [libraries/rl_inference](../libraries/rl_inference/README.md) | TorchScript / ONNX Runtime / MNN 后端与观测历史 | [rl_quadruped_controller README](../controllers/rl_quadruped_controller/README.md) |
 | [libraries/controller_common](../libraries/controller_common/) | FSM 基类、`StatePassive`、`StateFixedDown` 等 | [state_machine/README.md](state_machine/README.md) |
 | [descriptions/unitree/go2_description](../descriptions/unitree/go2_description/README.md) | Go2 xacro/URDF、`<ros2_control>`、控制参数、模型资产、RViz | [hardwares/README.md](../hardwares/README.md) |
+| [descriptions/unitree/g1_description](../descriptions/unitree/g1_description/README.md) | G1 29-DoF 人形 xacro/URDF+网格、`HardwareUnitreeG1`、passive-only 配置（v0.0.8） | [g1_description/README.md](../descriptions/unitree/g1_description/README.md) |
 | [descriptions/unitree/as2w_description](../descriptions/unitree/as2w_description/README.md) | AS2-W 官方 URDF+STL（轮足集成待办） | [todo.md](../todo.md) §5 |
 | [scripts/](../scripts/) | 安装、构建、启动、测试、probe、随机演示、工具 | [build_test.md](build_test.md) |
 | [docs/validation/v0.0.6](../docs/validation/v0.0.6/README.md) | 当前版本验证记录与媒体 | [validation/v0.0.6/README.md](validation/v0.0.6/README.md) |
@@ -73,13 +74,18 @@ ros2_control_node / controller_manager（FastDDS）
   （需与 hardware 参数一致）。
 - 外部 `unitree_mujoco` 在 `~/quadruped_deps/unitree_mujoco`；
   `scripts/setup_env.sh` 负责依赖、补丁与 Conan 构建；`scripts/build.sh` 用
-  `build/conan/conan_toolchain.cmake` 构建 11 个 ROS2 包（v0.0.6 验证时 10 个，v0.0.7 新增
-  `webots_quadruped_hardware`）。
+  `build/conan/conan_toolchain.cmake` 构建 12 个 ROS2 包（v0.0.6 验证时 10 个，v0.0.7 新增
+  `webots_quadruped_hardware`，v0.0.8 新增 `g1_description`）。
 - **Webots 路径（可选，v0.0.7 基础适配）**：不经过 Unitree DDS——`webots_ros2_driver` 的
   external controller 进程内加载 `webots_ros2_control::Ros2Control` 插件，再由
   `webots_quadruped_hardware/WebotsGo2System` 通过 Webots C API 读写电机/传感器；controller_manager
   内嵌在同一进程。接口名与 MuJoCo 路径相同；已验证 RL stand-up smoke，详见
   [webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)。
+- **G1 人形路径（v0.0.8，passive-only）**：`g1_description` 29-DoF + `HardwareUnitreeG1`（`unitree_hg`
+  LowCmd/LowState）+ `rl_quadruped_controller` 的 `passive_only: true`；不加载策略，只执行
+  PASSIVE 阻尼。MuJoCo 用 `-r g1`；WSL 下 hg LowState（2092 B）在 `lo` 上跨进程收不到，G1 脚本
+  自动用 default-route 接口（本机 `eth4`）并同时配置 simulator 与 hardware（Go2 仍用 `lo`）。
+  详见 [g1_description/README.md](../descriptions/unitree/g1_description/README.md)。
 
 ## 4. 策略槽位 / 模型资产
 
@@ -110,6 +116,7 @@ rl_quadruped_controller:
 | RL 3 状态 FSM、StandUp Action、`RL` 内部 `stand_up → locomotion` | ✅ 已验证（Action/Probe/rqt/随机摔倒演示） |
 | 3 个随机摔倒场景的 keyframe 站立演示 | ✅ 3/3 公开视频；8 个补充样本也成功（11/11） |
 | Webots R2025a 基础适配（headless；RL stand-up） | ✅ smoke：3 控制器 active、PASSIVE→StandUp→RL locomotion、gz −1.0/err 0.174 rad；其余未验收 |
+| G1 29-DoF 人形（v0.0.8 PASSIVE-only，MuJoCo） | ✅ passive smoke：3 控制器 active、29 关节/IMU 有数据；无策略/行走，PASSIVE 下会倒地；仅 29-DoF，eth4 接口 |
 | 自动摔倒恢复（IMU 重力阈值 + 阻尼 + stand_up） | ✅ 强制阈值环测试；真实物理摔倒未验收 |
 | 物理摔倒（非 keyframe）、任意极端姿态、楼梯/高台、真机 | ⚠️ 未验收（见 [todo.md](../todo.md)） |
 | `unitree_guide_controller` FSM（独立控制器，含 FIXEDSTAND/TROTTING） | ✅ 保留；键盘/PTP 回归见 [tests/README.md](../tests/README.md) |
@@ -126,5 +133,6 @@ rl_quadruped_controller:
 - [../hardwares/README.md](../hardwares/README.md) — 硬件接口机制与非话题通信
 - [state_machine/README.md](state_machine/README.md) — RL 状态机
 - [../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md) — Webots 仿真适配
+- [../descriptions/unitree/g1_description/README.md](../descriptions/unitree/g1_description/README.md) — G1 29-DoF passive-only 接入
 - [../controllers/README.md](../controllers/README.md) — 控制器索引
 - [../todo.md](../todo.md) — 全部未验收项/风险

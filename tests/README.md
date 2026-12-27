@@ -1,6 +1,6 @@
-# 测试套件（v0.0.6）
+# 测试套件
 
-从仓库根目录通过 `scripts/run_tests.sh` 运行 pytest：**29 项 = 17 项静态/契约 + 12 项 MuJoCo
+从仓库根目录通过 `scripts/run_tests.sh` 运行 pytest：**30 项 = 18 项静态/契约 + 12 项 MuJoCo
 4.2.0 集成**（集成需要 WSLg）。另有两包 C++ gtest（**38 cases / colcon 45 tests**）。
 
 默认关节/腿顺序为 **FL, FR, RL, RR**。静态测试断言 xacro、`ros2_control` 接口、guide
@@ -114,6 +114,16 @@ colcon test-result --verbose
 一致）。Webots **运行** smoke（R2025a headless + 3 controllers + StandUp Action）不在 pytest 内，
 由 `scripts/run_webots_smoke.sh` 手工运行（非 CI 门禁）；步骤和结果见
 [../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md) §6。
+
+## G1 适配的静态契约
+
+`test_g1_passive_description_contract` 检查 G1 29-DoF 的 `xacro/robot.xacro`（含
+`xacro/ros2_control.xacro`）：`G1System`、`HardwareUnitreeG1` plugin、29 个 revolute joint 与
+command/state/IMU 接口；`robot_control.yaml` 的 `passive_only: true`、`joints`、无
+`policy_models`/`stand_pos`/`down_pos`；以及 controller_manager/broadcaster 配置。
+`test_plugin_descriptions` 同时验证 `HardwareUnitree` 与 `HardwareUnitreeG1` 两个 pluginlib 类。
+G1 **运行** smoke（MuJoCo `-r g1` + eth4 → 3 controllers → passive）不在 pytest 内，步骤与结果见
+[../descriptions/unitree/g1_description/README.md](../descriptions/unitree/g1_description/README.md)。
 
 ## 产物与限制
 

@@ -1,8 +1,10 @@
 # 多本体策略控制：动态 DOF 与状态机 profile（设计稿，未全部实现）
 
 > 状态：**动态关节数已实现（v0.0.7）**；**状态机 profile/配置化仍是设计稿，尚未实现**
-> （见 [todo.md](../todo.md) §4）。本文回答“一个 RL 控制器能否接手指/轮足/人形、状态机能否
-> 动态配置”，并固定下一步的实现边界。
+> （见 [todo.md](../todo.md) §4）。**v0.0.8 已落地第一个非四足实例：G1 29-DoF 人形
+> passive-only**（description + `HardwareUnitreeG1` + `passive_only`；无策略/无行走；
+> 见 [g1_description/README.md](../descriptions/unitree/g1_description/README.md)）。本文回答
+> “一个 RL 控制器能否接手指/轮足/人形、状态机能否动态配置”，并固定下一步的实现边界。
 
 ## 1. 已确定的原则
 
@@ -96,6 +98,7 @@ fsm:
 | 本体 | 关节/动作 | 状态机/profile |
 |---|---|---|
 | Go2（现有） | N=12，位置 action + 3 维速度 command | `PASSIVE/FIXEDDOWN/RL(stand_up→locomotion)`；StandUp Action；四足 fall recovery；**作为第一个 profile 保持行为等价** |
+| **G1 29-DoF（v0.0.8 已落地 passive-only）** | 29，`unitree_hg` LowCmd/LowState；当前无策略/无 action 语义 | **只有 `passive_only: true` 的 PASSIVE 阻尼**（无 policy_models，忽略 command/StandUp）；MuJoCo `-r g1`，WSL 用 eth4；站立/行走/profile 化未做 |
 | AS2-W 轮足 | 16（12 腿 + 4 轮）；腿位置 + 轮速度/力矩；轮速/接触观测 | 例如 `PASSIVE → STAND → DRIVE` 或 policy phases；`fixed_down/stand` 可选；`unitree_hg` 硬件插件 |
 | 人形 | 通常 20–40+；全身关节组动作 | 例如 `PASSIVE/BALANCE/WALK`；可能多个 policy 或独立 skill；may need model-based/whole-body checks |
 | 灵巧手/手指 | 每手 6–20+；位置/力矩/触觉观测 | 通常只需 `PASSIVE/POLICY` 或 grasp skill；高频率/多手并行时可单独 `hand_rl_controller`（共享策略核，不复用四足站起 FSM） |

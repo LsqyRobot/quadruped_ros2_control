@@ -290,6 +290,31 @@ rl_quadruped_controller:
   # robot_lab 同理；himloco 的 obs-dim 为 270（history 6 × 45）
   ```
 
+## `passive_only`（v0.0.8；无策略本体：只运行 PASSIVE）
+
+给尚未有策略的本体（当前是 G1 29-DoF）使用的模式，避免为了启动一个硬件而伪造
+`policy_models`：
+
+```yaml
+rl_quadruped_controller:
+  ros__parameters:
+    passive_only: true
+    joints: [ ... ]            # 必须；N 个关节
+    command_interfaces: [position, velocity, effort, kp, kd]
+    state_interfaces: [position, velocity, effort]
+    imu_name: imu_sensor
+    imu_interfaces: [ ... ]
+```
+
+- 设置 `passive_only: true` 后：**不加载 `policy_models`**（不需要 `rl`/`stand`/`down` 槽，也不
+  校验 `stand_pos`/`down_pos`）；`on_activate` 只创建 `StatePassive`，不创建 RL/FIXEDDOWN 状态
+  和 StandUp action server；`update()` 只运行 PASSIVE、把 command 清 0 并维持 `fsm_state=passive`。
+  `/control_input` 仍可订阅但命令被忽略；不会进入 FIXEDDOWN/RL/摔倒恢复。
+- 硬件需要有可用的姿态接口；PASSIVE 输出 `kp=0, kd=1`，关节会因重力下垂（G1 会倒地，属预期）。
+  硬件插件应在控制器接管前也处于安全被动阻尼（`HardwareUnitreeG1` 默认 kd=1）。
+- Go2 默认 `passive_only: false`，三状态 FSM/StandUp/fall recovery 行为不变；G1 的完整配置与
+  WSL eth4 说明见 [../../descriptions/unitree/g1_description/README.md](../../descriptions/unitree/g1_description/README.md)。
+
 ## `RLModelManager` API
 
 头文件 `include/rl_quadruped_controller/model/RLModelManager.h`：
@@ -374,10 +399,12 @@ colcon test --packages-select rl_inference rl_quadruped_controller --event-handl
 bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契约
 ```
 
-当前验证：Build 11 packages 成功（v0.0.6 验收时 10；v0.0.7 新增 Webots）；`test_model_manager` 8 cases
+当前验证：Build 12 packages 成功（v0.0.6 验收时 10；v0.0.7 Webots；v0.0.8 G1 description）；`test_model_manager` 8 cases
 （含 4-DOF 动态关节数/配置不匹配拒绝、stand_up 类型分组 joint_order/term 历史/EMA/自动交接配置断言）、
 `test_policy_state` **4 cases**（含 StandUpIsInternalPhase / NoFixedStandTarget）、observation 6 cases、
-`rl_inference` 20 cases（共 7 gtest 套件/**38 cases**）；静态 17 passed；colcon 45 tests 通过。
+`rl_inference` 20 cases（共 7 gtest 套件/**38 cases**）；静态 18 passed；colcon 45 tests 通过。
+G1 的 `passive_only` 静态契约与 MuJoCo passive smoke 见
+[../../descriptions/unitree/g1_description/README.md](../../descriptions/unitree/g1_description/README.md)。
 默认 probe（`configured slots: [rl=himloco, stand=stand_up]`，ONNX）：
 `passive → fixed down → StandUp Action → RL stand_up → RL locomotion`（无 `fixed stand`）；
 RL 阶段 500 Hz updates / 50 Hz inference / 300 次推理；stand_up→locomotion 实测 **1.80 s**；

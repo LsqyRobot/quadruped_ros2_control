@@ -210,6 +210,18 @@ void LeggedGymController::handleStandUpAccepted(const std::shared_ptr<StandUpGoa
 }
 
 controller_interface::return_type LeggedGymController::update(const rclcpp::Time& time, const rclcpp::Duration& period) {
+    if (passive_only_) {
+        // No policy is loaded: stay in PASSIVE and ignore command input.
+        // StatePassive::enter() has already set kp=0/kd=1; no transition is allowed.
+        ctrl_interfaces_.control_inputs_.command = 0;
+        current_state_->run(time, period);
+        if (++fsm_state_publish_counter_ >= 100) {
+            fsm_state_publish_counter_ = 0;
+            publishFsmState();
+        }
+        return controller_interface::return_type::OK;
+    }
+
     if (mode_ == FSMMode::NORMAL) {
         ++state_age_ticks_;
         current_state_->run(time, period);
@@ -456,6 +468,7 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
         stand_pos_ = auto_declare<std::vector<double>>("stand_pos", stand_pos_);
         stand_kp_ = auto_declare<double>("stand_kp", stand_kp_);
         stand_kd_ = auto_declare<double>("stand_kd", stand_kd_);
+        passive_only_ = auto_declare<bool>("passive_only", passive_only_);
 
         // Joint count is config-driven: `joints` defines the controller's DOF.
         // Per-joint poses, when present, must have exactly that many values.
@@ -516,7 +529,7 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
             policy_model_slots_["rl"] = PolicyModelSlot{legacy_folder, "", ""};
         }
 
-        if (policy_model_slots_.find("down") == policy_model_slots_.end() && down_pos_.size() != joint_count) {
+        if (!passive_only_ && policy_model_slots_.find("down") == policy_model_slots_.end() && down_pos_.size() != joint_count) {
             throw std::runtime_error(
                 "down_pos with one value per joint is required when no 'down' policy slot is configured "
                 "(used by the legacy FIXEDDOWN PD state)");
@@ -532,11 +545,17 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
         get_node()->get_parameter("update_rate", ctrl_interfaces_.frequency_);
         RCLCPP_INFO(get_node()->get_logger(), "Controller Update Rate: %d Hz", ctrl_interfaces_.frequency_);
         RCLCPP_INFO(get_node()->get_logger(), "RL joints: %zu (num_of_dofs is config-driven; '%s' from robot_control.yaml)", joint_names_.size(), joint_names_.front().c_str());
-        RCLCPP_INFO(get_node()->get_logger(),
-                    "FSM: 3 states PASSIVE / FIXEDDOWN / RL; stand_up is an internal RL phase "
-                    "(slot 'stand') -> locomotion (slot 'rl'); no FIXEDSTAND state");
-        RCLCPP_INFO(get_node()->get_logger(), "Fall recovery: %s (gravity_z_threshold=%.2f, hold=%.2fs, damping=%.2fs -> PASSIVE -> RL stand_up -> RL locomotion)",
-                    fall_recovery_enabled_ ? "enabled" : "disabled", fall_gravity_z_threshold_, fall_hold_seconds_, fall_damping_seconds_);
+        if (passive_only_) {
+            RCLCPP_INFO(get_node()->get_logger(),
+                        "PASSIVE-only mode: no policy_models are loaded; FSM transitions, /control_input "
+                        "commands and the StandUp action are disabled");
+        } else {
+            RCLCPP_INFO(get_node()->get_logger(),
+                        "FSM: 3 states PASSIVE / FIXEDDOWN / RL; stand_up is an internal RL phase "
+                        "(slot 'stand') -> locomotion (slot 'rl'); no FIXEDSTAND state");
+            RCLCPP_INFO(get_node()->get_logger(), "Fall recovery: %s (gravity_z_threshold=%.2f, hold=%.2fs, damping=%.2fs -> PASSIVE -> RL stand_up -> RL locomotion)",
+                        fall_recovery_enabled_ ? "enabled" : "disabled", fall_gravity_z_threshold_, fall_hold_seconds_, fall_damping_seconds_);
+        }
         fall_detect_hold_ticks_ = std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(fall_hold_seconds_ * ctrl_interfaces_.frequency_)));
         fall_damping_duration_ticks_ = std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(fall_damping_seconds_ * ctrl_interfaces_.frequency_)));
         down_dwell_ticks_ = std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(1.8 * ctrl_interfaces_.frequency_)));
@@ -552,25 +571,29 @@ controller_interface::CallbackReturn LeggedGymController::on_init() {
 
 controller_interface::CallbackReturn LeggedGymController::on_configure(const rclcpp_lifecycle::State& /*previous_state*/) {
     try {
-        if (policy_model_slots_.find("rl") == policy_model_slots_.end()) {
-            throw std::runtime_error("policy_models must define the 'rl' slot, e.g. policy_models.rl.folder: himloco");
-        }
-        const std::filesystem::path models_root = std::filesystem::path(ament_index_cpp::get_package_share_directory(robot_pkg_)) / "config";
-        ctrl_component_.model_manager_ = std::make_shared<RLModelManager>(models_root, joint_names_, stand_pos_, policy_model_slots_, default_inference_backend_, default_inference_model_);
+        if (passive_only_) {
+            RCLCPP_INFO(get_node()->get_logger(), "PASSIVE-only mode: skipping RL policy model loading");
+        } else {
+            if (policy_model_slots_.find("rl") == policy_model_slots_.end()) {
+                throw std::runtime_error("policy_models must define the 'rl' slot, e.g. policy_models.rl.folder: himloco");
+            }
+            const std::filesystem::path models_root = std::filesystem::path(ament_index_cpp::get_package_share_directory(robot_pkg_)) / "config";
+            ctrl_component_.model_manager_ = std::make_shared<RLModelManager>(models_root, joint_names_, stand_pos_, policy_model_slots_, default_inference_backend_, default_inference_model_);
 
-        std::ostringstream slots_text;
-        for (auto it = policy_model_slots_.begin(); it != policy_model_slots_.end(); ++it) {
-            if (it != policy_model_slots_.begin()) slots_text << ", ";
-            slots_text << it->first << "=" << it->second.folder;
+            std::ostringstream slots_text;
+            for (auto it = policy_model_slots_.begin(); it != policy_model_slots_.end(); ++it) {
+                if (it != policy_model_slots_.begin()) slots_text << ", ";
+                slots_text << it->first << "=" << it->second.folder;
+            }
+            std::ostringstream loaded_text;
+            const auto loaded = ctrl_component_.model_manager_->loadedModels();
+            for (std::size_t i = 0; i < loaded.size(); ++i) {
+                if (i != 0) loaded_text << ", ";
+                loaded_text << loaded[i];
+            }
+            RCLCPP_INFO(get_node()->get_logger(), "RL policy model root: %s; configured slots: [%s]", models_root.c_str(), slots_text.str().c_str());
+            RCLCPP_INFO(get_node()->get_logger(), "Loaded all configured RL policy models at startup: [%s]", loaded_text.str().c_str());
         }
-        std::ostringstream loaded_text;
-        const auto loaded = ctrl_component_.model_manager_->loadedModels();
-        for (std::size_t i = 0; i < loaded.size(); ++i) {
-            if (i != 0) loaded_text << ", ";
-            loaded_text << loaded[i];
-        }
-        RCLCPP_INFO(get_node()->get_logger(), "RL policy model root: %s; configured slots: [%s]", models_root.c_str(), slots_text.str().c_str());
-        RCLCPP_INFO(get_node()->get_logger(), "Loaded all configured RL policy models at startup: [%s]", loaded_text.str().c_str());
     } catch (const std::exception& e) {
         RCLCPP_ERROR(get_node()->get_logger(), "Failed to initialize RL policy models: %s", e.what());
         ctrl_component_.model_manager_.reset();
@@ -590,7 +613,7 @@ controller_interface::CallbackReturn LeggedGymController::on_configure(const rcl
 }
 
 controller_interface::CallbackReturn LeggedGymController::on_activate(const rclcpp_lifecycle::State& /*previous_state*/) {
-    if (!ctrl_component_.model_manager_) {
+    if (!passive_only_ && !ctrl_component_.model_manager_) {
         RCLCPP_ERROR(get_node()->get_logger(), "No RL model manager configured; run on_configure first");
         return CallbackReturn::ERROR;
     }
@@ -622,26 +645,30 @@ controller_interface::CallbackReturn LeggedGymController::on_activate(const rclc
     // fall recovery, and hands over to the main motion model (slot `rl`) when
     // stable.
     state_list_.passive = std::make_shared<StatePassive>(ctrl_interfaces_);
-    if (ctrl_component_.model_manager_->hasSlot("down")) {
-        state_list_.fixedDown = std::make_shared<PolicyState>(ctrl_interfaces_, ctrl_component_, FSMStateName::FIXEDDOWN, "fixed down", "down", PolicyTransition::DOWN);
-        RCLCPP_INFO(get_node()->get_logger(), "FSM fixed down state: model-driven (policy slot 'down')");
+    if (!passive_only_) {
+        if (ctrl_component_.model_manager_->hasSlot("down")) {
+            state_list_.fixedDown = std::make_shared<PolicyState>(ctrl_interfaces_, ctrl_component_, FSMStateName::FIXEDDOWN, "fixed down", "down", PolicyTransition::DOWN);
+            RCLCPP_INFO(get_node()->get_logger(), "FSM fixed down state: model-driven (policy slot 'down')");
+        } else {
+            // RL controller has no FIXEDSTAND state: command 2 after the dwell stays
+            // in FIXEDDOWN (allow_stand_transition=false).
+            state_list_.fixedDown = std::make_shared<StateFixedDown>(ctrl_interfaces_, down_pos_, stand_kp_, stand_kd_, false);
+            RCLCPP_INFO(get_node()->get_logger(), "FSM fixed down state: legacy PD (no 'down' policy slot configured)");
+        }
+        try {
+            state_rl_ = std::make_shared<StateRL>(ctrl_interfaces_, ctrl_component_);
+            state_list_.rl = state_rl_;
+        } catch (const std::exception& e) {
+            RCLCPP_ERROR(get_node()->get_logger(), "Failed to initialize RL state (stand_up/locomotion phases): %s", e.what());
+            return CallbackReturn::ERROR;
+        }
+        RCLCPP_INFO(get_node()->get_logger(),
+                    "FSM states: [passive, fixed down, rl]; RL phases: [stand_up%s, locomotion]; "
+                    "stand_up is entered through the StandUp action or fall recovery",
+                    state_rl_->hasStandUpModel() ? "" : " (unavailable: no 'stand' slot)");
     } else {
-        // RL controller has no FIXEDSTAND state: command 2 after the dwell stays
-        // in FIXEDDOWN (allow_stand_transition=false).
-        state_list_.fixedDown = std::make_shared<StateFixedDown>(ctrl_interfaces_, down_pos_, stand_kp_, stand_kd_, false);
-        RCLCPP_INFO(get_node()->get_logger(), "FSM fixed down state: legacy PD (no 'down' policy slot configured)");
+        RCLCPP_INFO(get_node()->get_logger(), "PASSIVE-only mode: FSM starts in PASSIVE and stays there; no policy states / StandUp action");
     }
-    try {
-        state_rl_ = std::make_shared<StateRL>(ctrl_interfaces_, ctrl_component_);
-        state_list_.rl = state_rl_;
-    } catch (const std::exception& e) {
-        RCLCPP_ERROR(get_node()->get_logger(), "Failed to initialize RL state (stand_up/locomotion phases): %s", e.what());
-        return CallbackReturn::ERROR;
-    }
-    RCLCPP_INFO(get_node()->get_logger(),
-                "FSM states: [passive, fixed down, rl]; RL phases: [stand_up%s, locomotion]; "
-                "stand_up is entered through the StandUp action or fall recovery",
-                state_rl_->hasStandUpModel() ? "" : " (unavailable: no 'stand' slot)");
 
     // Initialize FSM
     current_state_ = state_list_.passive;
@@ -669,7 +696,7 @@ controller_interface::CallbackReturn LeggedGymController::on_activate(const rclc
     publishFsmState();
     publishRlPhase();
 
-    if (state_rl_->hasStandUpModel()) {
+    if (!passive_only_ && state_rl_ && state_rl_->hasStandUpModel()) {
         standup_action_active_.store(true);
         standup_action_server_ = rclcpp_action::create_server<StandUpAction>(
             get_node(), "/rl_quadruped_controller/stand_up",
@@ -679,7 +706,7 @@ controller_interface::CallbackReturn LeggedGymController::on_activate(const rclc
         RCLCPP_INFO(get_node()->get_logger(),
                     "StandUp action server ready: /rl_quadruped_controller/stand_up "
                     "(control_input_msgs/action/StandUp; feedback + cancel)");
-    } else {
+    } else if (!passive_only_) {
         RCLCPP_WARN(get_node()->get_logger(), "StandUp action and automatic fall recovery disabled: policy_models.stand is not configured");
     }
 

@@ -25,6 +25,9 @@ CONTROL_YAML = GO2_DIR / 'config' / 'robot_control.yaml'
 HARDWARE_XML = REPO_ROOT / 'hardwares' / 'hardware_unitree_sdk2' / 'HardwareUnitree.xml'
 WEBOTS_HARDWARE_XML = REPO_ROOT / 'hardwares' / 'webots_quadruped_hardware' / 'webots_quadruped_hardware.xml'
 CONTROLLER_XML = REPO_ROOT / 'controllers' / 'unitree_guide_controller' / 'unitree_guide_controller.xml'
+G1_DIR = REPO_ROOT / 'descriptions' / 'unitree' / 'g1_description'
+G1_XACRO_FILE = G1_DIR / 'xacro' / 'robot.xacro'
+G1_CONTROL_YAML = G1_DIR / 'config' / 'robot_control.yaml'
 
 # v0.0.2 default joint/leg order: FL, FR, RL, RR (config/xacro/controller
 # interface order; stock joint_state_broadcaster message order is not ordered).
@@ -319,10 +322,18 @@ def test_imu_broadcaster_configuration(control_cfg):
 def test_plugin_descriptions():
     hw_root = ET.parse(HARDWARE_XML).getroot()
     assert local(hw_root.tag) == 'library'
-    hw_class = child_by_tag(hw_root, 'class')
-    assert hw_class.attrib['name'] == 'hardware_unitree_sdk2/HardwareUnitree'
+    hw_classes = children_by_tag(hw_root, 'class')
+    hw_by_name = {c.attrib['name']: c for c in hw_classes}
+    assert set(hw_by_name) == {
+        'hardware_unitree_sdk2/HardwareUnitree',
+        'hardware_unitree_sdk2/HardwareUnitreeG1',
+    }
+    hw_class = hw_by_name['hardware_unitree_sdk2/HardwareUnitree']
     assert hw_class.attrib['type'] == 'HardwareUnitree'
     assert hw_class.attrib['base_class_type'] == 'hardware_interface::SystemInterface'
+    g1_hw_class = hw_by_name['hardware_unitree_sdk2/HardwareUnitreeG1']
+    assert g1_hw_class.attrib['type'] == 'HardwareUnitreeG1'
+    assert g1_hw_class.attrib['base_class_type'] == 'hardware_interface::SystemInterface'
 
     ctrl_root = ET.parse(CONTROLLER_XML).getroot()
     ctrl_class = child_by_tag(ctrl_root, 'class')
@@ -354,6 +365,62 @@ def test_plugin_descriptions():
     webots_sensors = children_by_tag(webots_control, 'sensor')
     assert [s.attrib['name'] for s in webots_sensors] == ['imu_sensor']
     assert [i.attrib['name'] for i in children_by_tag(webots_sensors[0], 'state_interface')] == IMU_INTERFACES
+
+
+G1_JOINT_NAMES = [
+    'left_hip_pitch_joint', 'left_hip_roll_joint', 'left_hip_yaw_joint',
+    'left_knee_joint', 'left_ankle_pitch_joint', 'left_ankle_roll_joint',
+    'right_hip_pitch_joint', 'right_hip_roll_joint', 'right_hip_yaw_joint',
+    'right_knee_joint', 'right_ankle_pitch_joint', 'right_ankle_roll_joint',
+    'waist_yaw_joint', 'waist_roll_joint', 'waist_pitch_joint',
+    'left_shoulder_pitch_joint', 'left_shoulder_roll_joint',
+    'left_shoulder_yaw_joint', 'left_elbow_joint', 'left_wrist_roll_joint',
+    'left_wrist_pitch_joint', 'left_wrist_yaw_joint',
+    'right_shoulder_pitch_joint', 'right_shoulder_roll_joint',
+    'right_shoulder_yaw_joint', 'right_elbow_joint', 'right_wrist_roll_joint',
+    'right_wrist_pitch_joint', 'right_wrist_yaw_joint',
+]
+
+
+def test_g1_passive_description_contract():
+    """G1 is a passive-only 29-DoF bringup: static description + config contract."""
+    g1_root = ET.fromstring(xacro.process_file(str(G1_XACRO_FILE)).toxml())
+    g1_controls = children_by_tag(g1_root, 'ros2_control')
+    assert len(g1_controls) == 1
+    g1_control = g1_controls[0]
+    assert g1_control.attrib['name'] == 'G1System'
+    g1_hardware = child_by_tag(g1_control, 'hardware')
+    assert text_of(g1_hardware, 'plugin') == 'hardware_unitree_sdk2/HardwareUnitreeG1'
+    assert [p.attrib['name'] for p in children_by_tag(g1_hardware, 'param')] == ['network_interface']
+
+    g1_joints = children_by_tag(g1_control, 'joint')
+    assert [j.attrib['name'] for j in g1_joints] == G1_JOINT_NAMES
+    for joint in g1_joints:
+        assert {i.attrib['name'] for i in children_by_tag(joint, 'command_interface')} == set(COMMAND_TYPES)
+        assert {i.attrib['name'] for i in children_by_tag(joint, 'state_interface')} == set(STATE_TYPES)
+    g1_sensors = children_by_tag(g1_control, 'sensor')
+    assert [s.attrib['name'] for s in g1_sensors] == ['imu_sensor']
+    assert [i.attrib['name'] for i in children_by_tag(g1_sensors[0], 'state_interface')] == IMU_INTERFACES
+
+    # The 29 revolute URDF joints must match the exposed controller order.
+    urdf_revolute = [j.attrib['name'] for j in children_by_tag(g1_root, 'joint')
+                     if j.attrib.get('type') == 'revolute']
+    assert urdf_revolute == G1_JOINT_NAMES
+
+    cfg = yaml.safe_load(G1_CONTROL_YAML.read_text())
+    params = cfg['rl_quadruped_controller']['ros__parameters']
+    assert params['passive_only'] is True
+    assert params['robot_pkg'] == 'g1_description'
+    assert params['joints'] == G1_JOINT_NAMES
+    assert 'policy_models' not in params
+    assert 'stand_pos' not in params and 'down_pos' not in params
+    assert params['imu_name'] == 'imu_sensor'
+    assert params['imu_interfaces'] == IMU_INTERFACES
+    cm = cfg['controller_manager']['ros__parameters']
+    assert cm['joint_state_broadcaster']['type'] == 'joint_state_broadcaster/JointStateBroadcaster'
+    assert cm['imu_sensor_broadcaster']['type'] == 'imu_sensor_broadcaster/IMUSensorBroadcaster'
+    assert cm['rl_quadruped_controller']['type'] == 'rl_quadruped_controller/LeggedGymController'
+    assert cfg['imu_sensor_broadcaster']['ros__parameters']['frame_id'] == 'pelvis'
 
 
 # ---------------------------------------------------------------------------

@@ -41,6 +41,7 @@ add_library(
         ${PROJECT_NAME}
         SHARED
         src/HardwareUnitree.cpp
+        src/HardwareUnitreeG1.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC

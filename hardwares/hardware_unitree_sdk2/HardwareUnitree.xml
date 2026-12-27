@@ -6,4 +6,11 @@
       Robot System for unitree quadruped robot.
     </description>
   </class>
+  <class name="hardware_unitree_sdk2/HardwareUnitreeG1"
+         type="HardwareUnitreeG1"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>
+      Unitree G1 29-DoF humanoid system (unitree_hg, passive bringup).
+    </description>
+  </class>
 </library>

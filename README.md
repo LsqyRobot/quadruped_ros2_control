@@ -2,9 +2,11 @@
 
 [`legubiao/quadruped_ros2_control`](https://github.com/legubiao/quadruped_ros2_control) 的 fork。
 **Unitree Go2 + WSL2 Ubuntu 22.04 + ROS2 Humble + MuJoCo 4.2.0 + ros2_control** 控制栈。
-当前已验证版本 **v0.0.6**（RL 控制器 3 状态 FSM + StandUp Action + 随机摔倒站立演示）。
-`v0.0.7` 迭代中：移除了 Gazebo；新增 **Webots R2025a 基础适配**（RL stand-up smoke 已跑通，见
-[Webots 文档](hardwares/webots_quadruped_hardware/README.md)）。
+当前 `main` 已合并 **v0.0.7**：移除 Gazebo、新增 **Webots R2025a 基础适配**（RL stand-up smoke 已跑通，见
+[Webots 文档](hardwares/webots_quadruped_hardware/README.md)）、配置驱动关节数；RL 3 状态 FSM +
+StandUp Action 的 v0.0.6 验证见 [v0.0.6 验证记录](docs/validation/v0.0.6/README.md)。
+`v0.0.8` 迭代中：新增 **G1 29-DoF 人形 passive-only 接入**（见
+[g1_description](descriptions/unitree/g1_description/README.md)）。
 
 > 根 README 只保留**导航、演示和最短路径**；细节按分类维护在下面链接的文档里。
 > 所有文档索引见 **[docs/README.md](docs/README.md)**；智能体接手见 [AGENTS.md](AGENTS.md)。
@@ -17,6 +19,7 @@
 | 理解硬件接口/通信 | **[硬件层说明](hardwares/README.md)** | `ros2_control` 如何加载 `HardwareUnitree`、接口合同、为什么不用 ROS 话题也能兼容 MuJoCo/真机、新增插件清单 |
 | 看 Go2 硬件插件细节 | [hardware_unitree_sdk2](hardwares/hardware_unitree_sdk2/README.md) | DDS 通道、接口/顺序映射、xacro 参数、构建与限制 |
 | **Webots 仿真（v0.0.7）** | [Webots 适配指南](docs/webots.md) | Webots R2025a：启动、机制摘要、已验证的 RL stand-up smoke、限制与待办（实现细节见 [包 README](hardwares/webots_quadruped_hardware/README.md)） |
+| **G1 人形（v0.0.8 passive-only）** | [g1_description](descriptions/unitree/g1_description/README.md) | G1 29-DoF：unitree_hg 硬件插件、PASSIVE 启动、eth4 接口说明、已验证的 passive smoke 与限制 |
 | 理解 RL 状态机 | [RL 状态机](docs/state_machine/README.md) | 3 状态、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
 | 选/写控制器 | [控制器索引](controllers/README.md) | RL / guide / OCS2 / leg PD、接口与启动差异、扩展方法 |
 | 用 rqt/键盘/Action | [commands/README.md](commands/README.md) | `/control_input`、StandUp Action、状态话题、rqt 与键盘/手柄 |
@@ -24,7 +27,7 @@
 | 看当前实测 | [v0.0.6 验证记录](docs/validation/v0.0.6/README.md) | Action、rqt、自动恢复、随机摔倒演示、测试计数与限制 |
 | 了解环境/架构/边界 | [系统架构](docs/architecture.md) | 版本环境、两套 DDS、数据流、策略槽位、能力边界、模块地图 |
 | 排错 | [Troubleshooting](docs/troubleshooting.md) | ROS/Conan/spawner/DDS/rqt/WSLg/随机演示/guide 限制 |
-| 看测试断言 | [tests/README.md](tests/README.md) | 29 项 pytest、38 gtest cases、断言清单、产物 |
+| 看测试断言 | [tests/README.md](tests/README.md) | 30 项 pytest、38 gtest cases、断言清单、产物 |
 | 看 Conan 细节 | [conan/README.md](conan/README.md) | recipes/consumer/lock/toolchain 与集成 |
 | 看未完成项/接手 | [todo.md](todo.md) · [AGENTS.md](AGENTS.md) | 未验收项与风险；当前状态/命令/代码地图 |
 
@@ -84,7 +87,7 @@ broadcaster 的输出，不是控制器反馈输入。
 ```bash
 cd ~/quadruped_ros2_control
 bash scripts/setup_env.sh     # 首次：apt/Conan/unitree_mujoco/补丁
-bash scripts/build.sh         # 11 个 ROS2 包（含 rqt 与 webots_quadruped_hardware）
+bash scripts/build.sh         # 12 个 ROS2 包（含 rqt、webots_quadruped_hardware 与 g1_description）
 source scripts/env.sh         # 每个新终端
 ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=go2_description use_rviz:=false
 # 另开终端（同 ROS_DOMAIN_ID，默认 0）：
@@ -107,6 +110,16 @@ bash scripts/run_webots_smoke.sh      # 自动 headless smoke（也可 ros2 laun
 详见 [docs/quickstart.md](docs/quickstart.md) §8 与
 [webots_quadruped_hardware/README.md](hardwares/webots_quadruped_hardware/README.md)。
 
+G1 29-DoF 人形（v0.0.8，**仅 PASSIVE**，不加载策略，仅 MuJoCo；WSL 下自动走 `eth4` 而非 `lo`）：
+
+```bash
+source scripts/env.sh
+bash scripts/run_g1_passive.sh
+```
+
+详见 [g1_description/README.md](descriptions/unitree/g1_description/README.md) 与
+[docs/quickstart.md](docs/quickstart.md) §9。
+
 ## 当前版本重点
 
 - **RL 控制器 3 状态 FSM**：`PASSIVE / FIXEDDOWN / RL`，没有 `FIXEDSTAND`；`RL` 内部
@@ -123,6 +136,10 @@ bash scripts/run_webots_smoke.sh      # 自动 headless smoke（也可 ros2 laun
   不再写死 12（Go2 仍为 N=12，MuJoCo probe/Webots smoke 回归通过；4-DOF manifest 单测）。
   状态机 profile/配置化仍是设计稿，见
   [docs/embodiment_profile.md](docs/embodiment_profile.md)。
+- **G1 29-DoF 人形 passive-only（v0.0.8）**：新增 `g1_description` + `HardwareUnitreeG1`
+  （`unitree_hg`）+ `passive_only` 控制器模式 + `scripts/run_g1_passive.sh`。MuJoCo 下三控制器
+  active、`fsm_state=passive`、29 关节与 IMU 有真实数据；PASSIVE 零刚度下会逐步倒地，
+  **没有 G1 站立/行走策略**，G1 的 action/observation 语义与 FSM profile 仍未实现。
 - 独立 guide 控制器（FIXEDSTAND/TROTTING 等）仍保留；与 RL FSM 互不混用；OCS2/AS2-W/
   多技能 FSM 仍为待办，见 [todo.md](todo.md)。
 

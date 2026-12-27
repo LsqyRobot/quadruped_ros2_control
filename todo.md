@@ -172,7 +172,8 @@
   verify domain 42）；无自动波形/报告生成。
 - [ ] **平台覆盖窄**：只在 x86_64 WSL2 + WSLg + 本机 GPU 工作；ARM64、原生 Ubuntu、Docker、
   不同 WSLg/GPU 未验证；`rosdep` 不完整（Conan 包非 rosdep key）。
-- [ ] **构建入口**：`scripts/build.sh` 构建当前 11 个 ROS2 包（含 rqt_rl_fsm_control 与
+- [ ] **构建入口**：`scripts/build.sh` 构建当前 12 个 ROS2 包（含 rqt_rl_fsm_control、
+  `webots_quadruped_hardware` 与 `g1_description`；v0.0.8 新增 G1 description）
   webots_quadruped_hardware）；仓库根
   直接 `colcon build` 仍因缺 OCS2 等可选依赖失败；需 colcon preset/按仿真器拆 workspace。
   测试覆盖的 29 项 pytest 与 20 项 smoke 仍为 guide 回归。
@@ -192,7 +193,7 @@
 
 - [x] **最小适配**：新增 `webots_quadruped_hardware`（`WebotsGo2System`，继承
   `webots_ros2_control::Ros2ControlSystemInterface`）、`xacro/webots_control.xacro`（`WEBOTS=true`）、
-  `Go2.proto` 模板 + 最小 world + launch；`setup_env.sh` 安装 ROS webots 包，`build.sh` 11 包。
+  `Go2.proto` 模板 + 最小 world + launch；`setup_env.sh` 安装 ROS webots 包；`build.sh` 现为 12 包。
   2026-12-27 headless smoke：3 控制器 active，PASSIVE → StandUp Action → `RL locomotion`
   （`success=true`、gz −1.0、joint_error≈0.174 rad、updates≈422 Hz、inference 50 Hz、无 warning）。
 - [ ] **只做了 RL stand-up**：`unitree_guide_controller` 尚未在 Webots 跑通；`/control_input` 速度
@@ -216,3 +217,25 @@
 - [ ] **文档/验证**：`docs/webots.md`、包 README、hardwares §3.5、quickstart §8、troubleshooting
   Webots 小节、AGENTS 已更新；未改 `docs/validation/v0.0.6`（v0.0.6 是 MuJoCo 发布验证）；
   Webots 尚无独立版本化 validation 记录。
+
+
+## 9. G1 29-DoF 人形（v0.0.8 passive-only；详细见 `descriptions/unitree/g1_description/README.md`）
+
+- [x] **最小接入（passive-only）**：新增 `descriptions/unitree/g1_description`（官方 unitree_ros
+  29-DoF URDF + 35 个被引用 STL 子集、xacro/ros2_control、`robot_control.yaml`）、
+  `hardware_unitree_sdk2/HardwareUnitreeG1`（`unitree_hg` LowCmd/LowState，29 关节 + IMU）、
+  RL 控制器 `passive_only: true`（不加载策略、仅 PASSIVE、忽略 command/StandUp）与
+  `scripts/run_g1_passive.sh`。2026-12-27 MuJoCo smoke（eth4）：3 controllers active、
+  `fsm_state=passive`、`/joint_states` 29 个非零关节位置、IMU 有效；PASSIVE 下逐步倒地（预期）。
+- [ ] **G1 策略/动作/观测语义**：`passive_only` 之外还没有 G1 模型、观测项（如 base linear
+  velocity/足接触/高度）、动作组/增益/限幅；需要加入 G1 的 stand/balance/walk/whole-body 策略、
+  manifest 与状态机 profile（`docs/embodiment_profile.md` 仍是设计稿）。
+- [ ] **G1 站立/平衡/行走**：PASSIVE 无刚度，会倒；没有自动弹力带、没有 fall recovery/StandUp；
+  姿态安全、倒地检测、限制、控制频率等均未验证。
+- [ ] **变体/硬件**：只支持 29-DoF（无 hand）；23-DoF、带 Dex3/Inspire 手、Webots G1、真机均未接入；
+  `LowState` CRC 未校验（sim 的 G1Bridge 不填）；`mode_pr=0`、`mode_machine` 从 LowState 取。
+- [ ] **WSL/DDS 坑**：`unitree_hg::LowState_` 2092 B 在 `lo` 上跨进程收不到（Go2 1180 B 正常）；
+  `run_g1_passive.sh` 自动选 default-route 网卡（本机 `eth4`）并导出 `G1_DDS_INTERFACE`；如换机器/
+  换网卡需确认 `ip -br addr`；这属于 WSL/CycloneDDS 传输限制，不是 state 读取逻辑。
+- [ ] **测试**：只有 `test_g1_passive_description_contract` 静态契约；G1 运行态无 pytest/CI；
+  gtest 未覆盖 `HardwareUnitreeG1` 映射。`docs/embodiment_profile.md` 需随后续 FSM profile 更新。

@@ -9,6 +9,7 @@ This folder contains the URDF/xacro and mesh files for the quadruped robots.
     * [Aliengo](unitree/aliengo_description/)
     * [B2](unitree/b2_description/)
     * [AS2-W](unitree/as2w_description/) (official URDF import; integration pending)
+    * [G1 29-DoF](unitree/g1_description/) (official unitree_ros URDF/mesh subset; **v0.0.8 passive-only** MuJoCo 接入)
 * Xiaomi
     * [Cyberdog](magiclab&xiaomi/cyberdog_description/)
     * [MagicDog](magiclab&xiaomi/magicdog_description/)

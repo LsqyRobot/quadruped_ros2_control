@@ -125,6 +125,10 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     std::string default_inference_backend_ = "onnx";
     std::string default_inference_model_;
 
+    // Passive-only bringup (e.g. G1 without a policy): skip policy loading and
+    // stay in PASSIVE; /control_input commands and the StandUp action are ignored.
+    bool passive_only_ = false;
+
     std::unordered_map<std::string, std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface>>*> command_interface_map_ = {
         {"effort", &ctrl_interfaces_.joint_torque_command_interface_},
         {"position", &ctrl_interfaces_.joint_position_command_interface_},
