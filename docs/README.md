@@ -1,0 +1,54 @@
+# 文档索引
+
+> 根 [README.md](../README.md) 只放导航、演示和最短路径；详细内容按下面分类维护。
+> 新增文档时请在这里加一行，并从对应的一级 README/相关 README 链入。
+
+## 开始使用
+
+| 文档 | 内容 |
+|---|---|
+| [Quick Start](quickstart.md) | 首次安装/构建、启动 RL 控制栈、rqt/StandUp Action、guide 键盘、随机摔倒演示 |
+| [构建、测试与验证](build_test.md) | build/test/probe/smoke/Conan 命令、当前验证摘要、维护约定 |
+| [常见问题](troubleshooting.md) | ROS 环境、Conan/构建、DDS/spawner、rqt/Action、WSLg 截图、随机演示、guide 限制 |
+
+## 架构与模块
+
+| 文档 | 内容 |
+|---|---|
+| [系统架构、环境与能力边界](architecture.md) | 当前环境版本、两套 DDS 数据流、策略槽位、能力边界、模块地图 |
+| [多本体控制：动态 DOF 与状态机 profile（设计稿）](embodiment_profile.md) | 动态关节数已完成；状态机 profile/配置化的边界、草案与落地顺序（未实现部分明确标注） |
+| [硬件层说明（hardwares）](../hardwares/README.md) | **`ros2_control` 如何加载/使用 hardware 模块；接口契约；非 ROS 话题下 MuJoCo 与真机如何兼容** |
+| [hardware_unitree_sdk2](../hardwares/hardware_unitree_sdk2/README.md) | Go2 硬件插件实现：DDS 通道、接口映射、xacro 参数、构建、限制 |
+| [Webots 仿真适配（v0.0.7）](webots.md) · [包实现](../hardwares/webots_quadruped_hardware/README.md) | Webots R2025a 的 Go2 硬件插件、启动步骤、已验证的 RL stand-up smoke 与限制 |
+| [控制器索引（controllers）](../controllers/README.md) | RL / guide / OCS2 / leg PD 控制器定位、接口与启动差异、扩展方法 |
+| [RL 控制器状态机](state_machine/README.md) | 3 状态 FSM、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
+| [命令输入与 rqt](../commands/README.md) | `/control_input`、StandUp Action、rqt 页、键盘/手柄节点 |
+| [quadruped_bringup](../libraries/quadruped_bringup/README.md) | 共享 `mujoco.launch.py` 与启动参数 |
+| [rl_inference](../libraries/rl_inference/README.md) | TorchScript/ONNX/MNN 后端、观测历史 |
+| [go2_description](../descriptions/unitree/go2_description/README.md) / [as2w_description](../descriptions/unitree/as2w_description/README.md) | 机型 xacro/模型/控制参数；AS2-W 待办 |
+
+## 验证、测试与参考
+
+| 文档 | 内容 |
+|---|---|
+| [当前验证记录（v0.0.6）](validation/v0.0.6/README.md) | Action/rqt/自动恢复/随机摔倒演示、测试计数、完整实测与限制 |
+| [验证索引](validation/README.md) | 当前版本验证记录入口 |
+| [tests/README.md](../tests/README.md) | pytest 29 项、gtest 38 cases、断言清单、测试产物与限制 |
+| [conan/README.md](../conan/README.md) | Conan 2 recipes/consumer/lock/toolchain 与集成说明 |
+| [tests/test_static_config.py](../tests/test_static_config.py) | 接口/plugin/xacro/模型/FSM 的静态契约测试源码 |
+| [todo.md](../todo.md) | 当前未解决问题 / 未验收项（RL、rqt、AS2-W、guide、测试/Conan） |
+| [version.txt](../version.txt) | 当前版本（v0.0.6）变更与验证摘要 |
+| [AGENTS.md](../AGENTS.md) | 智能体接手说明：当前状态、协作约定、构建/验证命令、代码地图 |
+
+## 文档维护约定
+
+1. **README 只做导航 + 演示 + 最短路径**；内容变长就移到对应分类文档并在这里登记。
+2. **硬件相关**写到 [hardwares/README.md](../hardwares/README.md)（机制/接口合同/通信兼容）
+   与 [hardware_unitree_sdk2/README.md](../hardwares/hardware_unitree_sdk2/README.md)
+   （包细节）；新增 hardware 插件时同步两者及 `tests/test_static_config.py`。Webots 适配写
+  [webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)
+  与 [quickstart.md](quickstart.md) 的 Webots 小节。
+3. **状态机/接口/门限变化**同步 [state_machine/README.md](state_machine/README.md)、
+   图、rqt README、`tests/README.md` 与当前 validation。
+4. **只保留当前版本**验证/媒体；新版本发布时删上一版验证目录与媒体（git 历史可找回）。
+5. 改完检查相对链接（本仓库用临时 `check_all_md_links.py` 或手工/CI）与 `git diff --check`。

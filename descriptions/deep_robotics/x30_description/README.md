@@ -39,24 +39,3 @@ ros2 launch x30_description visualize.launch.py
   source ~/ros2_ws/install/setup.bash
   ros2 launch rl_quadruped_controller mujoco.launch.py pkg_description:=x30_description model_folder:=legged_gym
   ```
-
-
-### Gazebo Classic 11 (ROS2 Humble)
-
-* Unitree Guide Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch unitree_guide_controller gazebo_classic.launch.py pkg_description:=x30_description height:=0.64
-  ```
-
-### Gazebo Harmonic (ROS2 Jazzy)
-* Unitree Guide Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch unitree_guide_controller gazebo.launch.py pkg_description:=x30_description height:=0.64
-  ```
-* Legged Gym Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch x30_description gazebo_rl_control.launch.py
-  ```

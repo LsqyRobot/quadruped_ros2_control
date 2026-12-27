@@ -1,6 +1,6 @@
 # Robot Descriptions
 
-This folder contains the URDF and SRDF files for the quadruped robot.
+This folder contains the URDF/xacro and mesh files for the quadruped robots.
 
 * Unitree
     * [Go1](unitree/go1_description/)
@@ -8,8 +8,10 @@ This folder contains the URDF and SRDF files for the quadruped robot.
     * [A1](unitree/a1_description/)
     * [Aliengo](unitree/aliengo_description/)
     * [B2](unitree/b2_description/)
+    * [AS2-W](unitree/as2w_description/) (official URDF import; integration pending)
 * Xiaomi
     * [Cyberdog](magiclab&xiaomi/cyberdog_description/)
+    * [MagicDog](magiclab&xiaomi/magicdog_description/)
 * Deep Robotics
     * [Lite 3](deep_robotics/lite3_description/)
     * [X30](deep_robotics/x30_description/)
@@ -31,38 +33,15 @@ This folder contains the URDF and SRDF files for the quadruped robot.
   compile robot.urdf robot.xml
   ```
 
-## 2. Dependencies for Gazebo Simulation
+## 2. Simulation backends
 
-Gazebo Simulation only tested on ROS2 Jazzy. It add support for ROS2 Humble because the package name is different.
+当前 Go2 验证路径是 **MuJoCo + `hardware_unitree_sdk2`**（见根 README、[hardwares/README.md](../hardwares/README.md)
+和 [docs/quickstart.md](../docs/quickstart.md)）。Gazebo integration（`gz_quadruped_hardware`、
+`gz_quadruped_playground`、各 description 的 `gazebo*.xacro`/`gazebo.yaml`/`gazebo.launch.py`）
+已移除。
 
-* Gazebo Harmonic
-  ```bash
-  sudo apt-get install ros-jazzy-ros-gz
-  ```
-* Ros2-Control for Gazebo
-  ```bash
-  sudo apt-get install ros-jazzy-gz-ros2-control
-  ``` 
-* Legged PD Controller
-    ```bash
-    cd ~/ros2_ws
-    colcon build --packages-up-to leg_pd_controller
-    ```
-
-## 2. Dependencies for Gazebo Classic Simulation
-
-Gazebo Classic (Gazebo11) Simulation only tested on ROS2 Humble.
-
-* Gazebo Classic
-  ```bash
-  sudo apt-get install ros-humble-gazebo-ros
-  ```
-* Ros2-Control for Gazebo
-  ```bash
-  sudo apt-get install ros-humble-gazebo-ros2-control
-  ``` 
-* Legged PD Controller
-    ```bash
-    cd ~/ros2_ws
-    colcon build --packages-up-to leg_pd_controller
-    ```
+**Webots R2025a（v0.0.7 基础适配）**：Go2 有 `xacro/webots_control.xacro`（`WEBOTS=true` 时
+被 `robot.xacro` include），使用 `webots_quadruped_hardware/WebotsGo2System`；启动
+`ros2 launch webots_quadruped_hardware webots.launch.py gui:=false`。详见
+[docs/webots.md](../docs/webots.md) 与
+[hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)。

@@ -2,20 +2,20 @@
 // Created by biao on 24-9-9.
 //
 
-
 #ifndef HARDWAREUNITREE_H
 #define HARDWAREUNITREE_H
 
-#include "hardware_interface/system_interface.hpp"
-#include <unitree/idl/go2/WirelessController_.hpp>
-#include <unitree/idl/go2/LowState_.hpp>
 #include <unitree/idl/go2/LowCmd_.hpp>
+#include <unitree/idl/go2/LowState_.hpp>
 #include <unitree/idl/go2/SportModeState_.hpp>
+#include <unitree/idl/go2/WirelessController_.hpp>
 #include <unitree/robot/channel/channel_publisher.hpp>
 #include <unitree/robot/channel/channel_subscriber.hpp>
 
+#include "hardware_interface/system_interface.hpp"
+
 class HardwareUnitree final : public hardware_interface::SystemInterface {
-public:
+   public:
     hardware_interface::CallbackReturn on_init(const hardware_interface::HardwareInfo &info) override;
 
     std::vector<hardware_interface::StateInterface> export_state_interfaces() override;
@@ -26,7 +26,7 @@ public:
 
     hardware_interface::return_type write(const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/) override;
 
-protected:
+   protected:
     std::vector<double> joint_torque_command_;
     std::vector<double> joint_position_command_;
     std::vector<double> joint_velocities_command_;
@@ -41,12 +41,7 @@ protected:
     std::vector<double> foot_force_;
     std::vector<double> high_states_;
 
-    std::unordered_map<std::string, std::vector<std::string> > joint_interfaces = {
-        {"position", {}},
-        {"velocity", {}},
-        {"effort", {}}
-    };
-
+    std::unordered_map<std::string, std::vector<std::string> > joint_interfaces = {{"position", {}}, {"velocity", {}}, {"effort", {}}};
 
     void initLowCmd();
 
@@ -56,9 +51,9 @@ protected:
 
     void remoteWirelessHandle(const void *messages);
 
-    unitree_go::msg::dds_::LowCmd_ low_cmd_{}; // default init
-    unitree_go::msg::dds_::LowState_ low_state_{}; // default init
-    unitree_go::msg::dds_::SportModeState_ high_state_{}; // default init
+    unitree_go::msg::dds_::LowCmd_ low_cmd_{};             // default init
+    unitree_go::msg::dds_::LowState_ low_state_{};         // default init
+    unitree_go::msg::dds_::SportModeState_ high_state_{};  // default init
 
     std::string network_interface_ = "lo";
     int domain_ = 1;
@@ -71,4 +66,4 @@ protected:
     unitree::robot::ChannelSubscriberPtr<unitree_go::msg::dds_::SportModeState_> high_state_subscriber_;
 };
 
-#endif //HARDWAREUNITREE_H
+#endif  // HARDWAREUNITREE_H

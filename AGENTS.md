@@ -1,7 +1,12 @@
 # AGENTS.md — 智能体工程接手说明
 
 > 给第一次接触本仓库的 coding agent：先读本文件，再读状态机设计文档；不要凭目录名猜行为。
-> 当前版本 **v0.0.6**（分支 `v0.0.6`）：**3 状态 FSM + StandUp Action（RL 控制器无 FIXEDSTAND）**。
+> 当前已验证版本 **v0.0.6**；当前迭代分支 **`v0.0.7`**（基于已合并的 v0.0.6）：
+> **3 状态 FSM + StandUp Action（RL 控制器无 FIXEDSTAND）**。
+> v0.0.7 已移除 Gazebo，新增 **Webots R2025a 基础适配**（RL stand-up smoke 已跑通；
+> 见 [docs/webots.md](docs/webots.md)），并把 RL 控制器的 **关节数改为配置驱动**
+> （`joints`/`num_of_dofs`，见 [controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)）。
+> 其余限制见 [todo.md](todo.md) §4/§8。
 > 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支 **`main`**。
 > 行为以代码 + [docs/state_machine/README.md](docs/state_machine/README.md) 为准。
@@ -13,10 +18,11 @@
 | 1 | [docs/state_machine/README.md](docs/state_machine/README.md) | **当前状态机唯一权威说明**：3 状态、RL 内部 phase、StandUp Action、command 表、门限、时序、已知问题、3 张 Excalidraw 图 |
 | 2 | [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md) | 当前实测：Action、rqt、自动摔倒恢复、随机摔倒演示（§6）、测试计数 |
 | 3 | [todo.md](todo.md) | 当前未解决 / 未验收问题（先看第 1–3 节） |
-| 4 | [README.md](README.md) | 总入口：当前能力、Quick Start、架构、测试、Troubleshooting、目录 |
-| 5 | [controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md) | RL 包实现：模型清单、槽位、观测/推理、FSM、rqt |
-| 6 | [tests/README.md](tests/README.md) | pytest / gtest 结构与断言 |
-| 7 | [docs/validation/README.md](docs/validation/README.md) | 当前验证记录索引（只列当前版本） |
+| 4 | [README.md](README.md) · [docs/README.md](docs/README.md) | 根 README 是导航+演示+最短路径；docs/README 是分类文档总索引；细节在 quickstart / architecture / build_test / troubleshooting 等 |
+| 5 | [hardwares/README.md](hardwares/README.md) · [docs/webots.md](docs/webots.md) | **改硬件/接口/通信前必读**：controller_manager 加载 hardware、接口合同、非话题通信、MuJoCo↔真机兼容；Webots R2025a 适配见 docs/webots 与 [webots_quadruped_hardware/README.md](hardwares/webots_quadruped_hardware/README.md) |
+| 6 | [controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md) | RL 包实现：模型清单、槽位、观测/推理、FSM、rqt；总览见 [controllers/README.md](controllers/README.md) |
+| 7 | [tests/README.md](tests/README.md) | pytest / gtest 结构与断言 |
+| 8 | [docs/validation/README.md](docs/validation/README.md) | 当前验证记录索引（只列当前版本） |
 
 > 工作树只保留**当前版本**的文档/验证/媒体。旧版本内容需要时在 git 历史中查找；不要照抄
 > 旧设计（如 FIXEDSTAND、command 3→RL、旧 rqt 一键宏）来实现当前功能。
@@ -91,6 +97,10 @@ RL 控制器 FSM **只有 `PASSIVE` / `FIXEDDOWN` / `RL`**，没有 `FIXEDSTAND`
   （`.images/` 机器人图、模型纹理、description 文档图）保留。
 - 用户会逐项看设计文档与图；图保持 Excalidraw 风格、可编辑（`.excalidraw` + PNG + builder），
   不要只留 PNG 或 mermaid 截图。
+- **C++ 代码风格**：用户偏好 Google 风格并以自己的 `~/.clang-format` 为准（Google 基础、
+  IndentWidth 4、ColumnLimit 200、按文件推导指针风格等）；用户 Vim 保存时会自动格式化。
+  新写/改动的 C++ 文件提交前先跑 `clang-format --style=file -i <files>`，不要写回旧版风格，
+  否则用户保存时会产生格式 diff。纯格式改动单独提交并说明。Python/README 沿用现有约定。
 
 ## 4. 构建 / 运行 / 测试
 
@@ -98,13 +108,17 @@ RL 控制器 FSM **只有 `PASSIVE` / `FIXEDDOWN` / `RL`**，没有 `FIXEDSTAND`
 cd /home/lsqy_robot/quadruped_ros2_control
 source scripts/env.sh          # ROS2 Humble + workspace + FastDDS + Conan runtime（必须）
 
-bash scripts/build.sh          # 10 个包（含 rqt_rl_fsm_control）
+bash scripts/build.sh          # 11 个包（含 rqt_rl_fsm_control、webots_quadruped_hardware）
 bash scripts/run_tests.sh -m "not integration"   # 快速静态/契约 17 项（~2 s）
 bash scripts/run_tests.sh                       # 完整 pytest 29 项；需要 WSLg；会自启停 sim/ctrl
 colcon test --packages-select rl_inference rl_quadruped_controller --event-handlers console_direct+
-colcon test-result --verbose                    # 当前 44 tests / 37 gtest cases
+colcon test-result --verbose                    # 当前 45 tests / 38 gtest cases
 bash scripts/run_rl_pipeline_probe.sh           # domain 43；build/rl_pipeline_probe/
 bash scripts/run_random_pose_demo.sh            # 随机摔倒演示；domain 55；WSLg+xdotool
+
+# Webots R2025a（可选；本机 Linux Webots，先见 docs/webots.md 的前置条件）
+bash scripts/run_webots_smoke.sh                # 自动 headless smoke（启动→StandUp→SUCCEEDED→清理）
+ros2 launch webots_quadruped_hardware webots.launch.py gui:=false
 ```
 
 手动运行：
@@ -120,13 +134,17 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   ONNX Runtime 1.18.1 / MNN 3.0.0；外部 `unitree_mujoco` 在 `~/quadruped_deps/...`。
 - **ROS domain**：手动/rqt 默认 0；`run_tests.sh` 43；`verify_mujoco_sim.sh` 42；RL probe 43；
   随机摔倒演示 55；unitree DDS 固定 domain 1。rqt/Action 必须与 controller 同 domain。
-- `scripts/build.sh` 用 `--symlink-install`，10 包包含 `rqt_rl_fsm_control`，不要漏。
-- 修改 FSM 的最低验证：build + 静态 17 + colcon 44 + probe + Action from FIXEDDOWN/PASSIVE/
+- `scripts/build.sh` 用 `--symlink-install`，11 包包含 `rqt_rl_fsm_control` 与
+  `webots_quadruped_hardware`，不要漏（Webots ROS 包由 `setup_env.sh` apt 安装；Webots 本体需
+  单独安装 R2025a）。
+- 修改 FSM 的最低验证：build + 静态 17 + colcon 45 + probe + Action from FIXEDDOWN/PASSIVE/
   RL locomotion + cancel + 强制摔倒阈值循环；涉及 rqt 时实机点一次并保存当前版本截图；
   涉及随机演示时跑 `run_random_pose_demo.sh`。
 - 全量 pytest 29 项（12 项 MuJoCo 集成）当前版本未重跑；改 guide/common 时必须跑全量。
-- 当前基线：10 packages / 44 colcon tests / 37 gtest cases（model_manager 7、observation 6、
-  policy_state 4、rl_inference 20）/ 静态 17 / pytest 29 items。
+- 当前基线：11 packages（v0.0.6 验证时 10，v0.0.7 新增 Webots package）/ 45 colcon tests /
+  38 gtest cases（model_manager 8、observation 6、policy_state 4、rl_inference 20）/ 静态 17 /
+  pytest 29 items。v0.0.7 的 Webots 有 `scripts/run_webots_smoke.sh`（headless + RL StandUp →
+  locomotion，手工运行，非 pytest/CI 门禁）；静态 17 已含 Webots plugin/xacro 契约。
 
 ### WSL / 本机小贴士
 
@@ -147,6 +165,18 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   由 runner 用 xdotool 点击 MuJoCo `Load key`（窗口相对坐标 (75,540)，client 1706×960）载入；
   换 UI 缩放改 `LOAD_KEY_CLICK`；换 seed 若穿地用 `--lift`。这是演示工具，不是产品接口。
 - 演示 runner 使用 `ROS_DOMAIN_ID=55` 并清理残留 sim/controller；别与手动 rqt 栈同时跑。
+- **Webots 适配的坑（v0.0.7）**：本机 Webots 是 WSL 内 Linux R2025a（`/usr/local/webots/webots`），
+  必须用 `webots-controller --protocol=ipc`（`webots_ros2_driver` 的默认 WSL 逻辑假设 Windows
+  Webots/TCP，不能直接用）；`webots_ros2_control::Ros2Control` 内嵌 controller_manager，
+  需配 `<webots><plugin type="webots_ros2_control::Ros2Control"/></webots>` +
+  `xacro/webots_control.xacro`（`WEBOTS=true`）；`WebotsGo2System` 继承
+  `webots_ros2_control::Ros2ControlSystemInterface`（不是直接 SystemInterface）。IMU 由
+  InertialUnit+Gyro+Accelerometer 合成，三设备必须放在带 physics 的 `trunk` Solid 里（否则
+  warning/全 0）；速度用位置差分（`wb_motor_get_velocity` 是目标速度）；力矩要按
+  `wb_motor_get_max_torque` 钳位；`use_sim_time=false`、固定 2 ms 步长（无 `/clock`）；不要与
+  MuJoCo 栈同时跑。当前只验证 RL stand-up smoke，guide/速度/fall recovery/GUI 等未测。
+  清理：`pkill -f 'webots_quadruped_hardware webots.launch.py'`、`pkill -f webots_ros2_driver/driver`、
+  `pkill -f '/usr/local/webots/bin/webots-bin'`。
 
 ## 5. 代码地图
 
@@ -158,7 +188,11 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `src/FSM/PolicyState.cpp` | 策略 runner、stand_up 1.8 s + gate、500/50 Hz 队列 |
 | `include/.../FSM/PolicyTransition.h` | command→FSM 映射（RL/DOWN；STAND_UP 仅内部 phase） |
 | `test/test_policy_state.cpp`, `test_model_manager.cpp`, `test_observation_pipeline.cpp` | gtest |
-| `commands/control_input_msgs/` | `msg/Inputs.msg` + `action/StandUp.action` |
+| `hardwares/README.md` | 硬件层总览：ros2_control 加载链、接口合同、非话题通信、MuJoCo/真机兼容、新增硬件清单 |
+| `hardwares/hardware_unitree_sdk2/` | Go2 `SystemInterface` 插件（`HardwareUnitree`）：DDS 通道、read/write、接口映射、xacro plugin |
+| `hardwares/webots_quadruped_hardware/` | Webots R2025a Go2 硬件插件（`WebotsGo2System`，Webots C API）+ launch/proto/world；只跑通 RL stand-up smoke（`docs/webots.md`） |
+| `commands/README.md` | 输入/状态话题总览；`commands/control_input_msgs/` = `msg/Inputs.msg` + `action/StandUp.action` |
+| `docs/README.md` | 分类文档总索引；`docs/{quickstart,architecture,build_test,troubleshooting,webots}.md` 为对应主题详情 |
 | `commands/rqt_rl_fsm_control/` | rqt Action 页面（Python 插件：`rqt_rl_fsm_control/fsm_control.py`） |
 | `libraries/controller_common/` | FSM 基类、StatePassive、StateFixedDown；guide 默认 `allow_stand_transition=true`，RL 传 false |
 | `descriptions/unitree/go2_description/config/robot_control.yaml` | 控制器/槽位/fall_recovery 参数 |
@@ -169,6 +203,7 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `scripts/tools/gen_fallen_pose_scene.py` | 随机摔倒姿态生成（keyframe 0；seed 20261227+101·i；--lift） |
 | `scripts/tools/random_pose_standup_demo.py` | 单姿态 runner：normal→RL loco→换随机 scene→Load key→StandUp Action→hold/检查复倒 |
 | `scripts/run_random_pose_demo.sh` | 一键生成 3 个场景并逐个跑演示 |
+| `scripts/run_webots_smoke.sh` | Webots R2025a headless smoke：启动 → StandUp Action → 检查 SUCCEEDED → 清理 |
 | `docs/state_machine/` | 当前状态机 README + 3 套 Excalidraw/PNG + builder |
 | `docs/validation/v0.0.6/` | 当前实测记录 + rqt 截图 + 随机摔倒 media/metrics |
 | `todo.md`, `version.txt` | 当前未解决问题 / 当前版本说明 |
@@ -178,6 +213,12 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
 
 ## 6. 模型与配置的关键事实
 
+- **关节数由配置决定（v0.0.7 动态 DOF）**：controller 初始化参数 `joints` 是唯一来源
+  （`N=joints.size()`）；manifest 的 `num_of_dofs` 必须 == N，`joint_order`/kp/kd/clip/default
+  长度也按 N 校验；`stand_pos` 可省略（manifest 有 `default_dof_pos` 时），`down_pos` 仅 legacy
+  FIXEDDOWN 需要。观测帧/命令/EMA/共享 fixed 状态均为动态 vector；不要再加回 12 常量或
+  `std::array<...,12>`（Go2 只是 N=12 的一个实例）。唯一保留的 3 维/4 元数是 command/IMU
+  物理语义，不是 DOF。
 - `robot_control.yaml`：`policy_models.rl.folder=himloco`、`stand.folder=stand_up`、`down` 未配置。
   - `rl` = 主运动模型：stand_up 稳定后自动切它；换 `policy_models.rl.folder` + 资产，FSM 不变。
   - `stand` = 模型站立（getup）：仅 RL `stand_up` phase；当前是进入 RL/Action/fall recovery 的必需槽。
@@ -207,10 +248,17 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
 - 重渲染：`python3 docs/state_machine/diagrams/build_diagrams.py`，再用
   `pnpm dlx @excalidraw/cli@1.4.0 render ... --scale 1.5`（Chrome 路径本机见 README）；
   改文案后检查溢出；也可在 <https://excalidraw.com/> 编辑导出 PNG。不要换成 mermaid 截图。
+- **文档分类**：根 README 只做导航 + 演示 + 最短路径；细节写进对应分类文档并从
+  [docs/README.md](docs/README.md) 登记。硬件/接口/通信细节写
+  [hardwares/README.md](hardwares/README.md)（并同步包 README、静态契约与 todo）；
+  quickstart/architecture/build_test/troubleshooting 各自维护，不在根 README 堆叠。
 - 验证记录格式：`docs/validation/v0.0.6/README.md`（改动摘要、环境、测试计数、时序、截图、
   限制）；历史版本资料只在 git 历史，不在工作树。
 - 改完检查：`git diff --check`、`python3 /tmp/check_all_md_links.py`（若在）、静态测试。
-- 当前基线：10 packages / 44 colcon / 37 gtest / 静态 17 / pytest 29 items。
+- 当前基线：11 packages（v0.0.6 为 10，新增 Webots）/ 45 colcon / 38 gtest / 静态 17 / pytest 29 items。
+- **Webots**：写/改 `hardwares/webots_quadruped_hardware`、`xacro/webots_control.xacro` 或
+  `WEBOTS=true` 分支时，同步 [docs/webots.md](docs/webots.md)、包 README、`docs/quickstart.md` §8、
+  `tests/test_static_config.py` 的 Webots 契约与 todo §8；smoke 步骤见包 README §6。
 
 ## 8. 当前已知问题（摘要；完整见 [todo.md](todo.md)）
 
@@ -224,16 +272,24 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   无 deadman；topic/namespace 写死；状态可能过期；无 GUI 自动化。
 - 多技能 FSM、AS2-W、`lin_vel`、模型热切换、可视化观测、500 Hz CPU 基准、RL 纳入 pytest
   门禁、CI、真实 Go2/其他机型等均为开放项（todo.md）。
+- **Webots（v0.0.7 基础）**：只验证 RL stand-up smoke；guide、速度指令、fall recovery、随机摔倒、
+  cancel、`gui:=true`/`mode:=fast`、长时稳定性未测；无 `/clock`（`use_sim_time=false`，wall 与
+  仿真时间可能偏离）；只有 12 关节 + IMU（无 foot_force/odometer/相机）；torque PD 近似 + 有限
+  差分速度；有 `scripts/run_webots_smoke.sh`（手工运行、headless）但无 pytest/CI 门禁；Webots
+  本体需单独安装；Windows Webots/TCP 未适配。只做了 headless，WSLg GUI 未验证。
 
 ## 9. 接手检查清单
 
 1. `git status -sb` / `git log --oneline -5`：确认分支、未提交改动、最近 commit；不要覆盖
    用户/其他 agent 工作区改动。
-2. 读本文件 → [README.md](README.md) → [docs/state_machine/README.md](docs/state_machine/README.md)
-   → [todo.md](todo.md) → [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)。
+2. 读本文件 → [README.md](README.md) / [docs/README.md](docs/README.md) →
+   [docs/state_machine/README.md](docs/state_machine/README.md) → [todo.md](todo.md) →
+   [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)；涉及硬件再加
+   [hardwares/README.md](hardwares/README.md)，涉及 Webots 加 [docs/webots.md](docs/webots.md)。
 3. `source scripts/env.sh && bash scripts/run_tests.sh -m "not integration"`；确认
    `pgrep -af 'unitree_mujoco|ros2_control_node|rqt_gui'` 无旧测试残留。
-4. 改动只碰相关包；头文件放 `include/`；不要删 guide/OCS2；不要恢复 RL FIXEDSTAND。
+4. 改动只碰相关包；头文件放 `include/`；不要删 guide/OCS2；不要恢复 RL FIXEDSTAND；Gazebo
+   已移除，不要加回；Webots 只按 docs/webots.md / 包 README 的已验证范围表述。
 5. FSM/Action/模型改动后跑最低验证、更新文档/图/验证；新限制写入 todo。
 6. 给用户：中文总结 + 文件链接 + 实测证据 + 未解决项；**等用户确认后再 push / 申请合并**。
 

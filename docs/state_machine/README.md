@@ -479,4 +479,5 @@ RL locomotion → Fall detected → Switched rl→passive → 0.6 s
 | stand_up 门限 / 默认姿态 | `descriptions/unitree/go2_description/config/onnx/stand_up/config.yaml` |
 | rqt 页 | `commands/rqt_rl_fsm_control/rqt_rl_fsm_control/fsm_control.py` |
 | v0.0.6 实测记录 | `docs/validation/v0.0.6/README.md` |
+| `ros2_control` 接口合同 / controller_manager 如何加载 hardware / 非话题通信 | [hardwares/README.md](../../hardwares/README.md) |
 | 未解决问题 | `todo.md` |

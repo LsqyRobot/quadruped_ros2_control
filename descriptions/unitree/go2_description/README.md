@@ -55,28 +55,15 @@ ros2 launch go2_description visualize.launch.py
   ros2 launch rl_quadruped_controller mujoco.launch.py
   ```
 
-### 3.2 Gazebo Classic 11 (ROS2 Humble)
-* Unitree Guide Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch unitree_guide_controller gazebo_classic.launch.py
-  ```
+### 3.2 Webots R2025a（v0.0.7 基础适配）
 
-### 3.3 Gazebo Harmonic (ROS2 Jazzy)
+`robot.xacro` 在 `WEBOTS=true` 时使用 `xacro/webots_control.xacro`（`webots_quadruped_hardware/WebotsGo2System`
++ `webots_ros2_control::Ros2Control`）；由 [webots_quadruped_hardware](../../../hardwares/webots_quadruped_hardware/README.md)
+的 launch 自动生成 URDF/PROTO/world 并启动本机 Webots。已验证 headless + RL stand-up smoke：
 
-* Unitree Guide Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch unitree_guide_controller gazebo.launch.py
-  ```
-* OCS2 Quadruped Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch ocs2_quadruped_controller gazebo.launch.py
-  ```
-* RL Quadruped Controller
-  ```bash
-  source ~/ros2_ws/install/setup.bash
-  ros2 launch go2_description gazebo_rl_control.launch.py
-  ```
+```bash
+ros2 launch webots_quadruped_hardware webots.launch.py gui:=false
+```
 
+不启动 `unitree_mujoco`，与 MuJoCo 路径互斥（不要同时跑）。限制见
+[hardwares/webots_quadruped_hardware/README.md](../../../hardwares/webots_quadruped_hardware/README.md)。

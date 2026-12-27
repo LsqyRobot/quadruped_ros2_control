@@ -491,53 +491,6 @@
       <mechanicalReduction>&quot;7.75&quot;</mechanicalReduction>
     </actuator>
   </transmission>
-  <gazebo reference="FR_abad">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="FR_hip">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.05 .05 .05 1.0</ambient>
-        <diffuse>.05 .05 .05 1.0</diffuse>
-        <specular>.05 .05 .05 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="FR_knee">
-    <mu1>0.7</mu1>
-    <mu2>0.7</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="FR_foot">
-    <mu1>0.7</mu1>
-    <mu2>0.7</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
   <joint name="FL_hip_joint" type="revolute">
     <origin rpy="0 0 0" xyz="0.164 0.042 0"/>
     <parent link="body"/>
@@ -742,53 +695,6 @@
       <mechanicalReduction>&quot;7.75&quot;</mechanicalReduction>
     </actuator>
   </transmission>
-  <gazebo reference="FL_abad">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="FL_hip">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.05 .05 .05 1.0</ambient>
-        <diffuse>.05 .05 .05 1.0</diffuse>
-        <specular>.05 .05 .05 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="FL_knee">
-    <mu1>0.7</mu1>
-    <mu2>0.7</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="FL_foot">
-    <mu1>0.7</mu1>
-    <mu2>0.7</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
   <joint name="RR_hip_joint" type="revolute">
     <origin rpy="0 0 0" xyz="-0.164 -0.042 0"/>
     <parent link="body"/>
@@ -993,53 +899,6 @@
       <mechanicalReduction>&quot;7.75&quot;</mechanicalReduction>
     </actuator>
   </transmission>
-  <gazebo reference="RR_abad">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="RR_hip">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.05 .05 .05 1.0</ambient>
-        <diffuse>.05 .05 .05 1.0</diffuse>
-        <specular>.05 .05 .05 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="RR_knee">
-    <mu1>0.7</mu1>
-    <mu2>0.7</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="RR_foot">
-    <mu1>0.7</mu1>
-    <mu2>0.7</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
   <joint name="RL_hip_joint" type="revolute">
     <origin rpy="0 0 0" xyz="-0.164 0.042 0"/>
     <parent link="body"/>
@@ -1244,53 +1103,6 @@
       <mechanicalReduction>&quot;7.75&quot;</mechanicalReduction>
     </actuator>
   </transmission>
-  <gazebo reference="RL_abad">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="RL_hip">
-    <mu1>0.2</mu1>
-    <mu2>0.2</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.05 .05 .05 1.0</ambient>
-        <diffuse>.05 .05 .05 1.0</diffuse>
-        <specular>.05 .05 .05 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="RL_knee">
-    <mu1>0.7</mu1>
-    <mu2>0.7</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
-  <gazebo reference="RL_foot">
-    <mu1>0.7</mu1>
-    <mu2>0.7</mu2>
-    <self_collide>1</self_collide>
-    <visual>
-      <material>
-        <ambient>.5 .5 .5 1.0</ambient>
-        <diffuse>.5 .5 .5 1.0</diffuse>
-        <specular>.5 .5 .5 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
   <!-- This link is only for head collision -->
   <joint name="head_joint" type="fixed">
     <parent link="body"/>
@@ -1311,13 +1123,4 @@
       </geometry>
     </collision>
   </link>
-  <gazebo reference="body">
-    <visual>
-      <material>
-        <ambient>.1 .1 .1 1.0</ambient>
-        <diffuse>.1 .1 .1 1.0</diffuse>
-        <specular>.1 .1 .1 1.0</specular>
-      </material>
-    </visual>
-  </gazebo>
 </robot>

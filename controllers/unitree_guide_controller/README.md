@@ -47,9 +47,3 @@ colcon build --packages-up-to unitree_guide_controller
 source ~/ros2_ws/install/setup.bash
 ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_description
 ```
-
-### 3.2 Gazebo Harmonic
-```bash
-source ~/ros2_ws/install/setup.bash
-ros2 launch unitree_guide_controller gazebo.launch.py pkg_description:=go2_description
-```

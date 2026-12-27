@@ -1,0 +1,10 @@
+<library path="webots_quadruped_hardware">
+  <class name="webots_quadruped_hardware/WebotsGo2System"
+         type="webots_quadruped_hardware::WebotsGo2System"
+         base_class_type="webots_ros2_control::Ros2ControlSystemInterface">
+    <description>
+      Webots ros2_control SystemInterface for the Unitree Go2: torque PD from
+      position/velocity/effort/kp/kd commands, joint states + composed IMU.
+    </description>
+  </class>
+</library>

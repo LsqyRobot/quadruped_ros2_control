@@ -1,0 +1,179 @@
+"""Headless/GUI Webots bring-up for the Go2 ros2_control stack.
+
+This launch runs Webots R2025a on the same machine (Linux/WSL2), attaches the
+webots_ros2_driver external controller to the Go2 robot, and uses the
+webots_ros2_control::Ros2Control plugin to host a controller_manager with our
+webots_quadruped_hardware/WebotsGo2System hardware interface.
+
+The URDF is generated from go2_description with WEBOTS=true (plugin
+webots_quadruped_hardware/WebotsGo2System); the PROTO template receives the
+absolute go2_description mesh directory at launch time. No ROS topics are used
+between the controller and Webots: ros2_control runs in-process in the Webots
+controller and talks to motors/sensors through the Webots C API.
+"""
+import os
+import shutil
+import tempfile
+
+import xacro
+
+from ament_index_python.packages import get_package_share_directory, get_package_prefix
+from launch import LaunchDescription
+from launch.actions import (
+    DeclareLaunchArgument,
+    ExecuteProcess,
+    OpaqueFunction,
+    RegisterEventHandler,
+    TimerAction,
+)
+from launch.event_handlers import OnProcessExit
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def _default_webots_bin():
+    found = shutil.which('webots')
+    if found:
+        return found
+    candidate = '/usr/local/webots/webots'
+    return candidate if os.path.isfile(candidate) else 'webots'
+
+
+def _prepare_runtime(pkg_description, runtime_dir):
+    """Write robot URDF + mesh-resolved PROTO + world into a runtime directory."""
+    os.makedirs(runtime_dir, exist_ok=True)
+    xacro_file = os.path.join(
+        get_package_share_directory(pkg_description), 'xacro', 'robot.xacro')
+    robot_description = xacro.process_file(xacro_file, mappings={'WEBOTS': 'true'}).toxml()
+    if 'webots_ros2_control::Ros2Control' not in robot_description:
+        raise RuntimeError(
+            'WEBOTS=true xacro expand did not produce the webots_ros2_control plugin; '
+            'rebuild/reinstall go2_description and check xacro/webots_control.xacro')
+    urdf_path = os.path.join(runtime_dir, 'robot_description.urdf')
+    with open(urdf_path, 'w', encoding='utf-8') as f:
+        f.write(robot_description)
+
+    go2_share = get_package_share_directory('go2_description')
+    mesh_dir = os.path.join(go2_share, 'meshes')
+    pkg_share = get_package_share_directory('webots_quadruped_hardware')
+    with open(os.path.join(pkg_share, 'protos', 'Go2.proto.template'), encoding='utf-8') as f:
+        proto = f.read()
+    if '@GO2_MESH_DIR@' not in proto:
+        raise RuntimeError('Go2.proto.template has no @GO2_MESH_DIR@ placeholder')
+    proto = proto.replace('@GO2_MESH_DIR@', mesh_dir)
+    with open(os.path.join(runtime_dir, 'Go2.proto'), 'w', encoding='utf-8') as f:
+        f.write(proto)
+    shutil.copy2(
+        os.path.join(pkg_share, 'worlds', 'go2_webots.wbt'),
+        os.path.join(runtime_dir, 'go2_webots.wbt'))
+    return urdf_path, os.path.join(runtime_dir, 'go2_webots.wbt')
+
+
+def launch_setup(context, *args, **kwargs):
+    pkg_description = context.launch_configurations['pkg_description'].strip()
+    controller = context.launch_configurations['controller'].strip()
+    webots_bin = context.launch_configurations['webots_bin'].strip()
+    mode = context.launch_configurations['mode'].strip()
+    gui = context.launch_configurations['gui'].strip().lower() in ('1', 'true', 'yes', 'on')
+    runtime_dir = context.launch_configurations['runtime_dir'].strip()
+
+    urdf_path, world_path = _prepare_runtime(pkg_description, runtime_dir)
+
+    driver_share = get_package_share_directory('webots_ros2_driver')
+    controller_entry = os.path.join(driver_share, 'scripts', 'webots-controller')
+    driver_prefix = get_package_prefix('webots_ros2_driver')
+    robot_control_yaml = os.path.join(
+        get_package_share_directory(pkg_description), 'config', 'robot_control.yaml')
+
+    webots_cmd = [
+        webots_bin,
+        '--batch',
+        f'--mode={mode}',
+        '--stdout',
+        '--stderr',
+    ]
+    if not gui:
+        webots_cmd.append('--no-rendering')
+    webots_cmd.append(world_path)
+    webots = ExecuteProcess(
+        cmd=webots_cmd,
+        cwd=runtime_dir,
+        output='screen',
+        additional_env={
+            'WEBOTS_HOME': os.path.dirname(os.path.realpath(webots_bin)),
+            'DISPLAY': os.environ.get('DISPLAY', ':0'),
+        },
+    )
+
+    # Local Linux Webots: use IPC (Webots and the external controller are on the
+    # same host). webots_ros2_driver's own helper assumes Windows Webots over TCP
+    # on WSL, so this launch invokes webots-controller directly with --protocol=ipc.
+    driver_cmd = [
+        controller_entry,
+        '--robot-name=go2',
+        '--protocol=ipc',
+        'ros2',
+        '--ros-args',
+        '-p', f'robot_description:={urdf_path}',
+        '-p', 'use_sim_time:=false',
+        '-p', 'set_robot_state_publisher:=false',
+        '--params-file', robot_control_yaml,
+    ]
+    driver = ExecuteProcess(
+        cmd=driver_cmd,
+        output='screen',
+        additional_env={'WEBOTS_HOME': driver_prefix},
+    )
+
+    def spawner(controller_name):
+        return Node(
+            package='controller_manager',
+            executable='spawner',
+            arguments=[
+                controller_name,
+                '--controller-manager', '/controller_manager',
+                '--controller-manager-timeout', '60',
+            ],
+            output='screen',
+        )
+
+    jsb = spawner('joint_state_broadcaster')
+    imu = spawner('imu_sensor_broadcaster')
+    selected = spawner(controller) if controller else None
+    actions = [webots, driver, TimerAction(period=3.0, actions=[jsb])]
+    actions.append(RegisterEventHandler(
+        event_handler=OnProcessExit(
+            target_action=jsb,
+            on_exit=[imu],
+        )))
+    if selected is not None:
+        actions.append(RegisterEventHandler(
+            event_handler=OnProcessExit(
+                target_action=imu,
+                on_exit=[selected],
+            )))
+    return actions
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'pkg_description', default_value='go2_description',
+            description='Robot description package with xacro/webots_control.xacro'),
+        DeclareLaunchArgument(
+            'controller', default_value='rl_quadruped_controller',
+            description='Controller to spawn after the broadcasters (empty = none)'),
+        DeclareLaunchArgument(
+            'gui', default_value='false',
+            description='Show the Webots GUI (true) or run --no-rendering (false, default)'),
+        DeclareLaunchArgument(
+            'mode', default_value='realtime',
+            description='Webots simulation mode: realtime | fast | pause'),
+        DeclareLaunchArgument(
+            'webots_bin', default_value=_default_webots_bin(),
+            description='Path to the local Webots executable'),
+        DeclareLaunchArgument(
+            'runtime_dir', default_value='/tmp/quadruped_webots_go2',
+            description='Single-instance directory for generated URDF/PROTO/world'),
+        OpaqueFunction(function=launch_setup),
+    ])

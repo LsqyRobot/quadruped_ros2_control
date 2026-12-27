@@ -32,7 +32,7 @@ Files copied without modification:
 - One fixed sensor/mount link `JT128` attached to `base_link`
 
 The URDF is plain model data: it has no `package.xml`, no xacro/ros2_control
-definitions, no Gazebo configuration, and **no MuJoCo MJCF**.
+definitions, no simulator configuration, and **no MuJoCo MJCF**.
 
 ## What official Unitree provides (checked 2026-12-26)
 
@@ -92,12 +92,16 @@ from `policy_models.<slot>.*` parameter overrides, and the launch command is unc
 2. **AS2 low-level uses `unitree_hg`**, not the `unitree_go` IDL used by the
    current Go2 `hardware_unitree_sdk2` (`LowCmd_` / `LowState_`). An AS2/AS2-W
    hardware interface (or adapter) with wheel motor indices/modes is required.
-3. **Controller is 12-DOF / position-action only.** AS2-W needs 16 joints and
-   mixed actions: 12 leg position targets plus 4 wheel **velocity** commands
-   (community AS2-W reference uses wheel `kp=0`, `kd=1`, `action_scale=8.0`;
-   verify against the actual training manifest). Current
-   `kProprioceptiveJointCount=12`, `joints`, `actions` and command handling must
-   be generalized.
+3. **Controller action/observation semantics are still quadruped position-only.**
+   Since v0.0.7 the RL controller's DOF count is config-driven (`joints` in
+   `robot_control.yaml`; manifest `num_of_dofs` must match), and the observation/
+   action/command buffers and shared fixed states are dynamically sized. However
+   every policy action is still interpreted as a joint position target. AS2-W
+   needs 16 joints and mixed actions: 12 leg position targets plus 4 wheel
+   **velocity** commands (community AS2-W reference uses wheel `kp=0`, `kd=1`,
+   `action_scale=8.0`; verify against the actual training manifest), plus wheel
+   speed/contact observation terms and per-joint-group command semantics. Those
+   parts still need to be added.
 4. **No xacro/ros2_control for AS2-W.** The Go2 xacro/hardware interfaces and
    `robot_control.yaml` need an AS2-W equivalent (16 joints, wheel interfaces,
    `robot_pkg`, default pose, gains, torque limits).

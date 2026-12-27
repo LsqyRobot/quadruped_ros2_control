@@ -1,0 +1,43 @@
+#VRML_SIM R2025a utf8
+# Simple Go2 arena for webots_quadruped_hardware. Generated/copied by the launch file
+# next to Go2.proto so the local EXTERNPROTO resolves.
+
+EXTERNPROTO "Go2.proto"
+
+WorldInfo {
+  basicTimeStep 2
+  title "Go2 Webots - ros2_control"
+}
+Viewpoint {
+  orientation 0.1 -0.97 -0.22 5.38
+  position 1.5 -1.5 1.0
+}
+Background {
+  skyColor [0.1 0.2 0.3]
+}
+DirectionalLight {
+  direction -0.5 -0.5 -1
+  intensity 2
+}
+DEF FLOOR Solid {
+  translation 0 0 -0.01
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.3 0.35 0.4
+        roughness 0.9
+      }
+      geometry Plane {
+        size 10 10
+      }
+    }
+  ]
+  boundingObject Plane {
+    size 10 10
+  }
+}
+Go2 {
+  name "go2"
+  controller "<extern>"
+  translation 0 0 0.35
+}

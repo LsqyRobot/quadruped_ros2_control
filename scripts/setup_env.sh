@@ -71,6 +71,8 @@ ${SUDO} apt-get install -y \
   ros-humble-controller-manager \
   ros-humble-joint-state-broadcaster \
   ros-humble-imu-sensor-broadcaster \
+  ros-humble-webots-ros2-control \
+  ros-humble-webots-ros2-driver \
   ros-humble-joint-state-publisher \
   ros-humble-joint-state-publisher-gui \
   ros-humble-robot-state-publisher \

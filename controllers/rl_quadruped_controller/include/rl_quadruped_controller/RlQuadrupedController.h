@@ -13,20 +13,19 @@
 
 #include <atomic>
 #include <chrono>
+#include <control_input_msgs/action/stand_up.hpp>
+#include <control_input_msgs/msg/inputs.hpp>
+#include <controller_interface/controller_interface.hpp>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <rclcpp_action/rclcpp_action.hpp>
+#include <std_msgs/msg/string.hpp>
 #include <string>
 #include <unordered_map>
 #include <vector>
-
-#include <control_input_msgs/action/stand_up.hpp>
-#include <control_input_msgs/msg/inputs.hpp>
-#include <controller_interface/controller_interface.hpp>
-#include <rclcpp_action/rclcpp_action.hpp>
-#include <std_msgs/msg/string.hpp>
 
 #include "controller_common/FSM/StateFixedDown.h"
 #include "controller_common/FSM/StatePassive.h"
@@ -91,11 +90,8 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     bool consumeStandupGoalPending();
     bool consumeStandupCancelRequest();
 
-    rclcpp_action::GoalResponse handleStandUpGoal(
-        const rclcpp_action::GoalUUID& uuid,
-        std::shared_ptr<const StandUpAction::Goal> goal);
-    rclcpp_action::CancelResponse handleStandUpCancel(
-        const std::shared_ptr<StandUpGoalHandle> goal_handle);
+    rclcpp_action::GoalResponse handleStandUpGoal(const rclcpp_action::GoalUUID& uuid, std::shared_ptr<const StandUpAction::Goal> goal);
+    rclcpp_action::CancelResponse handleStandUpCancel(const std::shared_ptr<StandUpGoalHandle> goal_handle);
     void handleStandUpAccepted(const std::shared_ptr<StandUpGoalHandle> goal_handle);
 
     CtrlComponent ctrl_component_;
@@ -110,10 +106,12 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     std::string imu_name_;
     std::vector<std::string> imu_interface_types_;
 
-    // FL FR RL RR; canonical robot joint order
-    std::vector<double> stand_pos_ = {0.0, 0.67, -1.3, 0.0, 0.67, -1.3, 0.0, 0.67, -1.3, 0.0, 0.67, -1.3};
-
-    std::vector<double> down_pos_ = {0.0, 1.3, -2.4, 0.0, 1.3, -2.4, 0.0, 1.3, -2.4, 0.0, 1.3, -2.4};
+    // Per-joint target poses are provided by robot_control.yaml and validated
+    // against `joints` (length is config-driven; no fixed 12-DOF default).
+    // stand_pos is also the fallback default pose for manifests without
+    // default_dof_pos; down_pos is needed only by the legacy FIXEDDOWN PD path.
+    std::vector<double> stand_pos_;
+    std::vector<double> down_pos_;
 
     double stand_kp_ = 80.0;
     double stand_kd_ = 3.5;

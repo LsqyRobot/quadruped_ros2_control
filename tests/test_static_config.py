@@ -23,6 +23,7 @@ GO2_DIR = REPO_ROOT / 'descriptions' / 'unitree' / 'go2_description'
 XACRO_FILE = GO2_DIR / 'xacro' / 'robot.xacro'
 CONTROL_YAML = GO2_DIR / 'config' / 'robot_control.yaml'
 HARDWARE_XML = REPO_ROOT / 'hardwares' / 'hardware_unitree_sdk2' / 'HardwareUnitree.xml'
+WEBOTS_HARDWARE_XML = REPO_ROOT / 'hardwares' / 'webots_quadruped_hardware' / 'webots_quadruped_hardware.xml'
 CONTROLLER_XML = REPO_ROOT / 'controllers' / 'unitree_guide_controller' / 'unitree_guide_controller.xml'
 
 # v0.0.2 default joint/leg order: FL, FR, RL, RR (config/xacro/controller
@@ -328,6 +329,31 @@ def test_plugin_descriptions():
     assert ctrl_class.attrib['name'] == 'unitree_guide_controller/UnitreeGuideController'
     assert ctrl_class.attrib['type'] == 'unitree_guide_controller::UnitreeGuideController'
     assert ctrl_class.attrib['base_class_type'] == 'controller_interface::ControllerInterface'
+
+    # Webots hardware plugin: same contract as the MuJoCo hardware, but loaded by
+    # webots_ros2_control's Ros2Control driver inside the Webots controller process.
+    webots_root = ET.parse(WEBOTS_HARDWARE_XML).getroot()
+    webots_class = child_by_tag(webots_root, 'class')
+    assert webots_class.attrib['name'] == 'webots_quadruped_hardware/WebotsGo2System'
+    assert webots_class.attrib['type'] == 'webots_quadruped_hardware::WebotsGo2System'
+    assert webots_class.attrib['base_class_type'] == 'webots_ros2_control::Ros2ControlSystemInterface'
+
+    webots_urdf = ET.fromstring(xacro.process_file(
+        str(XACRO_FILE), mappings={'WEBOTS': 'true'}).toxml())
+    webots_control = child_by_tag(webots_urdf, 'ros2_control')
+    assert webots_control.attrib['name'] == 'WebotsGo2System'
+    webots_hardware = child_by_tag(webots_control, 'hardware')
+    assert text_of(webots_hardware, 'plugin') == 'webots_quadruped_hardware/WebotsGo2System'
+    webots_plugins = children_by_tag(child_by_tag(webots_urdf, 'webots'), 'plugin')
+    assert [p.attrib.get('type') for p in webots_plugins] == ['webots_ros2_control::Ros2Control']
+    webots_joints = {j.attrib['name']: j for j in children_by_tag(webots_control, 'joint')}
+    assert list(webots_joints) == JOINT_ORDER
+    for name in JOINT_ORDER:
+        assert {i.attrib['name'] for i in children_by_tag(webots_joints[name], 'command_interface')} == set(COMMAND_TYPES)
+        assert {i.attrib['name'] for i in children_by_tag(webots_joints[name], 'state_interface')} == set(STATE_TYPES)
+    webots_sensors = children_by_tag(webots_control, 'sensor')
+    assert [s.attrib['name'] for s in webots_sensors] == ['imu_sensor']
+    assert [i.attrib['name'] for i in children_by_tag(webots_sensors[0], 'state_interface')] == IMU_INTERFACES
 
 
 # ---------------------------------------------------------------------------
