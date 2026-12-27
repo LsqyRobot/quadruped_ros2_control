@@ -1,5 +1,10 @@
 # 测试套件（v0.0.6：3 状态 FSM + StandUp Action）
 
+> **历史验证记录**：v0.0.1–v0.0.5 的整个 `docs/validation/` 目录已按用户要求从工作树
+> 移除，完整内容在 git 历史 `06b0906` 可取；下文出现的历史 `docs/validation/v0.0.x/`
+> 路径是历史引用。当前只保留 [docs/validation/v0.0.6/](../docs/validation/v0.0.6/README.md)。
+
+
 基于 pytest 的自动回归/功能测试，全部从仓库根目录通过 `scripts/run_tests.sh` 运行。
 共 **29 项**：17 项静态/契约 + 12 项 MuJoCo 4.2.0 实机集成（需 WSLg）。
 v0.0.3 保持 29 项不变，扩展了静态断言（500 Hz 对齐、RL 观测/推理描述、统一 launch、

@@ -10,7 +10,8 @@
 > `254a7bb` — **RL 控制器 3 状态 FSM + StandUp Action（无 FIXEDSTAND）**；其后追加
 > `AGENTS.md`（`ce920fe`）、**随机摔倒站立演示**（v0.0.6 视频/GIF + 生成/演示脚本；
 > 见 [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md) §6）与
-> **历史媒体清理**（旧 v0.0.1/v0.0.5 视频/截图移到 git 历史，当前工作树只留 v0.0.6 媒体）。
+> **历史验证资料清理**（v0.0.1–v0.0.5 整个 `docs/validation/` 目录与旧 `docs/images/` 截图移到
+> git 历史，当前工作树只留 v0.0.6；索引 `docs/validation/README.md`）。
 
 ## 0. 接手先读这些（按顺序）
 
@@ -26,11 +27,12 @@
 
 **不要照抄的历史材料**：
 
-- [docs/validation/v0.0.5/README.md](docs/validation/v0.0.5/README.md)（含旧 FIXEDSTAND、旧 rqt 一键宏、
-  旧 probe 的 `2→2→3` 流程）——已标注为历史，v0.0.6 已取代。
+- 旧 v0.0.5 的 4 状态（含 FIXEDSTAND）、旧 rqt 一键宏、旧 probe 的 `2→2→3` 流程，以及
+  v0.0.3 的旧 probe 流程：这些验证记录已按用户要求从工作树移除，完整原文只在 git 历史
+  `06b0906`（`git show 06b0906:docs/validation/v0.0.5/README.md` 等；索引见
+  [docs/validation/README.md](docs/validation/README.md)）；不要按旧记录理解当前设计。
 - `README.md` §0.7 之前关于 `FIXEDSTAND → RL`、`auto_stand_to_rl` 自动切 FSM 的描述属于旧设计。
-- [docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md) 的 RL probe 命令流程是旧 4 状态设计；
-  当前用 StandUp Action。
+- 当前进入 RL 用 StandUp Action（不是旧 `command 3`）。
 
 ## 1. 工程一句话
 
@@ -197,10 +199,13 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
 - **工作树只保留当前版本的验证视频/图**：当前是 `docs/validation/v0.0.6/`（rqt 截图、
   随机摔倒 MP4/GIF/contact sheet）与 `docs/state_machine/diagrams/`（当前 FSM 图）；
   另有功能/描述包资产（`.images/*` 机器人图、`descriptions/.../meshes` 纹理、模型图等）保留。
-- **不要提交历史版本的验证视频/截图**（v0.0.1 的 `docs/images/*`、v0.0.5 的录屏/截图已移除）。
-  需要时从 git 历史找回：`git show 06b0906:<path>`（06b0906 是清理前最后包含这些历史媒体的
-  提交；不要为此 revert 当前改动 / force push）。后续发版生成新验证媒体后，同样删除上一版
-  媒体并在验证记录写明 git 找回方法。
+- **不要保留历史版本的验证资料**：v0.0.1–v0.0.5 的整个 `docs/validation/v0.0.x/` 目录
+  （README/日志/JSON）与当时的截图/录屏、v0.0.1 的 `docs/images/*` 已全部移除；当前只保留
+  `docs/validation/v0.0.6/` 与 `docs/validation/README.md` 索引。
+  需要时从 git 历史找回：`git show 06b0906:<path>` / `git archive 06b0906 docs/validation`
+  （06b0906 是清理前最后完整包含历史验证内容的提交；不要为此 revert 当前改动 / force push）。
+  后续发版生成新版本验证资料后，同样删除上一版整个验证目录（含媒体）并在索引/验证记录写明
+  git 找回方法。
 - 原始抓帧/日志不入库（`.log`/`.typescript`/`build/` 被忽略）；视频/GIF/contact sheet 作为
   **当前版本**证据可以入库（注意 GitHub 单图建议 <10 MB；本次 GIF 约 6.6 MB）。
 
@@ -295,7 +300,8 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
   `DIAGRAM_OUT` 可指定输出目录；`Scene`/`card`/`note`/`arrow` 等 helper 的坐标是设计坐标，
   改文案后要重渲染检查是否溢出（之前出过 side note 文本溢出）。
 - 验证记录格式：`docs/validation/v0.0.x/README.md`（改动摘要、环境、测试计数、实测时序、
-  截图、已知问题）；`docs/validation/v0.0.5` 是历史记录，不要当当前设计。
+  截图、已知问题）；**当前只保留 `docs/validation/v0.0.6/`**；历史 v0.0.1–v0.0.5 整个目录
+  已移至 git 历史 `06b0906`（索引 `docs/validation/README.md`），不要当当前设计。
 - 改完检查：
   ```bash
   git diff --check
@@ -335,8 +341,9 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
 7. 更新 [todo.md](todo.md) 的已知问题（不要把新限制藏起来），必要时更新 `version.txt`。
 8. 给用户：**中文总结 + 改动文件/设计文档链接 + 实测证据 + 未解决项**；等用户确认后再
    push / 申请合并（PR 未确认前不要建）。`git diff --check`、link check 通过。
-9. 若需要看旧上下文：`git log --oneline main`、`version.txt`、`docs/validation/*`；不要用旧
-   验证记录里的 `FIXEDSTAND`/旧 rqt 宏/旧 `2→2→3` 作为现状。
+9. 若需要看旧上下文：`git log --oneline main`、`version.txt`、`docs/validation/v0.0.6/`；
+   历史验证记录/旧媒体仅在 git 历史 `06b0906`（`git show`/`git archive` 取），不要用其中的
+   `FIXEDSTAND`/旧 rqt 宏/旧 `2→2→3` 作为现状。
 
 ---
 

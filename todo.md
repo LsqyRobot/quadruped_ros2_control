@@ -6,9 +6,9 @@
   + StandUp Action** → [docs/state_machine/README.md](docs/state_machine/README.md)
 - v0.0.6 实测记录：[docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)
 - 当前 RL 架构/槽位/验证边界：[controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md)
-- 历史：v0.0.5 的 4 状态设计（含 FIXEDSTAND）与 rqt 宏记录在
-  [docs/validation/v0.0.5/README.md](docs/validation/v0.0.5/README.md)（v0.0.6 已取代；
-  2026-12-26 的问题记录保留在 git 历史 `0e21e83` / `todo.md` 旧版）。
+- 历史：v0.0.5 的 4 状态设计（含 FIXEDSTAND）、旧 rqt 宏与 v0.0.1–v0.0.5 整个验证目录已按
+  用户要求移至 git 历史 `06b0906`（v0.0.6 已取代；2026-12-26 的问题记录保留在 git 历史
+  `0e21e83` / `todo.md` 旧版；验证记录索引见 [docs/validation/README.md](docs/validation/README.md)）。
 - AS2-W 官方描述（v0.0.5 已导入）：[descriptions/unitree/as2w_description/README.md](descriptions/unitree/as2w_description/README.md)
 
 ## 已知问题 / 风险记录：v0.0.6（3 状态 FSM + StandUp Action，2026-12-27）
@@ -256,7 +256,7 @@ v0.0.4 新遗留 / 待下一轮：
 - [ ] **`/joint_states.name` 顺序**：仍由官方 broadcaster unordered_map 决定（v0.0.2 笔记保留）。
 - [ ] **统一测试入口未覆盖 RL**：RL pipeline/后端目前由 gtest + 手工 probe 验证，尚未加入 pytest
   自动门禁；`scripts/run_tests.sh` 仍为 guide 29 项 + 20 项 smoke。
-- 历史记录：[v0.0.1 验证](docs/validation/v0.0.1/README.md) · [v0.0.1 TODO 存档（36adc25）](https://github.com/LsqyRobot/quadruped_ros2_control/blob/36adc25/todo.md)
+- 历史记录：git 历史 `06b0906`（旧 `docs/validation/v0.0.1/` 等）· [v0.0.1 TODO 存档（36adc25）](https://github.com/LsqyRobot/quadruped_ros2_control/blob/36adc25/todo.md)
 - 说明：v0.0.1 已解决的事项（Humble 回移、MuJoCo 3.3.3 → 4.2.0 升级、依赖安装自动化、
   基础验收）不再重复；下面只列仍未完成、未验证或做得不够好的事项。
 

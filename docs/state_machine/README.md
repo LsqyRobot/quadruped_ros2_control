@@ -479,5 +479,5 @@ RL locomotion → Fall detected → Switched rl→passive → 0.6 s
 | stand_up 门限 / 默认姿态 | `descriptions/unitree/go2_description/config/onnx/stand_up/config.yaml` |
 | rqt 页 | `commands/rqt_rl_fsm_control/rqt_rl_fsm_control/fsm_control.py` |
 | v0.0.6 实测记录 | `docs/validation/v0.0.6/README.md` |
-| 旧设计（v0.0.5，有 FIXEDSTAND，历史） | `docs/validation/v0.0.5/README.md`（已注明被 v0.0.6 取代） |
+| 旧设计（v0.0.5，有 FIXEDSTAND，历史） | 旧验证记录已移至 git 历史 `06b0906`（当前工作树无 `docs/validation/v0.0.5/`）；不要按旧设计理解当前行为 |
 | 未解决问题 | `todo.md` |

@@ -7,6 +7,11 @@
 > RL 内部 `stand_up → locomotion` phase、StandUp Action、自动摔倒恢复、rqt/Action 时序，以及可编辑的
 > `.excalidraw` 源文件（[diagrams/](docs/state_machine/diagrams/)）。
 
+> **历史验证记录**：v0.0.1–v0.0.5 的整个 `docs/validation/` 目录（README、日志、JSON、旧截图、
+> 录屏）已按用户要求从工作树移除；下文历史章节里的 `docs/validation/v0.0.x/...` 是历史路径引用。
+> 完整内容与旧媒体仍可从 git 提交 `06b0906` 找回（见 [docs/validation/README.md](docs/validation/README.md)）；
+> 工作树只保留当前 **v0.0.6** 验证资料。
+
 > **日志约定（v0.0.4 起）**：生成的 `.log` / `.typescript` 原始日志不再入库（已加入 `.gitignore`）；`docs/validation/` 只保留 README、JSON、stats/measurements 等摘要。历史记录中以代码字体出现的 `.log` 文件名是当时的原始日志名，对应文件已移除；运行脚本可在本地 `build/` 重新生成。
 
 ## 演示：随机摔倒 → StandUp Action 站起（v0.0.6）
@@ -75,7 +80,7 @@
 > **v0.0.3 状态（2026-12-26，追加）**：pytest **29 passed**（约 4 分钟）与 smoke
 > **20 / 20 PASS**（34.7 s，IMU 501.3 Hz、/joint_states 505.8 Hz）；
 > RL 流水线实测 updates=500.0 Hz、sampled/inference≈50 Hz；`rl_inference` gtest 4/4、
-> observation pipeline gtest 5/5。详见 [docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)。
+> observation pipeline gtest 5/5。详见 `docs/validation/v0.0.3/README.md`。
 
 > **v0.0.2 状态（2026-12-26，含 executor / joint-order 追加；历史基线）**：`bash scripts/run_tests.sh` **29 passed**；
 > `bash scripts/verify_mujoco_sim.sh` **20 / 20 PASS**；`bash scripts/conan_verify.sh` **PASS**。
@@ -87,7 +92,7 @@
 > OCS2 / RL / Gazebo / 其他机型 / 真实 Go2 未适配、未验收。
 > 已知边界（TROTTING 大步/长时输入偶发失稳、启动瞬态、Conan 适用范围）见下文与
 > [todo.md](todo.md)；版本摘要见 [version.txt](version.txt)。
-> 详细实测见 [`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)，
+> 详细实测见 `docs/validation/v0.0.2/README.md`，
 > Conan 专项说明见 [`conan/README.md`](conan/README.md)。
 
 > v0.0.1 的历史截图已从工作树移除（仓库只保留当前版本的验证视频/图）；
@@ -97,7 +102,7 @@
 ## 0. v0.0.3 本轮迭代（单命令启动 / RL 观测与推理抽象 / 500 Hz 统一）
 
 基线：`main@5b95fd5`（v0.0.2 已合并）；分支 `v0.0.3`；完整实测见
-[`docs/validation/v0.0.3/`](docs/validation/v0.0.3/README.md)。
+`docs/validation/v0.0.3/README.md`。
 
 ### 0.1 一条命令启动 MuJoCo + 控制器（当前验证：guide / RL；OCS2 可选）
 
@@ -199,7 +204,7 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   `inference_model: ""` 时会自动选同 stem 的 `.onnx`/`.mnn`；三后端对同一输入的
   数值等价（max diff：ONNX 9.7e-7、MNN 2.5e-6 vs Torch），ONNX/MNN 的 RL probe 也已实跑
   （500 Hz updates、≈50 Hz 推理、300 次无错误）。详见
-  [docs/validation/v0.0.3/rl_backends/README.md](docs/validation/v0.0.3/rl_backends/README.md)。
+  `docs/validation/v0.0.3/rl_backends/README.md`。
   `inference_model` 仍可显式覆盖模型文件。
 - 依赖位置（本机）：`~/quadruped_deps/{libtorch,onnxruntime,mnn}`，可选
   `source ~/quadruped_deps/inference_env.sh`；CMake 自动发现（`QUADRUPED_DEPS_ROOT`）。
@@ -248,7 +253,7 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
     的完整验收未做。
   - 单命令 launch 用 **固定 `sim_startup_delay:=3.0` 秒**（无就绪探针），冷启动较慢的机器可
     调大；`start_sim:=false` 时由调用方保证仿真器已就绪。
-- 详细证据：[docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)。
+- 详细证据：`docs/validation/v0.0.3/README.md`。
 
 ### 0.6 v0.0.4：RL 控制器 FSM 槽位式多策略加载与 `joint_order` 重构
 
@@ -464,9 +469,9 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   整栈 **80.68% vs 80.83%**（占单核，n=24，差异在 ±1–2 pp 噪声内）。
   主要 CPU 在 1000 Hz 更新线程、`unitree_mujoco`（约 32% 单核）和
   `robot_state_publisher`（约 8% 单核），不随 executor 改变。
-- 1 s 采样日志与统计：[`docs/validation/v0.0.2/executor_cpu/`](docs/validation/v0.0.2/executor_cpu/)；
+- 1 s 采样日志与统计：`docs/validation/v0.0.2/executor_cpu/`；
   方法、逐 trial/线程数/解释见
-  [`executor_cpu_comparison.md`](docs/validation/v0.0.2/executor_cpu_comparison.md)。
+  `docs/validation/v0.0.2/executor_cpu_comparison.md`。
   复跑：`bash scripts/run_executor_cpu_benchmark.sh --runs 3`；对运行中的栈也可用
   `python3 scripts/cpu_monitor.py --duration 30` 输出同样的 1 行/秒统计。
 
@@ -495,7 +500,7 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   顺序不保证**（值按 name 对应正确）；这不是本仓库可配置的。若需要 `/joint_states`
   也严格有序，需替换 broadcaster 或增加排序转发层（未在本次加入）。controller
   实际收到的 state/command 接口顺序已被日志和 pytest 验证为 FL, FR, RL, RR。
-- 验证：完整 29 项 pytest、20 项 smoke 均在新顺序下通过（[validation](docs/validation/v0.0.2/README.md)、
+- 验证：完整 29 项 pytest、20 项 smoke 均在新顺序下通过（`docs/validation/v0.0.2/README.md`、
   `pytest.log`）。
 - **未改的旧序遗留**：`descriptions/unitree/go2_description/urdf/robot.urdf`
   （OCS2 的旧静态 URDF）、`xacro/gazebo.xacro`、`config/gazebo.yaml` 等未验收
@@ -720,7 +725,7 @@ v0.0.3 起上面的 launch 默认也启动 MuJoCo；共享 bringup 实际执行
 
 ## 5. 自动测试与验收
 
-> §5 为 v0.0.3 最终回归（29 项 pytest / 20 项 smoke，500 Hz；v0.0.3 追加验证见 §0.5 与 [docs/validation/v0.0.3/README.md](docs/validation/v0.0.3/README.md)）；v0.0.2 历史见 [docs/validation/v0.0.2/README.md](docs/validation/v0.0.2/README.md)。
+> §5 为 v0.0.3 最终回归（29 项 pytest / 20 项 smoke，500 Hz；v0.0.3 追加验证见 §0.5 与 `docs/validation/v0.0.3/README.md`）；v0.0.2 历史见 `docs/validation/v0.0.2/README.md`。
 
 ### 5.1 完整 pytest 套件（新增）
 
@@ -788,8 +793,8 @@ bash scripts/verify_mujoco_sim.sh
 
 - 最终全量运行：**29 passed, 1 warning**（256.25 s，约 4 分 16 秒）；warning 来自 ROS2 xacro
   自身（Python 3.11 私有变量提示），不影响测试。原始输出、逐次运动测量与各会话
-  日志见 [`docs/validation/v0.0.3/`](docs/validation/v0.0.3/README.md)（v0.0.2 归档在
-  [`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)）。
+  日志见 `docs/validation/v0.0.3/README.md`（v0.0.2 归档在
+  `docs/validation/v0.0.2/README.md`）。
 - **TROTTING 稳定性**：完整套件多次运行中，较大/较长输入（如 `lx=±0.45 × 2.0 s`、
   `rx=±0.45 × 2.0 s`）曾导致偶发倒地；同一输入不同运行结果不一致。当前测试改用
   上面较小的安全包络，并在每个方向间重启，仅证明该包络下功能正确。根因/调参、
@@ -800,7 +805,7 @@ bash scripts/verify_mujoco_sim.sh
   断言（改为打印后 `_Exit`）。
 - **executor / CPU**：默认改为 SingleThreadedExecutor 后 29 项测试通过；A/B 对比
   显示 CPU 基本持平，收益是线程数 45→22（v0.0.2 的 1000 Hz 基线；500 Hz 下未重跑）；
-  详见 §1.3、§5.5 与 [`executor_cpu_comparison.md`](docs/validation/v0.0.2/executor_cpu_comparison.md)。
+  详见 §1.3、§5.5 与 `docs/validation/v0.0.2/executor_cpu_comparison.md`。
 - **关节顺序**：默认统一为 FL, FR, RL, RR；已同步 xacro、`ros2_control`、guide 参数、
   foot_force、控制器内部（含 Estimator 协方差块、WaveGenerator bias）与硬件名称映射；
   完整 29 项通过。`/joint_states.name` 顺序限制见 §1.4。
@@ -829,7 +834,7 @@ python3 scripts/cpu_monitor.py --duration 30
 - 结论：**single 线程数 45→22，但 CPU 基本持平**（stand stack 76.96% vs 75.43%，
   trot 80.68% vs 80.83%，占单核；n=24；差异在 ±1–2 pp 噪声内）。1000 Hz
   controller_manager 更新线程和 sim/rsp 才是 CPU 大头，executor 只处理轻量回调。
-- 完整表格、逐 trial 数据与解释：[`docs/validation/v0.0.2/executor_cpu_comparison.md`](docs/validation/v0.0.2/executor_cpu_comparison.md)；
+- 完整表格、逐 trial 数据与解释：`docs/validation/v0.0.2/executor_cpu_comparison.md`；
   原始日志：`docs/validation/v0.0.2/executor_cpu/`；复跑见脚本顶部注释。
 - 若要显著降低 CPU，下一步应评估 `controller_manager.update_rate`（1000 Hz）、
   `robot_state_publisher` 发布频率与仿真端渲染设置；本次没有擅自改动这些控制参数。
@@ -848,7 +853,7 @@ python3 scripts/cpu_monitor.py --duration 30
 - 4.2.0 `unitree_mujoco` 实测：WSLg 窗口 1706×960 可见；lowstate 探针 12 s 收到
   10664 条（约 889 Hz）；foot_force/IMU 正常；E2E 配合 v0.0.1 控制栈，
   FIXEDSTAND z=0.386 m、2.5 s 前进 +0.284 m、无 sim warning/error。
-- 模型兼容对比与详细数字见 [`docs/validation/v0.0.2/README.md`](docs/validation/v0.0.2/README.md)。
+- 模型兼容对比与详细数字见 `docs/validation/v0.0.2/README.md`。
 
 ## 7. 目录与脚本
 
@@ -887,9 +892,7 @@ scripts/
   patches/unitree_mujoco_bridge_rate.patch    v0.0.3 LowState/IMU bridge rate 配置补丁
 tests/                                  pytest：17 静态/契约 + 12 MuJoCo 集成；RL observation gtest
 conan/                                  Conan 2 recipes / consumer / lock / profile / evidence / README
-docs/validation/v0.0.1/                 历史验收（MuJoCo 3.3.3）
-docs/validation/v0.0.2/                 v0.0.2 验收摘要、pytest/verify/Conan 日志、测量
-docs/validation/v0.0.3/                 v0.0.3 验收：单命令 launch、RL pipeline、500 Hz、gtest 日志
+docs/validation/README.md              验证记录索引；当前 v0.0.6/；历史 v0.0.1–v0.0.5 在 git 06b0906
 ```
 
 `source scripts/env.sh` 支持 bash 与 zsh：设置 ROS2 + 工作区 + FastDDS、`DISPLAY`
@@ -1014,4 +1017,4 @@ broadcaster；本次未做。详见 §1.4。
 · **自动验收**：pytest **29/29 PASS** · smoke **20/20 PASS** · Conan verify **PASS**
 · **Executor A/B**：single 线程 45→22，CPU 与 multi 基本持平（见 §1.3）
 · **默认关节顺序**：**FL, FR, RL, RR**（xacro / ros2_control / guide / 内部一致；见 §1.4）
-· **验收详情**：[`docs/validation/v0.0.2/`](docs/validation/v0.0.2/README.md)
+· **验收详情**：`docs/validation/v0.0.2/README.md`

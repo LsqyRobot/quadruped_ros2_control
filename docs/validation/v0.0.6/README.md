@@ -7,8 +7,9 @@
 - 当前状态机与图：[docs/state_machine/README.md](../../state_machine/README.md)
 - 与 v0.0.5 的差异：**FIXEDSTAND 已从 RL 控制器删除**；`RL` 改为复合状态（内部
   `stand_up → locomotion` phase）；模型站立通过 **StandUp Action** 调用；rqt 页改为 Action 版。
-  旧 v0.0.5 记录（4 状态、旧一键宏、旧视频）为历史，见
-  [docs/validation/v0.0.5/README.md](../v0.0.5/README.md)。
+- 历史版本说明：旧 v0.0.1–v0.0.5 的验证目录（包括 v0.0.5 的 4 状态/旧一键宏/旧视频）已按
+  用户要求移到 git 历史（完整内容见提交 `06b0906`；索引与取回方法见
+  [docs/validation/README.md](../README.md)）。当前工作树只保留本 v0.0.6 记录。
 
 ## 变更内容
 

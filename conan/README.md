@@ -1,5 +1,11 @@
 # Conan 2 for v0.0.2 external native dependencies (MuJoCo 4.2.0 + unitree_sdk2)
 
+> **历史验证记录**：下文引用的 `docs/validation/v0.0.2/...` 等历史验证目录已从工作树移除
+> （按用户要求，只保留当前 v0.0.6）；完整内容仍在 git 历史 `06b0906` 中，可用
+> `git show 06b0906:docs/validation/v0.0.2/...` 查看。索引见
+> [docs/validation/README.md](../docs/validation/README.md)。
+
+
 
 > **v0.0.4 归档清理**：`conan/evidence/*.log` 已从 git 移除并被 `.gitignore` 忽略；保留的 `*.txt` / snapshot 及本 README 作为摘要证据，日志文件名仅作历史引用。
 

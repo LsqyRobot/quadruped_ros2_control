@@ -50,10 +50,12 @@ v0.0.6 本轮新增
   **根 README 顶部嵌入 GIF 预览 + MP4 链接**，state_machine §8.1 / validation §6 记录方法、
   表格与限制。注意：是 keyframe 姿态注入，不是物理推倒；MuJoCo hinge 实际角 = qpos − ref，
   不能用 joint `ref` 设置初始角（已踩坑，最终用 keyframe qpos + GUI `Load key`）。
-- **历史媒体清理**：按用户要求，工作树不保留历史版本的视频/图片：删除 `docs/images/` 下
-  v0.0.1 的 4 张截图和 `docs/validation/v0.0.5/` 的演示 mp4、contact sheet、rqt 截图；
-  这些文件可从清理前最后包含它们的 git 提交 `06b0906` 找回（文档里写明 `git show` 方法）。
-  保留当前 v0.0.6 验证媒体、当前状态机 Excalidraw/PNG 与 `.images`/模型纹理等功能资产。
+- **历史验证资料清理**：按用户要求，工作树只保留当前 v0.0.6 验证资料：删除 `docs/images/`
+  下 v0.0.1 的 4 张截图；删除 `docs/validation/v0.0.1`、`v0.0.2`、`v0.0.3`、`v0.0.5`
+  整个目录（README、日志、JSON、旧截图、录屏）；新增 `docs/validation/README.md` 索引。
+  清理前最后完整提交 `06b0906`；历史验证记录可在 git 历史找回（`git show 06b0906:...` /
+  `git archive 06b0906 docs/validation | tar -x -C /tmp`）。保留当前 v0.0.6 验证记录/媒体、
+  当前 Excalidraw/PNG 与 `.images`/模型纹理等功能资产。
 - **状态机文档 + Excalidraw 图 v0.0.6 重绘**：`docs/state_machine/README.md`（3 状态、
   command 表、Action 路径/门限、摔倒恢复、时序、已知问题、重绘说明）+ 3 张新图
   `go2_rl_fsm_overview` / `go2_rl_standup_entry` / `go2_rl_standup_action`

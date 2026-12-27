@@ -25,10 +25,9 @@ Unitree Go2 的 RL 控制器插件（`rl_quadruped_controller/LeggedGymControlle
 > 本文下面只保留实现与运行细节；两边如有冲突，以代码 + 该状态机文档为准并同步修正。
 >
 > v0.0.3 的 500 Hz 本体观测队列、50 Hz sampler/inference、100 帧队列与纯虚后端抽象保留；
-> 详见 [`docs/validation/v0.0.3`](../../docs/validation/v0.0.3/README.md) 与
-> [`libraries/rl_inference`](../../libraries/rl_inference/README.md)。
-> v0.0.5 的 4 状态（含 FIXEDSTAND）设计已被 v0.0.6 取代；历史实测见
-> [`docs/validation/v0.0.5`](../../docs/validation/v0.0.5/README.md)。
+> 详见 [`libraries/rl_inference`](../../libraries/rl_inference/README.md)。
+> v0.0.5 的 4 状态（含 FIXEDSTAND）设计已被 v0.0.6 取代；旧 v0.0.3 / v0.0.5 验证记录已从
+> 工作树移除，完整内容可从 git 历史 `06b0906` 找回（不要按旧记录理解当前设计）。
 
 ## 目录结构（头文件全部在 include/）
 
@@ -374,7 +373,8 @@ from RL locomotion 先 0.6 s damping；cancel 回 PASSIVE 并返回 canceled；�
 通过；rqt 点击 StandUp 按钮实机成功；随机摔倒姿态演示 3/3（公开视频）+ 8 个补充 keyframe
 样本全部成功（11/11，默认门限）。完整记录：
 [`docs/validation/v0.0.6/README.md`](../../docs/validation/v0.0.6/README.md)。
-v0.0.5 演示录屏（旧 4 状态设计，历史）已从工作树移除；需要时用
+v0.0.5 的整份验证记录与演示录屏（旧 4 状态设计，历史）已从工作树移除；需要时用
+`git show 06b0906:docs/validation/v0.0.5/README.md` 或
 `git show 06b0906:docs/validation/v0.0.5/go2_getup_standup_demo.mp4` 从 git 历史找回。
 
 未验收/限制（v0.0.6）：`down` 仍为旧 PD；随机 keyframe 姿态演示 11/11 成功，但真实随机
