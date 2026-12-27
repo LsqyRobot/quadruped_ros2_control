@@ -117,7 +117,7 @@ python3 scripts/cpu_monitor.py --duration 30
   + ros2_control + 配置）、`hardware_unitree_sdk2/HardwareUnitreeG1`（`unitree_hg` LowCmd/
   LowState，29 关节 + IMU）、RL 控制器 `passive_only: true`（无策略、仅 PASSIVE，忽略
   `/control_input` 与 StandUp）与 `scripts/run_g1_passive.sh`；Build **12 packages**。
-- 静态 pytest **19 passed**（新增 `test_g1_passive_description_contract` + plugin 双类检查；v0.0.8 后续加 `test_unified_control_input_contract`）；
+- 静态 pytest **20 passed**（新增 `test_g1_passive_description_contract` + plugin 双类检查；v0.0.8 后续加 `test_unified_control_input_contract`、`test_ps5_control_contract`）；
   gtest 仍为 45 tests / 38 cases（未改 RL 观测/推理代码）；静态无 G1 运行态单测。
 - G1 passive smoke（MuJoCo `-r g1` + `eth4`，2026-12-27）：3 控制器 active、
   `fsm_state=passive`、`/joint_states` 29 个关节有非零位置、IMU 四元数/角速度/加速度有效；
@@ -142,7 +142,7 @@ python3 scripts/cpu_monitor.py --duration 30
   500 Hz / 50 Hz / 300 次推理；前进 **vx=0.5 m/s、6 s** 时 `rt/sportmodestate` base x
   -0.03 → +1.29 m（约 0.22 m/s），z 0.385–0.394 m，无跌倒/无 inference error。
   `vx=0.15` 时几乎不动（~1 cm/6 s），probe 前进命令由 0.15 改为 0.5。
-- 测试：静态 19 passed、gtest 45 tests / 38 cases（`LoadsWalkNaturalDefaults` 覆盖新 manifest；
+- 测试：静态 20 passed、gtest 45 tests / 38 cases（`LoadsWalkNaturalDefaults` 覆盖新 manifest；
   `LoadsHimlocoWithEveryCompiledBackend` 仍保留 himloco 作 legacy 后端测试）。
 - 未验收：真机、Webots、长时稳定性、横向/转向闭环（本轮只测前向 0.5）；`himloco` 资产未删除，
   保留作 legacy/fallback。详见
@@ -160,18 +160,32 @@ python3 scripts/cpu_monitor.py --duration 30
   unitree_joystick、rl_pipeline_probe、random_pose_standup_demo、verify_mujoco_sim、tests/harness；
   guide TROTTING/BALANCETEST/FREESTAND/SWINGTEST 与 OCS2 TargetManager 改用标准轴；集成测试
   参数改为 vx/vy/vz/rz（+左/CCW 为正）。
-- 验证：静态 **19 passed**（新增 `test_unified_control_input_contract`）；gtest 45 tests /
+- 验证：静态 **20 passed**（新增 `test_unified_control_input_contract`、`test_ps5_control_contract`）；gtest 45 tests /
   38 cases；`run_rl_pipeline_probe.sh`（`vx=0.5`, 6 s）base x -0.03→+1.29 m、z 0.385–0.394 m、
-  无跌倒；guide 集成 11/11 + keyboard 1/1 通过（全量 pytest 31 项分项全部通过）。
+  无跌倒；guide 集成 11/11 + keyboard 1/1 通过（全量 pytest 32 项分项全部通过）。
 - 未做：timestamp 目前只携带/锁存，无 stale timeout/乱序过滤；rqt GUI 本轮未点击；OCS2 未运行。
   详见 [../commands/README.md](../commands/README.md) 与 [todo.md](../todo.md) §11。
 
+## 3.6 v0.0.8 追加：PS5 DualSense 手柄 → Go2 RL
+
+- 检测：Windows 有 DualSense Wireless Controller（USB VID_054C/PID_0CE6，HID gamepad 接口）；
+  WSL2 `/dev/input` 为空且无 usbipd，因此新增 Windows 纯 ctypes HID 桥
+  `scripts/ps5_bridge_windows.py`（读 DualSense report 0x01，UDP 发到 WSL 的 39876 端口）+
+  WSL rclpy 节点 `scripts/tools/ps5_control_node.py`（`scripts/run_ps5_control.sh`）。
+  映射：左摇杆 vx/vy、右摇杆 X=rz（标准 body 帧，deadzone 0.25，最大 0.60/0.40/0.60）；
+  **L2+Cross(X)=StandUp Action**；L2+O=PASSIVE (command1)；L2+Square=FIXEDDOWN (command2)；
+  L2+Triangle=cancel StandUp；UDP 0.35 s 超时/松杆清零 twist。详见 [../docs/ps5_control.md](../docs/ps5_control.md)。
+- 验证：Windows HID 打开/空闲读取 + UDP 到 WSL node 实连通过；MuJoCo RL 栈上用同格式 UDP
+  合成按键：L2+X → StandUp success → RL locomotion；ly=1（vx=0.6）4 s dx≈1.09 m，z≈0.406；
+  L2+O → PASSIVE。物理按键 L2+X 未由自动测试实际按压（桥会打印 `buttons=L2,Cross(X)` 供确认）；
+  蓝牙/真机/其它按键未测。静态 20 / pytest 32（新增 `test_ps5_control_contract`）。
+
 ## 4. 维护约定
 
-- 改 FSM/Action/模型/硬件接口后：先跑静态 19 → 至少 build + 相关 probe/集成；再更新
+- 改 FSM/Action/模型/硬件接口后：先跑静态 20 → 至少 build + 相关 probe/集成；再更新
   [state_machine/README.md](state_machine/README.md)、[../hardwares/README.md](../hardwares/README.md)
   （若接口变化）、验证记录与 [../todo.md](../todo.md)。
 - 验证记录只保留当前版本：`docs/validation/v0.0.x/`；旧版本在 git 历史中，不要留在工作树。
 - 新增测试/断言时同步 [tests/README.md](../tests/README.md) 与基线计数；当前基线：
   12 packages（v0.0.6 为 10，v0.0.7 新增 Webots，v0.0.8 新增 G1 description）/ 45 colcon /
-  38 gtest / 静态 19 / pytest 31 items。
+  38 gtest / 静态 20 / pytest 32 items。

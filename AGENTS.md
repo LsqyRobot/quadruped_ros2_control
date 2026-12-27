@@ -9,7 +9,7 @@
 > `walk_natural`（`rl` 槽，225 维/5 帧 term-major 观测，per-leg FL,FR,RL,RR 关节顺序，
 > `action_scale=0.25`，kp=25/kd=0.5；见
 > [walk_natural README](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)）。
-> 其余限制见 [todo.md](todo.md) §4/§8/§9/§10/§11。
+> 其余限制见 [todo.md](todo.md) §4/§8/§9/§10/§11/§12。
 > 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支 **`main`**。
 > 行为以代码 + [docs/state_machine/README.md](docs/state_machine/README.md) 为准。
@@ -117,8 +117,8 @@ cd /home/lsqy_robot/quadruped_ros2_control
 source scripts/env.sh          # ROS2 Humble + workspace + FastDDS + Conan runtime（必须）
 
 bash scripts/build.sh          # 12 个包（含 rqt、webots_quadruped_hardware、g1_description）
-bash scripts/run_tests.sh -m "not integration"   # 快速静态/契约 19 项（~2 s）
-bash scripts/run_tests.sh                       # 完整 pytest 31 项；需要 WSLg；会自启停 sim/ctrl
+bash scripts/run_tests.sh -m "not integration"   # 快速静态/契约 20 项（~2 s）
+bash scripts/run_tests.sh                       # 完整 pytest 32 项；需要 WSLg；会自启停 sim/ctrl
 colcon test --packages-select rl_inference rl_quadruped_controller --event-handlers console_direct+
 colcon test-result --verbose                    # 当前 45 tests / 38 gtest cases
 bash scripts/run_rl_pipeline_probe.sh           # domain 43；build/rl_pipeline_probe/
@@ -148,16 +148,16 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 - `scripts/build.sh` 用 `--symlink-install`，12 包包含 `rqt_rl_fsm_control`、
   `webots_quadruped_hardware` 与 `g1_description`，不要漏（Webots ROS 包由 `setup_env.sh` apt
   安装；Webots 本体需单独安装 R2025a）。
-- 修改 FSM 的最低验证：build + 静态 19 + colcon 45 + probe + Action from FIXEDDOWN/PASSIVE/
+- 修改 FSM 的最低验证：build + 静态 20 + colcon 45 + probe + Action from FIXEDDOWN/PASSIVE/
   RL locomotion + cancel + 强制摔倒阈值循环；涉及 rqt 时实机点一次并保存当前版本截图；
   涉及随机演示时跑 `run_random_pose_demo.sh`。
-- 全量 pytest 31 项（19 静态 + 12 MuJoCo 集成）v0.0.8 本轮已全部分项通过：静态 19；guide
+- 全量 pytest 32 项（20 静态 + 12 MuJoCo 集成）v0.0.8 本轮已全部分项通过：静态 20；guide
   `tests/test_mujoco_e2e.py` 11/11；keyboard 1/1。改 guide/common 时仍必须重跑全量。
 - 当前基线：12 packages（v0.0.6 验证时 10，v0.0.7 新增 Webots package，v0.0.8 新增
   `g1_description`）/ 45 colcon tests / 38 gtest cases（model_manager 8、observation 6、
-  policy_state 4、rl_inference 20）/ 静态 19 / pytest 31 items。v0.0.7 的 Webots 有
+  policy_state 4、rl_inference 20）/ 静态 20 / pytest 32 items。v0.0.7 的 Webots 有
   `scripts/run_webots_smoke.sh`（headless + RL StandUp → locomotion，手工运行，非 pytest/CI
-  门禁）；静态 19 已含 Webots/G1 契约与统一 `/control_input` 契约。
+  门禁）；静态 20 已含 Webots/G1/统一控制输入/PS5 契约。
 
 ### WSL / 本机小贴士
 
@@ -218,6 +218,8 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `descriptions/unitree/g1_description/` | G1 29-DoF 人形 xacro/URDF+网格、passive-only `robot_control.yaml`（`passive_only: true`）；README 有 eth4 说明与限制 |
 | `hardwares/hardware_unitree_sdk2/{include/.../HardwareUnitreeG1.h,src/HardwareUnitreeG1.cpp}` | G1 `HardwareUnitreeG1`：`unitree_hg` 29 关节+IMU、PASSIVE 默认 kd=1、CRC、按名映射 |
 | `scripts/run_g1_passive.sh` | G1 passive 一键启动（自动选 default-route 网卡并导出 `G1_DDS_INTERFACE`） |
+| `scripts/ps5_bridge_windows.py` · `scripts/run_ps5_bridge_windows.cmd` | Windows 侧 PS5 DualSense HID → UDP 桥（纯 ctypes，无第三方包） |
+| `scripts/tools/ps5_control_node.py` · `scripts/run_ps5_control.sh` | WSL 侧 UDP → 统一 `/control_input` + StandUp Action；L2+X 站立；`docs/ps5_control.md` |
 | `commands/README.md` | 输入/状态话题总览；`commands/control_input_msgs/` = `msg/Inputs.msg` + `action/StandUp.action` |
 | `docs/README.md` | 分类文档总索引；`docs/{quickstart,architecture,build_test,troubleshooting,webots}.md` 为对应主题详情 |
 | `commands/rqt_rl_fsm_control/` | rqt Action 页面（Python 插件：`rqt_rl_fsm_control/fsm_control.py`） |
@@ -262,6 +264,13 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   `Resolved joint names ... JointPositionAction` 是 per-leg）。`stand_up` 仍是 type-major。
   `run_rl_pipeline_probe.sh` 前进命令已改为 `vx=0.5`（`vx=0.15` 几乎不动）；实测 0.5 命令下
   base 约 0.22 m/s、6 s 前进 ~1.3 m。`himloco` 资产保留为 legacy/后端测试，不再默认加载。
+- **PS5 DualSense 手柄（v0.0.8）**：Windows 有 DualSense（USB VID_054C/PID_0CE6）；WSL2 无
+  `/dev/input`、无 usbipd，因此用 `scripts/ps5_bridge_windows.py`（Windows 纯 ctypes HID report
+  0x01）→ UDP 39876 → `scripts/tools/ps5_control_node.py`（WSL rclpy；`scripts/run_ps5_control.sh`）。
+  **L2+Cross(X)=StandUp Action**；L2+Circle=PASSIVE (command1)；L2+Square=FIXEDDOWN (command2)；
+  L2+Triangle=cancel StandUp；左摇杆 vx/vy、右摇杆 X=rz（标准 body 帧；deadzone 0.25；UDP 超时
+  0.35 s 零 twist）。详见 [docs/ps5_control.md](docs/ps5_control.md)。未实测物理按键（bridge
+  空闲 HID + 合成 UDP 全流程已测）、未测蓝牙/USB 外其它模式。
 - **统一 `/control_input`（v0.0.8）**：`Inputs.msg = std_msgs/Header header + uint8 command +
   geometry_msgs/Twist twist`。标准 body frame：linear.x=vx 前后（+前进）、linear.y=vy 左右
   （+左）、linear.z=vz 上（guide debug/OCS2；RL 忽略）、angular.x/y=roll/pitch（仅 guide
@@ -301,7 +310,7 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   限制）；历史版本资料只在 git 历史，不在工作树。
 - 改完检查：`git diff --check`、`python3 /tmp/check_all_md_links.py`（若在）、静态测试。
 - 当前基线：12 packages（v0.0.6 为 10，v0.0.7 加 Webots，v0.0.8 加 G1 description）/ 45 colcon /
-  38 gtest / 静态 19 / pytest 31 items。
+  38 gtest / 静态 20 / pytest 32 items。
 - **G1**：改 `g1_description`、`HardwareUnitreeG1`、`passive_only` 或 `run_g1_passive.sh` 时，同步
   [g1_description README](descriptions/unitree/g1_description/README.md)、
   [docs/quickstart.md](docs/quickstart.md) §9、[docs/architecture.md](docs/architecture.md)、

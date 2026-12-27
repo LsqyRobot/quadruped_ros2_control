@@ -246,7 +246,7 @@
 - [x] **部署**：用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`（`go2_walk_natural_final.pt` /
   `exported/policy.pt`）→ `config/onnx/walk_natural/walk_natural.onnx` + `pytorch/.../walk_natural.pt`
   + `config.yaml`；`robot_control.yaml` 的 `rl.folder` 改为 `walk_natural`，`stand=stand_up` 不变。
-  静态 19 / gtest 45 / 38 通过；MuJoCo probe（vx=0.5，6 s）base x -0.03→+1.29 m（~0.22 m/s）、
+  静态 20 / gtest 45 / 38 通过；MuJoCo probe（vx=0.5，6 s）base x -0.03→+1.29 m（~0.22 m/s）、
   z 0.385–0.394 m、无跌倒；详见 `descriptions/unitree/go2_description/config/onnx/walk_natural/README.md`。
 - [ ] **真机/Webots/长时**：本轮只验证 MuJoCo 前向 0.5 m/s；真机、Webots、长时耐久、横向/转向
   闭环（只做训练契约核对）未验收；没做速度标定（0.5 命令实测 0.22 m/s）。
@@ -266,7 +266,7 @@
   与 `x=ly,y=-lx,yaw=-rx` 映射已删除。
 - [x] RL `PolicyState` 的 `commands` 观测直接取 `[twist.linear.x, twist.linear.y,
   twist.angular.z]`；walk_natural probe（`vx=0.5`, 6 s）base x -0.03→+1.29 m、z 0.385–0.394 m、
-  无跌倒；静态 19（`test_unified_control_input_contract`）/gtest 45/38 通过。
+  无跌倒；静态 20（`test_unified_control_input_contract`、`test_ps5_control_contract`）/gtest 45/38 通过。
 - [x] 发布者：rqt（vx/vy/rz 输入框，默认 vx=0.50，header.stamp）、keyboard/joystick/
   unitree_joystick（标准轴映射，FreeStand 用 angular x/y 保留旧 roll/pitch）、probe/random demo/
   verify/harness 均迁移；guide TROTTING/BALANCETEST/FREESTAND/SWINGTEST 与 OCS2 TargetManager
@@ -275,7 +275,27 @@
   （与现有“速度锁存无 deadman”的行为要一起定）。
 - [x] guide 集成回归：`tests/test_mujoco_e2e.py` 11/11 通过（含 TROTTING 前进/后退/侧移×2/转向×2、
   FreeStand/SwingTest/BalanceTest、启动/固定站）；`tests/test_keyboard_teleop.py` 1/1 通过
-  （真实 keyboard_input 节点 W→vx 前进）。全量 pytest 31 项（19 静态 + 12 集成）本轮全部分项通过。
+  （真实 keyboard_input 节点 W→vx 前进）。全量 pytest 32 项（20 静态 + 12 集成）本轮全部分项通过。
 - [ ] OCS2 输出映射（TargetManager 用 linear.x/y/z + angular.z）只通过编译，未运行（OCS2 本来
   就是未验收模块）；rqt GUI 本轮未点击，只做静态契约/文本检查。
 - [ ] `docs/validation/v0.0.6` 里的 `lx/ly/rx` 为历史记录；当前工作树/新测试均为 vx/vy/rz。
+
+
+## 12. PS5 DualSense 手柄控制 Go2（v0.0.8：Windows HID 桥 + WSL node）
+
+- [x] Windows 检测到 DualSense（USB VID_054C/PID_0CE6）；WSL 无 `/dev/input`/usbipd，新增
+  `scripts/ps5_bridge_windows.py`（纯 ctypes HID report 0x01）→ UDP 39876 →
+  `scripts/tools/ps5_control_node.py` + `scripts/run_ps5_control.sh`；文档
+  `docs/ps5_control.md`。
+- [x] 映射：**L2+Cross(X)=StandUp Action**；L2+Circle=PASSIVE；L2+Square=FIXEDDOWN；
+  L2+Triangle=cancel StandUp；左摇杆 vx/vy、右摇杆 X=rz（标准 body frame；deadzone 0.25；
+  vx/vy/rz 最大 0.60/0.40/0.60）；松杆/UDP 0.35s 超时清零 twist。
+- [x] 验证：Windows 实际 HID 打开/读取 + 真实 UDP 到 WSL node；MuJoCo RL 栈上用合成 UDP：
+  L2+X → StandUp success；vx=0.6 4s dx≈1.09m；L2+O → PASSIVE。静态 20 / pytest 32 通过。
+- [ ] **物理按键 L2+X 还没实际按过**（自动测试用同格式合成 UDP；桥的空闲 HID/UDP 已实测）：
+  实际按下时桥应打印 `buttons=L2,Cross(X)`，node 打印 `L2+X -> StandUp Action goal`；
+  若按键位不同需按实测修改。
+- [ ] 蓝牙模式（report 布局不同）、USB 热插拔、手柄电量/灯/震动/IMU、其它按键（R2 等）未接；
+  guide 控制器无 StandUp Action（L2+O/Square 的 command 1/2 仍可用）；真机未验证。
+- [ ] WSL IP 自动检测用 `wsl.exe -d Ubuntu-22.04 hostname -I`；换 distro/网络改 `--host`。
+  UDP 无认证（本机 loopback/VLAN 使用）；deadman 只清 twist，不主动切 PASSIVE。

@@ -434,9 +434,10 @@ bash scripts/run_tests.sh -m "not integration"   # 含 header/assets/static 契�
 当前验证：Build 12 packages 成功（v0.0.6 验收时 10；v0.0.7 Webots；v0.0.8 G1 description）；`test_model_manager` 8 cases
 （含 4-DOF 动态关节数/配置不匹配拒绝、stand_up 类型分组 joint_order/term 历史/EMA/自动交接配置断言）、
 `test_policy_state` **4 cases**（含 StandUpIsInternalPhase / NoFixedStandTarget）、observation 6 cases、
-`rl_inference` 20 cases（共 7 gtest 套件/**38 cases**）；静态 19 passed；colcon 45 tests 通过。
+`rl_inference` 20 cases（共 7 gtest 套件/**38 cases**）；静态 20 passed；colcon 45 tests 通过。
 G1 的 `passive_only` 静态契约与 MuJoCo passive smoke 见
 [../../descriptions/unitree/g1_description/README.md](../../descriptions/unitree/g1_description/README.md)。
+PS5 DualSense 手柄（L2+X=StandUp，摇杆 vx/vy/rz）见 [../../docs/ps5_control.md](../../docs/ps5_control.md)。
 默认 probe（v0.0.8：`configured slots: [rl=walk_natural, stand=stand_up]`，ONNX）：
 `passive → fixed down → StandUp Action → RL stand_up → RL locomotion`（无 `fixed stand`）；
 RL 阶段 500 Hz updates / 50 Hz inference / 300 次推理；stand_up→locomotion 实测 **1.80 s**；

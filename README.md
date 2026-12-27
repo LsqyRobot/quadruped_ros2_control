@@ -23,6 +23,7 @@ StandUp Action 的 v0.0.6 验证见 [v0.0.6 验证记录](docs/validation/v0.0.6
 | 看 Go2 主运动模型（v0.0.8） | [walk_natural](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md) | 自训 Go2 行走策略：训练来源、225 维观测/动作契约、per-leg 关节顺序、实测与限制 |
 | **Webots 仿真（v0.0.7）** | [Webots 适配指南](docs/webots.md) | Webots R2025a：启动、机制摘要、已验证的 RL stand-up smoke、限制与待办（实现细节见 [包 README](hardwares/webots_quadruped_hardware/README.md)） |
 | **G1 人形（v0.0.8 passive-only）** | [g1_description](descriptions/unitree/g1_description/README.md) | G1 29-DoF：unitree_hg 硬件插件、PASSIVE 启动、eth4 接口说明、已验证的 passive smoke 与限制 |
+| **PS5 手柄控制 Go2（v0.0.8）** | [PS5 手柄控制](docs/ps5_control.md) | Windows DualSense HID 桥 → WSL UDP → ROS2：L2+X=StandUp，摇杆 vx/vy/rz，完整启动/排错 |
 | 理解 RL 状态机 | [RL 状态机](docs/state_machine/README.md) | 3 状态、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
 | 选/写控制器 | [控制器索引](controllers/README.md) | RL / guide / OCS2 / leg PD、接口与启动差异、扩展方法 |
 | 用 rqt/键盘/Action | [commands/README.md](commands/README.md) | `/control_input`、StandUp Action、状态话题、rqt 与键盘/手柄 |
@@ -30,7 +31,7 @@ StandUp Action 的 v0.0.6 验证见 [v0.0.6 验证记录](docs/validation/v0.0.6
 | 看当前实测 | [v0.0.6 验证记录](docs/validation/v0.0.6/README.md) | Action、rqt、自动恢复、随机摔倒演示、测试计数与限制 |
 | 了解环境/架构/边界 | [系统架构](docs/architecture.md) | 版本环境、两套 DDS、数据流、策略槽位、能力边界、模块地图 |
 | 排错 | [Troubleshooting](docs/troubleshooting.md) | ROS/Conan/spawner/DDS/rqt/WSLg/随机演示/guide 限制 |
-| 看测试断言 | [tests/README.md](tests/README.md) | 31 项 pytest、38 gtest cases、断言清单、产物 |
+| 看测试断言 | [tests/README.md](tests/README.md) | 32 项 pytest、38 gtest cases、断言清单、产物 |
 | 看 Conan 细节 | [conan/README.md](conan/README.md) | recipes/consumer/lock/toolchain 与集成 |
 | 看未完成项/接手 | [todo.md](todo.md) · [AGENTS.md](AGENTS.md) | 未验收项与风险；当前状态/命令/代码地图 |
 
@@ -144,12 +145,18 @@ bash scripts/run_g1_passive.sh
   纯本体历史；`action_scale=0.25`、kp=25/kd=0.5；**训练侧关节顺序是 per-leg FL,FR,RL,RR（不是
   `stand_up` 的 joint-type-major）**。MuJoCo probe 实测 0.5 m/s 前进约 0.22 m/s（6 s 位移
   ~1.3 m）、无跌倒；`himloco` 资产保留为 legacy/backend 测试，不再默认加载。
+- **PS5 DualSense 手柄（v0.0.8）**：检测到 Windows 的 DualSense（USB `VID_054C&PID_0CE6`）；
+  WSL2 不暴露 `/dev/input`，所以新增 Windows 侧 HID 桥 `scripts/ps5_bridge_windows.py` +
+  WSL ROS 节点 `scripts/tools/ps5_control_node.py`（UDP 39876）。**L2+X = StandUp Action
+  站立**，L2+O=PASSIVE、L2+Square=FIXEDDOWN、L2+Triangle=取消站立；左摇杆 vx/vy、右摇杆 X=rz
+  （标准 body 帧，deadzone 0.25，UDP 超时清零 twist）。详见
+  [docs/ps5_control.md](docs/ps5_control.md)。
 - **统一 `/control_input`（v0.0.8）**：`control_input_msgs/msg/Inputs` = `std_msgs/Header
   header`（stamp + frame_id `base`）+ `uint8 command` + `geometry_msgs/Twist twist`。标准 body
   坐标：`linear.x=vx` 前后（+前进）、`linear.y=vy` 左右（+左）、`angular.z=rz` 旋转（+左转/CCW）；
   `linear.z=vz` / `angular.x/y` 只用于 guide debug/OCS2 或 FreeStand roll/pitch。旧 `lx/ly/rx/ry`
   和 `x=ly,y=-lx,yaw=-rx` 映射已删除；RL `walk_natural` 的 commands 观测直接取 `[vx,vy,rz]`。
-  rqt/keyboard/joystick/probe/guide/OCS2 已迁移；静态 19 项 / 全量 pytest 31 项本轮通过。
+  rqt/keyboard/joystick/probe/guide/OCS2 已迁移；静态 20 项 / 全量 pytest 32 项本轮通过（含 PS5 契约）。
 - **G1 29-DoF 人形 passive-only（v0.0.8）**：新增 `g1_description` + `HardwareUnitreeG1`
   （`unitree_hg`）+ `passive_only` 控制器模式 + `scripts/run_g1_passive.sh`。MuJoCo 下三控制器
   active、`fsm_state=passive`、29 关节与 IMU 有真实数据；PASSIVE 零刚度下会逐步倒地，

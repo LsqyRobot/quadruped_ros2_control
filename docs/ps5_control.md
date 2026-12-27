@@ -1,0 +1,138 @@
+# PS5 DualSense 手柄控制 Go2（Windows → WSL）
+
+> 2026-12-28 新增。检测到主机插着 **Sony DualSense Wireless Controller**（USB
+> `VID_054C & PID_0CE6`，Windows 里是 `HID-compliant game controller`），但 WSL2 里看不到
+> `/dev/input`（未装 usbipd）。所以用 **Windows 侧 HID 桥 + WSL 侧 ROS2 节点** 接入：
+> 不依赖 usbipd，也不装第三方 Python 包。手柄控制目标为当前的 RL 控制器
+> (`rl=walk_natural` + `stand=stand_up`，`ROS_DOMAIN_ID` 默认 0)。
+
+## 已经实现的操作
+
+| 输入 | 动作 |
+|---|---|
+| **L2 + Cross (X)** | 调用 **StandUp Action** `/rl_quadruped_controller/stand_up`（走完整 `PASSIVE/FIXEDDOWN → RL stand_up → RL locomotion`，与 rqt 绿色按钮同一 Action） |
+| **L2 + Circle (O)** | 发 `command=1` → **PASSIVE** 阻尼（并取消正在进行的 StandUp goal），twist 清零 |
+| **L2 + Square** | 发 `command=2` → **FIXEDDOWN**（并取消正在进行的 StandUp goal），twist 清零 |
+| **L2 + Triangle** | 取消正在进行的 StandUp goal（无 goal 时只清零 twist；不切 command） |
+| 左摇杆 上/下 | `vx` 前进/后退；默认最大 ±0.60 m/s |
+| 左摇杆 左/右 | `vy` 左/右（左 = +vy）；默认最大 ±0.40 m/s |
+| 右摇杆 左/右 | `rz` 旋转（左 = 逆时针 +，右 = 顺时针 -）；默认最大 ±0.60 rad/s |
+| 松开摇杆 / 桥超过 0.35 s 无数据 | twist 清零（deadman）；command 保持当前值 |
+| 其余按键、右摇杆上下、R2、触摸板、陀螺仪 | 暂未映射 |
+
+- **边沿触发**：L2+X 只在“L2+Cross 从没按到按下”的瞬间发一次 Goal；按住不会反复发。
+  若已有 pending/active StandUp goal，L2+X 会被忽略（打日志）。
+- 摇杆有**每轴 0.25 deadzone 并重映射到完整范围**（本机静止时右摇杆原始值有约 `-0.20`
+  偏移，0.25 deadzone 正好抑制；见下文“静止漂移”）。
+- node 持续 50 Hz 发布统一 `/control_input`（`Header(stamp)+command+body Twist`）：
+  `vx`→`twist.linear.x`、`vy`→`twist.linear.y`、`rz`→`twist.angular.z`，`frame_id="base"`；
+  action 成功后自动 `RL locomotion` 时摇杆立即生效。
+- 速度参数可调：`bash scripts/run_ps5_control.sh --vx-max 0.6 --vy-max 0.4 --rz-max 0.6
+  --deadzone 0.25 --timeout 0.35 --port 39876`。
+
+## 启动（3 个终端）
+
+### 1. WSL：先起 Go2 RL 控制栈
+
+```bash
+cd ~/quadruped_ros2_control
+source scripts/env.sh
+ROS_DOMAIN_ID=0 ros2 launch rl_quadruped_controller mujoco.launch.py   pkg_description:=go2_description use_rviz:=false
+```
+
+（也可用你平时的手动启动方式；`rl=walk_natural`、`stand=stand_up` 默认生效。）
+
+### 2. WSL：启动 PS5 ROS2 节点
+
+```bash
+cd ~/quadruped_ros2_control
+source scripts/env.sh
+bash scripts/run_ps5_control.sh
+```
+
+它会监听 UDP `0.0.0.0:39876`，并打印 mapping。`ROS_DOMAIN_ID` 要与 controller 相同
+（默认 0；从同一终端 `source env.sh` 即可）。
+
+### 3. Windows：启动 HID 桥
+
+从 Windows PowerShell / cmd：
+
+```powershell
+cd \\wsl.localhost\Ubuntu-22.04\home\lsqy_robot\quadruped_ros2_control\scripts
+.\run_ps5_bridge_windows.cmd
+# 或：
+python \\wsl.localhost\Ubuntu-22.04\home\lsqy_robot\quadruped_ros2_control\scripts\ps5_bridge_windows.py
+```
+
+- 需要 Windows 的 Python 3（本机 `python` = Python 3.11.9，只用标准库）。
+- 桥会自动用 `wsl.exe -d Ubuntu-22.04 hostname -I` 找到 WSL IP（本机 `192.168.31.14`），
+  UDP 发到 `39876`；如果网卡/IP 变了，手动加 `--host <wsl-ip>`（或 `$env:PS5_WSL_HOST`）。
+- 启动后打印 `Connected: DualSense Wireless Controller | ...`；按键变化时打印
+  `[PS5] buttons=...`（例如按住 L2 再按 X 会看到 `L2,Cross(X)`）。
+- 这里按 **L2 + X**，WSL node 日志应出现 `L2+X -> StandUp Action goal` →
+  `StandUp goal accepted` → feedback → `StandUp finished: success=True`，机器人起立并进入
+  RL locomotion；随后推左摇杆即可前进。
+- 调试：`--seconds 5` 跑 5 秒后退出；`--quiet-buttons` 关闭按键变化日志；`--port` / `--hz`
+  可改。WSL node 侧用 `--debug` 没有该参数（日志已包含连接/动作/超时）。
+
+## 背景：为什么是 Windows 侧桥
+
+- Windows 已检测到：`DualSense Wireless Controller`（USB `VID_054C&PID_0CE6`），
+  `HID-compliant game controller`（`HID\VID_054C&PID_0CE6&MI_03\...`），另有音频端点；
+  `joyGetPosEx` 也识别为 6 轴 15 按钮设备。
+- WSL2 的 `/dev/input` 为空，没有 `usbipd` 服务，所以 Linux 的 `joy` 节点/`evdev` 拿不到它；
+  同时 WSL 里没有安装 `pygame/hid/inputs` 等库。
+- 因此：
+  1. `scripts/ps5_bridge_windows.py`（Windows Python，纯 `ctypes`）直接读 DualSense 的
+     **HID report 0x01**（64 B），解析摇杆/扳机/按键后通过 **UDP** 发送 JSON；
+  2. `scripts/tools/ps5_control_node.py`（WSL rclpy）接收 UDP，做 deadzone/轴映射、按键边沿
+     判断，发布统一 `/control_input` 并调用 StandUp Action；
+  3. `scripts/run_ps5_control.sh` 是 WSL 启动器，`scripts/run_ps5_bridge_windows.cmd` 是
+     Windows 双击/命令行启动器。
+
+DualSense USB 报告字段（桥已按此解析，来源：DualSense HID 报告布局 / Linux
+`hid-playstation`）：`[1..4]` 左/右摇杆 XY，`[5][6]` L2/R2 模拟量，`[8]` 低半字节 dpad +
+高半字节 `0x10 Square / 0x20 Cross / 0x40 Circle / 0x80 Triangle`，`[9]` L1/R1/L2/R2/
+Create/Options/L3/R3，`[10]` PS/Touchpad/Mute。
+
+## 已做的验证（2026-12-28，MuJoCo）
+
+1. **Windows 设备检测**：PowerShell `Get-PnpDevice` / `Win32_PnPEntity` 找到 DualSense USB
+   VID_054C PID_0CE6；HID 枚举并用 `CreateFile` 打开 `MI_03` gamepad 接口成功（usage page 1 /
+   usage 5，输入报告 64 B）；读到 idle 报告（e.g. `01 7f 80 66 8a 00 00 8e 08 ...`）。
+2. **Windows→WSL UDP**：桥自动检测 WSL IP，实发 UDP 到 WSL 的 39876 端口；WSL node 日志
+   `PS5 bridge connected (UDP state received)` / `PS5 control active`，持续收包无报错。
+   单独 idle 5 s 测试：右摇杆 drift（lx=-0.01, ly=0, rx=-0.20, ry=-0.08）被 0.25 deadzone
+   抑制，无动作。
+3. **节点+控制栈端到端（UDP 合成按键）**：起 MuJoCo RL 栈 + 真 `ps5_control_node.py`，用
+   与桥相同格式的 UDP 包：
+   - `L2+X` → `L2+X -> StandUp Action goal` → `StandUp goal accepted` → `StandUp finished:
+     success=True message="stand_up stable; main motion model (slot 'rl') active"`；
+   - 左摇杆推到满 (`ly=1.0`，节点映射 `vx=0.6`) 4 s：base x `-0.167 → +0.923`（**dx≈1.09 m**），
+     z≈0.406–0.407 m，无跌倒；
+   - `L2+O` → `L2+O -> PASSIVE (command=1)` → 日志 `Switched from rl to passive`。
+   - 节点在 UDP 丢失 >0.35 s 时会解零 twist；合成测试中间隔超过 0.35 s 时确实出现该 warning。
+4. 真实手柄的**空闲 HID 读取 + UDP 到 node** 已验证；**物理按键 L2+X 的按下** 没有在自动测试
+   中按压（按键状态用合成包验证）。桥的按键字段按上面的 DualSense HID 规范解析；请实际按一次
+   L2+X 确认：桥会打印 `buttons=L2,Cross(X)`，node 会打印 `L2+X -> StandUp Action goal`。
+5. 本轮静态契约新增 `test_ps5_control_contract`（脚本/映射常量/启动器/文档存在），
+   20 静态 + 12 集成 = **32 项 pytest**；gtest 仍 45/38。
+
+## 诊断与限制
+
+- **如果 L2+X 没反应**：先看 Windows 桥是否打印 `L2,Cross(X)`；
+  - 没有 → 按键位/JOY 映射问题，把 `[PS5] buttons=...` 那一行发我；
+  - 有但 node 没日志 → 检查 node 是否在跑、`ROS_DOMAIN_ID` 是否一致、UDP 39876 是否被占用
+    （node 启动日志会显示监听端口）；WSL IP 是否变了（`hostname -I`，或 `--host`）。
+- **右摇杆静止漂移**：实测本机右摇杆 raw 中心约 `rx=-0.20, ry=-0.08`；`--deadzone 0.25` 会
+  压成 0。如果换手柄/漂移更大，调 `--deadzone 0.30`（会损失一点线性范围）或检查手柄。
+- **USB vs 蓝牙**：只验证了 USB 模式（report ID `0x01` / 64 B）；蓝牙报告格式不同，桥会跳过
+  非 `0x01` 报告，未测试；若使用蓝牙请先插 USB 或让我再加 BT 解析。
+- **WSL IP 变化**：桥每次启动都会调用 `wsl.exe ... hostname -I` 自动取；不行就 `--host`。
+- **安全**：node 的 UDP 失联只清零 twist，不改变 command（避免误切状态/摔倒）；`L2+O` 才是
+  主动 PASSIVE。摇杆值锁存于 controller 的语义不变，桥/NODE 持续发 50 Hz；停止 node/桥后
+  最后一条 zero twist 在超时前可能仍有效 0.35 s。无 E-stop 物理按钮映射。
+- **范围**：只针对 RL controller（StandUp Action server 只在 RL 控制器里）；guide 控制器没有
+  StandUp Action，但 `L2+O`/`L2+Square` 的 command 1/2 仍会被 guide 读取（其语义是
+  PASSIVE/FIXEDSTAND）。OCS2 未验证。真机未验证。
+- 其它按键、R2、触觉/灯/麦克风、手柄 IMU 未接入；没有改 FSM / 速度语义，只新增手柄入口。

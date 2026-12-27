@@ -1,6 +1,6 @@
 # 测试套件
 
-从仓库根目录通过 `scripts/run_tests.sh` 运行 pytest：**31 项 = 19 项静态/契约 + 12 项 MuJoCo
+从仓库根目录通过 `scripts/run_tests.sh` 运行 pytest：**32 项 = 20 项静态/契约 + 12 项 MuJoCo
 4.2.0 集成**（集成需要 WSLg）。另有两包 C++ gtest（**38 cases / colcon 45 tests**）。
 
 默认关节/腿顺序为 **FL, FR, RL, RR**。静态测试断言 xacro、`ros2_control` 接口、guide
@@ -26,12 +26,12 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
 |---|---|
 | `conftest.py` | 会话级 `stack` fixture：一次性启动/停止 MuJoCo 4.2.0 + 控制栈；失败清理 |
 | `harness.py` | `MujocoStack`：启停、`control_executor=single|multi`、`/control_input` 发布、`/joint_states`/IMU 采样、FSM 日志解析、`rt/sportmodestate` 只读探针、安全复位/重启、measurements |
-| `test_static_config.py` | 19 项：xacro/URDF、hardware 接口/传感器、controller_manager 与 guide 参数、IMU broadcaster、plugin XML、launch 参数、MuJoCo 4.2.0、外部 Go2 配置、4.2.0 patch；以及 RL/状态机/rqt/统一控制输入契约（见下） |
+| `test_static_config.py` | 20 项：xacro/URDF、hardware 接口/传感器、controller_manager 与 guide 参数、IMU broadcaster、plugin XML、launch 参数、MuJoCo 4.2.0、外部 Go2 配置、4.2.0 patch；以及 RL/状态机/rqt/统一控制输入/PS5 契约（见下） |
 | `test_mujoco_e2e.py` | 9 个测试函数（11 收集项）：PASSIVE→FIXEDDOWN→FIXEDSTAND、FREE STAND、SWING TEST、BALANCE TEST、TROTTING 前进/后退/侧移×2/转向×2；含启动/版本/接口/话题频率、默认 SingleThreadedExecutor 与接口顺序 |
 | `test_keyboard_teleop.py` | 真实 `keyboard_input` 节点经伪终端：`2,2,4,W×10,Space,2`，验证 FSM 与前进位移 |
 | `../pytest.ini` | `testpaths`、Markers（`integration`） |
 
-## 静态 / 契约断言（`test_static_config.py`，19 项）
+## 静态 / 契约断言（`test_static_config.py`，20 项）
 
 - Go2 xacro/URDF 关节与 link（默认 FL, FR, RL, RR）、12 关节 hardware 命令/状态接口与
   IMU/足力/里程计传感器接口、guide 参数（`joints`/`down_pos`/`feet_names`/`foot_force` 顺序）、
@@ -54,6 +54,11 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
   字段不存在）、CMake/package 依赖 `std_msgs`+`geometry_msgs`、RL `PolicyState.cpp` 直接读取
   `twist.linear.x/y` + `twist.angular.z`（无轴翻转），以及 rqt/keyboard/joystick/unitree
   joystick/probe/random demo/verify/harness 都填 `header.stamp`/`frame_id` 并使用 `twist` 字段。
+- **PS5 手柄契约**：`test_ps5_control_contract` 断言 Windows 桥（HID report 0x01 / VID 054C /
+  PID 0CE6 / `data[8]` buttons_low）、WSL node（`StandUp.Goal()`、`/rl_quadruped_controller/stand_up`、
+  `L2+X -> StandUp Action goal`、vx=ly / vy=-lx / rz=-rx 映射）和启动脚本/文档存在。
+  **运行验证**（不在 pytest 内）：实际 Windows HID 读取 + UDP 到 WSL node 已测；MuJoCo 下用
+  同格式 UDP 合成 L2+X/摇杆/L2+O，StandUp success、vx=0.6 前向 4 s dx≈1.09 m、PASSIVE 切换通过。
 - **3 状态 + Action 契约**：控制器源码不含 `FSMStateName::FIXEDSTAND`；RL 包无
   `StateFixedStand.{h,cpp}` 且有 `StateRL.cpp`；`/rl_quadruped_controller/stand_up` action
   server 与 `/rl_quadruped_controller/rl_phase` 发布；`control_input_msgs/action/StandUp.action`

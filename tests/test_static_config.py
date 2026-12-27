@@ -515,6 +515,59 @@ def test_unified_control_input_contract():
     assert 'send_for(6.0, 0, ly=' not in probe
 
 
+def test_ps5_control_contract():
+    """PS5 DualSense -> Windows HID bridge -> WSL UDP node -> unified /control_input.
+
+    L2+Cross(X) must call the real StandUp Action; sticks map to standard body vx/vy/rz.
+    """
+    node_path = REPO_ROOT / 'scripts' / 'tools' / 'ps5_control_node.py'
+    bridge_path = REPO_ROOT / 'scripts' / 'ps5_bridge_windows.py'
+    doc_path = REPO_ROOT / 'docs' / 'ps5_control.md'
+    assert node_path.is_file() and bridge_path.is_file() and doc_path.is_file()
+    assert (REPO_ROOT / 'scripts' / 'run_ps5_control.sh').is_file()
+    assert (REPO_ROOT / 'scripts' / 'run_ps5_bridge_windows.cmd').is_file()
+
+    node = node_path.read_text()
+    for needle in (
+        "DEFAULT_UDP_PORT = 39876",
+        "BUTTON_SQUARE = 0x10",
+        "BUTTON_CROSS = 0x20",
+        "BUTTON_CIRCLE = 0x40",
+        "BUTTON_TRIANGLE = 0x80",
+        "BUTTON_HIGH_L2 = 0x04",
+        "StandUp.Goal()",
+        "/rl_quadruped_controller/stand_up",
+        "/control_input",
+        "L2+X -> StandUp Action goal",
+        "L2+O -> PASSIVE (command=1)",
+        "L2+Square -> FIXEDDOWN (command=2)",
+        "vx = ly * self.vx_max",
+        "vy = -lx * self.vy_max",
+        "rz = -rx * self.rz_max",
+        "msg.twist.linear.x = float(vx)",
+        "msg.twist.angular.z = float(rz)",
+    ):
+        assert needle in node, f'PS5 node missing: {needle}'
+
+    bridge = bridge_path.read_text()
+    for needle in (
+        "setupapi",
+        "HidD_GetPreparsedData",
+        "default=0x054C",
+        "default=0x0CE6",
+        "data[0] != 0x01",
+        "buttons_low = data[8]",
+        "buttons_high = data[9]",
+        "buttons_misc = data[10]",
+        "Cross(X)",
+        "default=39876",
+    ):
+        assert needle in bridge, f'PS5 bridge missing: {needle}'
+
+    assert 'docs/ps5_control.md' in (REPO_ROOT / 'commands' / 'README.md').read_text()
+    assert 'docs/ps5_control.md' in (REPO_ROOT / 'README.md').read_text()
+
+
 # ---------------------------------------------------------------------------
 # Launch arguments
 # ---------------------------------------------------------------------------

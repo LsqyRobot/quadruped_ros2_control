@@ -22,7 +22,8 @@
 | [Webots 仿真适配（v0.0.7）](webots.md) · [包实现](../hardwares/webots_quadruped_hardware/README.md) | Webots R2025a 的 Go2 硬件插件、启动步骤、已验证的 RL stand-up smoke 与限制 |
 | [控制器索引（controllers）](../controllers/README.md) | RL / guide / OCS2 / leg PD 控制器定位、接口与启动差异、扩展方法 |
 | [RL 控制器状态机](state_machine/README.md) | 3 状态 FSM、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
-| [命令输入与 rqt](../commands/README.md) | `/control_input`、StandUp Action、rqt 页、键盘/手柄节点 |
+| [命令输入与 rqt](../commands/README.md) | `/control_input`、StandUp Action、rqt 页、键盘/手柄节点、PS5 手柄 |
+| [PS5 DualSense 手柄控制 Go2](ps5_control.md) | Windows HID 桥 → WSL UDP ROS2 node：L2+X=StandUp、摇杆 vx/vy/rz、启动/排错/验证 |
 | [quadruped_bringup](../libraries/quadruped_bringup/README.md) | 共享 `mujoco.launch.py` 与启动参数 |
 | [rl_inference](../libraries/rl_inference/README.md) | TorchScript/ONNX/MNN 后端、观测历史 |
 | [go2_description](../descriptions/unitree/go2_description/README.md) / [as2w_description](../descriptions/unitree/as2w_description/README.md) | 机型 xacro/模型/控制参数；AS2-W 待办 |
@@ -35,7 +36,7 @@
 |---|---|
 | [当前验证记录（v0.0.6）](validation/v0.0.6/README.md) | Action/rqt/自动恢复/随机摔倒演示、测试计数、完整实测与限制 |
 | [验证索引](validation/README.md) | 当前版本验证记录入口 |
-| [tests/README.md](../tests/README.md) | pytest 31 项、gtest 38 cases、断言清单、测试产物与限制 |
+| [tests/README.md](../tests/README.md) | pytest 32 项、gtest 38 cases、断言清单、测试产物与限制 |
 | [conan/README.md](../conan/README.md) | Conan 2 recipes/consumer/lock/toolchain 与集成说明 |
 | [tests/test_static_config.py](../tests/test_static_config.py) | 接口/plugin/xacro/模型/FSM 的静态契约测试源码 |
 | [todo.md](../todo.md) | 当前未解决问题 / 未验收项（RL、rqt、AS2-W、guide、测试/Conan） |
