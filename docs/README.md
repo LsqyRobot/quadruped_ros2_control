@@ -26,6 +26,7 @@
 | [quadruped_bringup](../libraries/quadruped_bringup/README.md) | 共享 `mujoco.launch.py` 与启动参数 |
 | [rl_inference](../libraries/rl_inference/README.md) | TorchScript/ONNX/MNN 后端、观测历史 |
 | [go2_description](../descriptions/unitree/go2_description/README.md) / [as2w_description](../descriptions/unitree/as2w_description/README.md) | 机型 xacro/模型/控制参数；AS2-W 待办 |
+| [walk_natural（Go2 主运动模型）](../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md) | v0.0.8 自训 Go2 行走策略：225 维观测契约、per-leg 关节顺序、实测与限制 |
 | [g1_description](../descriptions/unitree/g1_description/README.md) | **G1 29-DoF 人形（v0.0.8 passive-only）**：xacro/URDF+网格、`HardwareUnitreeG1`、PASSIVE 启动、eth4 接口说明、限制 |
 
 ## 验证、测试与参考

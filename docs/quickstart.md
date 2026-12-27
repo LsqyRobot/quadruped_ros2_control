@@ -44,6 +44,11 @@ ros2 launch rl_quadruped_controller mujoco.launch.py \
 - 机器人启动为 **PASSIVE**；RL 只能由 **StandUp Action** 或摔倒恢复进入，不能靠键盘/旧
   `command 3` 进入。完整状态机见 [state_machine/README.md](state_machine/README.md)。
 
+> v0.0.8 起主运动模型为自训的 **walk_natural**（替换 himloco；225 维纯本体历史，per-leg
+> 关节顺序）。前进速度用 `ly`（m/s）发送，**建议 0.5**；`0.15` 时几乎原地不动。详见
+> [walk_natural README](../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
+> 健康检查仍用 `bash scripts/run_rl_pipeline_probe.sh`（现在前进命令是 `ly=0.5`、6 s）。
+
 ## 3. 无手柄操作：rqt 或 Action
 
 另开终端（同一 `ROS_DOMAIN_ID`；手动 launch/rqt 默认都是 0）：

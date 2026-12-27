@@ -6,7 +6,7 @@
 > RL 包不存在 `StateFixedStand.{h,cpp}`；`FSMStateName::FIXEDSTAND` 只属于独立 guide 控制器。
 > 模型站立（stand_up）是 **`RL` 状态内部的 `stand_up` phase**，通过 **ROS2 Action**
 > `/rl_quadruped_controller/stand_up` 或摔倒恢复进入；站立稳定后自动切到 `RL` 的
-> `locomotion` phase（主运动模型，当前配置为 himloco，之后更换主模型只改 policy 槽）。
+> `locomotion` phase（主运动模型，当前配置为 walk_natural，之后更换主模型只改 policy 槽）。
 > 独立 guide 控制器 FSM 与 OCS2 不在本文范围。
 >
 > 图是 Excalidraw 风格的可编辑图（`.excalidraw` 源 + PNG），图源与重绘方法见
@@ -41,12 +41,12 @@
       ▲                       │        RL（内部 phase：stand_up → locomotion）
       │  command 1 / 摔倒      │            ▲                         │
       └───────────────────────┴────────────┘                         ▼
-                                              稳定后自动切主运动模型（slot `rl`，现为 himloco）
+                                              稳定后自动切主运动模型（slot `rl`，现为 walk_natural）
 ```
 
 - **启动默认在 `PASSIVE`**（阻尼，kp=0、kd=1），不会自动站起；`command 2` → `FIXEDDOWN`。
 - **站立不是 FSM 状态**：调用 StandUp Action；控制器在 `RL` 内先跑 `stand_up`（policy 槽 `stand`），
-  稳定后自动进入 `locomotion`（policy 槽 `rl`，主运动模型；当前 himloco）。
+  稳定后自动进入 `locomotion`（policy 槽 `rl`，主运动模型；当前 walk_natural）。
 - **摔倒恢复**：`RL locomotion` 检测到摔倒 → `PASSIVE` 阻尼 0.6 s → `RL stand_up` →
   稳定后自动 `RL locomotion`。全程没有 `FIXEDSTAND`。
 - **command 只剩 1/2 两个有效状态切换**（`3` 不再用于进入 RL，见 §2）。
@@ -76,7 +76,7 @@
 |---|---|---|---|
 | **PASSIVE**（`passive`） | `StatePassive` | 所有 torque=0、position=0、velocity=0；**kp=0、kd=1**；`command=0` | `command 2` → `FIXEDDOWN`；`0/1/3` → 保持；无 dwell |
 | **FIXEDDOWN**（`fixed down`） | 默认旧 PD `StateFixedDown`（没有 `down` 槽）；若配置 `down` 槽则 `PolicyState(DOWN)` | 旧 PD：记录 `q_start`、`command=0`、kp=80 / kd=3.5；`tanh(percent)` 1.2 s 插值到 `down_pos`；约 1.8 s 后才接受切换。没有 `command 2 → 站立` | dwell 后：`command 1` → `PASSIVE`；`0/2/3` → 保持 FIXEDDOWN；**不再去 FIXEDSTAND** |
-| **RL**（`rl`）；内部 phase：`stand_up` / `locomotion` | `StateRL` 复合状态；`stand_up` 用 `stand` 槽（stand_up ONNX）；`locomotion` 用 `rl` 槽（himloco，可替换） | 见 §4；`fsm_state` 始终是 `rl`，phase 看 `rl_phase` | `command 1` → PASSIVE；`command 2` → FIXEDDOWN；其它 command 保持 RL；无 dwell |
+| **RL**（`rl`）；内部 phase：`stand_up` / `locomotion` | `StateRL` 复合状态；`stand_up` 用 `stand` 槽（stand_up ONNX）；`locomotion` 用 `rl` 槽（walk_natural，可替换） | 见 §4；`fsm_state` 始终是 `rl`，phase 看 `rl_phase` | `command 1` → PASSIVE；`command 2` → FIXEDDOWN；其它 command 保持 RL；无 dwell |
 
 - `FIXEDDOWN` 的旧 PD 仍保留 `1.2 s tanh 插值 + 1.8 s dwell`（`StateFixedDown`；
   `state_age_ticks_` 也按 1.8 s 用于 StandUp Action 的等待）。
@@ -87,7 +87,7 @@
   - `locomotion` phase：`rl` 槽（主运动模型）；进入时从零速度开始；接受 `lx/ly/rx`；
   - `StateRL::checkChange()` 对两个 phase 都用 RL 的 command 映射。
 - **主运动模型可替换**：stand_up 稳定后自动切到 `policy_models.rl.folder` 指向的模型
-  （现在 `himloco`）。以后把 `rl` 槽换成别的模型/文件夹即可，FSM 不新增状态；`stand` 槽仍是
+  （现在 `walk_natural`）。以后把 `rl` 槽换成别的模型/文件夹即可，FSM 不新增状态；`stand` 槽仍是
   `stand_up`。`rl_phase` 只表示 `stand_up` / `locomotion`，不表示具体模型名。
 - **没有 FIXEDSTAND**：`FSMStateName::FIXEDSTAND` 只在共享 enum 里给 guide 控制器使用；
   RL controller 不构造、不映射、不发布 `fixed stand`；没有 `StateFixedStand`、
@@ -190,7 +190,7 @@ stand_complete_hold_seconds: 0.30
 - 条件 `gravity[2] ≤ −0.90` **且** `mean error ≤ 0.35 rad`，连续保持
   `stand_complete_hold_seconds`（0.30 s ≈ 150 ticks）→ `gate` 满足；
 - 还要 `dwell_ticks ≥ min_dwell_ticks`：stand_up phase 的**最短阶段时间 1.8 s（≈900 ticks）**，
-  防止在起立刚开始、关节快速经过默认姿态时就过早交给 himloco；
+  防止在起立刚开始、关节快速经过默认姿态时就过早交给 walk_natural；
 - 两者都满足时 `StateRL::run()` 在**同一 tick**执行 `stand_up_->exit()` → `locomotion_->enter()`
   （无 FSM 状态切换）并开始运行主运动模型；随后 Action goal 以 success 结束，`rl_phase`
   发布 `locomotion`。
@@ -225,7 +225,7 @@ RL stand_up（policy slot `stand` = stand_up）
    │  最短 1.8 s；同时 gz ≤ −0.90 且 mean|q−q_default| ≤ 0.35 连续 0.30 s
    │  （auto_stand_to_rl: true）
    ▼  （无 FSM 状态变化；rl_phase: stand_up → locomotion）
-RL locomotion（policy slot `rl` = 主运动模型，当前 himloco；零速度起步）
+RL locomotion（policy slot `rl` = 主运动模型，当前 walk_natural；零速度起步）
 ```
 
 之后 `rl_phase = locomotion`；Action goal 以 success 结束。
@@ -340,7 +340,7 @@ RL locomotion → Fall detected → Switched rl→passive → 0.6 s
 | `fall_recovery.gravity_z_threshold` | `−0.50` | 同上 | `projected_gz > 此值` 视为倒（约 >60°） |
 | `fall_recovery.hold_seconds` | `0.4 s`（≈200 ticks） | 同上 | 连续满足才触发 |
 | `fall_recovery.damping_seconds` | `0.6 s`（≈300 ticks） | 同上 | PASSIVE 阻尼时间；也是 RL locomotion 手动 StandUp 前的阻尼时间 |
-| 默认 policy 槽 | `rl=himloco`、`stand=stand_up`；`down` 未配置 | `robot_control.yaml` → `policy_models` | `rl`=主运动模型（可替换）；`stand`=stand_up；`down` 可选模型，缺省旧 PD |
+| 默认 policy 槽 | `rl=walk_natural`、`stand=stand_up`；`down` 未配置 | `robot_control.yaml` → `policy_models` | `rl`=主运动模型（可替换）；`stand`=stand_up；`down` 可选模型，缺省旧 PD |
 | `stand_kp` / `stand_kd`（旧 PD） | 80 / 3.5 | 代码默认（YAML 可覆盖） | 仅 FIXEDDOWN 旧 PD 使用；stand_up 模型自带 kp/kd |
 | Max velocity in rqt | 0.60/0.40/0.60 | rqt 页面 | 只是 UI 默认范围，不是控制器限制 |
 
@@ -368,7 +368,7 @@ RL locomotion → Fall detected → Switched rl→passive → 0.6 s
 - 速度 `ly/lx/rx` 只在 `RL · locomotion` 且无 action pending 时允许发送；RL stand_up 期间禁用。
 - 实机测试（v0.0.6，MuJoCo）：从 PASSIVE 页面点击绿色 StandUp 按钮 →
   `PASSIVE → FIXEDDOWN → RL stand_up → RL locomotion`，action success，页面显示
-  「RL · locomotion 主运动模型（himloco）」；点击 `阻尼` 后回到 PASSIVE；单独 action 的
+  「RL · locomotion 主运动模型（walk_natural）」；点击 `阻尼` 后回到 PASSIVE；单独 action 的
   cancel 也测试过回 PASSIVE。rqt 实机截图见 `docs/validation/v0.0.6/rqt_standup_action.png`。
 
 > 只测试了上述路径（含 action from FIXEDDOWN / PASSIVE / RL locomotion 与 cancel）；

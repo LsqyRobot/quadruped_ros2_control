@@ -5,7 +5,7 @@
 
 ```text
 PASSIVE --command 2--> FIXEDDOWN --StandUp Action（等 dwell）--> RL stand_up
-       --自动稳定门限--> RL locomotion（主运动模型：当前 himloco，可替换）
+       --自动稳定门限--> RL locomotion（主运动模型：当前 walk_natural，可替换）
 ```
 
 接口：
@@ -74,7 +74,7 @@ bash scripts/run_rqt_control.sh
 
 - MuJoCo 实机：从 PASSIVE 点击绿色 StandUp 按钮 →
   `PASSIVE → FIXEDDOWN → 1.8 s dwell → RL stand_up → 1.8 s → RL locomotion`，action success，
-  页面显示「RL · locomotion 主运动模型（himloco）」；截图
+  页面显示「RL · locomotion 主运动模型（walk_natural）」；截图
   `docs/validation/v0.0.6/rqt_standup_action.png`。
 - 独立 probe 验证：StandUp Action from FIXEDDOWN（~1.8 s）、from PASSIVE（~3.7 s）、
   from RL locomotion（先 0.6 s damping）、cancel（回 PASSIVE），以及自动摔倒恢复循环。

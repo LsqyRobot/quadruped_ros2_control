@@ -41,23 +41,41 @@ std::filesystem::path makeTempModelDir(const std::string& name, const std::strin
     return dir;
 }
 
-TEST(PolicyModelConfig, LoadsHimlocoDefaults) {
-    const auto config = PolicyModelConfig::load((modelRoot() / "onnx" / "himloco").string(), kRobotJoints, kStandPos);
-    EXPECT_EQ(config.id, "himloco");
-    EXPECT_EQ(config.model_name, "himloco.pt");
+TEST(PolicyModelConfig, LoadsWalkNaturalDefaults) {
+    // v0.0.8: the main `rl` slot model.  Trained in IsaacLab 3.1 Go2-Walk-Natural-Proprio;
+    // Newton default joint order is per-leg FL,FR,RL,RR (identity with controller order),
+    // and the 5x45 observation history is term-major.
+    const auto config = PolicyModelConfig::load((modelRoot() / "onnx" / "walk_natural").string(), kRobotJoints, kStandPos);
+    EXPECT_EQ(config.id, "walk_natural");
+    EXPECT_EQ(config.model_name, "walk_natural.pt");
     EXPECT_EQ(config.inference_backend, "onnx");
     EXPECT_EQ(config.num_observations, 45);
-    EXPECT_EQ(config.historySteps(), 6u);
-    EXPECT_EQ(config.modelInputSize(), 270u);
+    EXPECT_EQ(config.historySteps(), 5u);
+    EXPECT_EQ(config.modelInputSize(), 225u);
+    EXPECT_EQ(config.history_order, "term");
+    EXPECT_EQ(config.observations_history, std::vector<int>({4, 3, 2, 1, 0}));
+    EXPECT_EQ(config.observations,
+              std::vector<std::string>({"ang_vel", "gravity_vec", "commands", "dof_pos", "dof_vel", "actions"}));
+    EXPECT_EQ(config.observation_widths, std::vector<int>({3, 3, 3, 12, 12, 12}));
     EXPECT_EQ(config.input_name, "observations");
     EXPECT_EQ(config.output_name, "actions");
     EXPECT_EQ(config.joint_order, kRobotJoints);
+    EXPECT_EQ(config.controller_joint_order, kRobotJoints);
+    EXPECT_NEAR(config.action_scale, 0.25, 1e-9);
+    EXPECT_NEAR(config.action_ema_alpha, 1.0, 1e-9);
+    EXPECT_NEAR(config.hip_scale_reduction, 1.0, 1e-9);
+    EXPECT_TRUE(config.clip_actions_lower.empty());
+    EXPECT_TRUE(config.clip_actions_upper.empty());
     for (std::size_t i = 0; i < kRobotJoints.size(); ++i) {
         EXPECT_EQ(config.model_to_robot[i], static_cast<int>(i));
         EXPECT_EQ(config.robot_to_model[i], static_cast<int>(i));
         EXPECT_NEAR(config.default_dof_pos[i], static_cast<float>(kStandPos[i]), 1e-6f);
         EXPECT_NEAR(config.defaultPositionRobotOrder()[i], static_cast<float>(kStandPos[i]), 1e-6f);
+        EXPECT_NEAR(config.rl_kp[i], 25.0f, 1e-6f);
+        EXPECT_NEAR(config.rl_kd[i], 0.5f, 1e-6f);
     }
+    EXPECT_EQ(config.commands_scale, std::vector<float>({1.0f, 1.0f, 1.0f}));
+    EXPECT_NEAR(config.clip_obs, 100.0, 1e-9);
 }
 
 TEST(PolicyModelConfig, AppliesManifestJointOrderToObservationsAndActions) {

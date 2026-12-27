@@ -6,7 +6,9 @@
 [Webots 文档](hardwares/webots_quadruped_hardware/README.md)）、配置驱动关节数；RL 3 状态 FSM +
 StandUp Action 的 v0.0.6 验证见 [v0.0.6 验证记录](docs/validation/v0.0.6/README.md)。
 `v0.0.8` 迭代中：新增 **G1 29-DoF 人形 passive-only 接入**（见
-[g1_description](descriptions/unitree/g1_description/README.md)）。
+[g1_description](descriptions/unitree/g1_description/README.md)）；**Go2 主运动模型由 `himloco`
+换成用户自训的 `walk_natural`**（225 维纯本体历史、per-leg 关节顺序；见
+[walk_natural README](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)）。
 
 > 根 README 只保留**导航、演示和最短路径**；细节按分类维护在下面链接的文档里。
 > 所有文档索引见 **[docs/README.md](docs/README.md)**；智能体接手见 [AGENTS.md](AGENTS.md)。
@@ -18,6 +20,7 @@ StandUp Action 的 v0.0.6 验证见 [v0.0.6 验证记录](docs/validation/v0.0.6
 | 先跑起来 | [Quick Start](docs/quickstart.md) | 首次安装/构建、启动 RL、rqt/Action、guide 键盘、随机摔倒演示 |
 | 理解硬件接口/通信 | **[硬件层说明](hardwares/README.md)** | `ros2_control` 如何加载 `HardwareUnitree`、接口合同、为什么不用 ROS 话题也能兼容 MuJoCo/真机、新增插件清单 |
 | 看 Go2 硬件插件细节 | [hardware_unitree_sdk2](hardwares/hardware_unitree_sdk2/README.md) | DDS 通道、接口/顺序映射、xacro 参数、构建与限制 |
+| 看 Go2 主运动模型（v0.0.8） | [walk_natural](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md) | 自训 Go2 行走策略：训练来源、225 维观测/动作契约、per-leg 关节顺序、实测与限制 |
 | **Webots 仿真（v0.0.7）** | [Webots 适配指南](docs/webots.md) | Webots R2025a：启动、机制摘要、已验证的 RL stand-up smoke、限制与待办（实现细节见 [包 README](hardwares/webots_quadruped_hardware/README.md)） |
 | **G1 人形（v0.0.8 passive-only）** | [g1_description](descriptions/unitree/g1_description/README.md) | G1 29-DoF：unitree_hg 硬件插件、PASSIVE 启动、eth4 接口说明、已验证的 passive smoke 与限制 |
 | 理解 RL 状态机 | [RL 状态机](docs/state_machine/README.md) | 3 状态、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
@@ -136,6 +139,11 @@ bash scripts/run_g1_passive.sh
   不再写死 12（Go2 仍为 N=12，MuJoCo probe/Webots smoke 回归通过；4-DOF manifest 单测）。
   状态机 profile/配置化仍是设计稿，见
   [docs/embodiment_profile.md](docs/embodiment_profile.md)。
+- **Go2 主运动模型 `walk_natural`（v0.0.8）**：`policy_models.rl.folder` 从 `himloco` 切到用户自训的
+  `Go2-Walk-Natural-Proprio` 行走策略，保留 `stand=stand_up` 与三状态 FSM。225 维（5×45）term-major
+  纯本体历史；`action_scale=0.25`、kp=25/kd=0.5；**训练侧关节顺序是 per-leg FL,FR,RL,RR（不是
+  `stand_up` 的 joint-type-major）**。MuJoCo probe 实测 0.5 m/s 前进约 0.22 m/s（6 s 位移
+  ~1.3 m）、无跌倒；`himloco` 资产保留为 legacy/backend 测试，不再默认加载。
 - **G1 29-DoF 人形 passive-only（v0.0.8）**：新增 `g1_description` + `HardwareUnitreeG1`
   （`unitree_hg`）+ `passive_only` 控制器模式 + `scripts/run_g1_passive.sh`。MuJoCo 下三控制器
   active、`fsm_state=passive`、29 关节与 IMU 有真实数据；PASSIVE 零刚度下会逐步倒地，

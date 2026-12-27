@@ -126,7 +126,7 @@
   `robot_pkg`、default pose、gains、commands。
 - [ ] **训练技能接入**：翻身站立、爬楼梯、跳高台、纯盲走策略的导出模型（TorchScript/ONNX/
   MNN）+ manifest（joint_order、观测/历史、action scale、default pose、kp/kd、torque
-  limits、wheel action 语义）；设计 FSM/skill 切换（与 stand_up→himloco 衔接）并在 AS2-W
+  limits、wheel action 语义）；设计 FSM/skill 切换（与 stand_up→walk_natural 衔接）并在 AS2-W
   仿真/实机验证。
 - [ ] **待用户提供/确认**：训练策略文件与训练配置、AS2-W MJCF/URDF 与 joint order、实机
   SDK/motor 映射；确认是否复用社区参考参数（16 DOF、obs 57、默认姿态等需与用户训练配置核对）。
@@ -239,3 +239,19 @@
   换网卡需确认 `ip -br addr`；这属于 WSL/CycloneDDS 传输限制，不是 state 读取逻辑。
 - [ ] **测试**：只有 `test_g1_passive_description_contract` 静态契约；G1 运行态无 pytest/CI；
   gtest 未覆盖 `HardwareUnitreeG1` 映射。`docs/embodiment_profile.md` 需随后续 FSM profile 更新。
+
+
+## 10. Go2 主运动模型 walk_natural（v0.0.8，替换 himloco）
+
+- [x] **部署**：用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`（`go2_walk_natural_final.pt` /
+  `exported/policy.pt`）→ `config/onnx/walk_natural/walk_natural.onnx` + `pytorch/.../walk_natural.pt`
+  + `config.yaml`；`robot_control.yaml` 的 `rl.folder` 改为 `walk_natural`，`stand=stand_up` 不变。
+  静态 18 / gtest 45 / 38 通过；MuJoCo probe（ly=0.5，6 s）base x -0.03→+1.29 m（~0.22 m/s）、
+  z 0.385–0.394 m、无跌倒；详见 `descriptions/unitree/go2_description/config/onnx/walk_natural/README.md`。
+- [ ] **真机/Webots/长时**：本轮只验证 MuJoCo 前向 0.5 m/s；真机、Webots、长时耐久、横向/转向
+  闭环（只做训练契约核对）未验收；没做速度标定（0.5 命令实测 0.22 m/s）。
+- [ ] **低命令/行为**：`ly=0.15` 几乎不动（~1 cm/6 s），probe 已改为 ly=0.5；更低命令/零速
+  周边的步态与停止行为、摔倒恢复在新策略下的鲁棒性未测。
+- [ ] **legacy himloco**：资产未删除，仍供 `rl_inference` 后端测试与回退；默认已不加载。
+- [ ] **replay/probe 自动化**：位移是靠 `sportmode_probe` 手工只读测量，尚未纳入 pytest/probe
+  断言；`GO2-Walk-Natural` 的 IsaacLab 训练/评估不在本仓库。

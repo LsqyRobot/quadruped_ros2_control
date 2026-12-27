@@ -575,7 +575,7 @@ controller_interface::CallbackReturn LeggedGymController::on_configure(const rcl
             RCLCPP_INFO(get_node()->get_logger(), "PASSIVE-only mode: skipping RL policy model loading");
         } else {
             if (policy_model_slots_.find("rl") == policy_model_slots_.end()) {
-                throw std::runtime_error("policy_models must define the 'rl' slot, e.g. policy_models.rl.folder: himloco");
+                throw std::runtime_error("policy_models must define the 'rl' slot, e.g. policy_models.rl.folder: walk_natural");
             }
             const std::filesystem::path models_root = std::filesystem::path(ament_index_cpp::get_package_share_directory(robot_pkg_)) / "config";
             ctrl_component_.model_manager_ = std::make_shared<RLModelManager>(models_root, joint_names_, stand_pos_, policy_model_slots_, default_inference_backend_, default_inference_model_);

@@ -168,12 +168,12 @@ rl_quadruped_controller:
     # The choice is read only during on_init/on_configure; it does not switch
     # at runtime. A per-slot override takes precedence over the global default:
     #   inference_backend: "pytorch"
-    #   inference_model: "himloco.onnx"   # empty = auto by selected backend
+    #   inference_model: "walk_natural.onnx"   # empty = auto by selected backend
     # v0.0.6 FSM: only PASSIVE / FIXEDDOWN / RL (NO FIXEDSTAND state).
     # RL is a composite StateRL state with internal phases:
     #   stand_up    -> policy slot `stand` (model-based getup; 1.8 s minimum +
     #                  stability gate) -> auto switch
-    #   locomotion  -> policy slot `rl` (MAIN motion model; currently himloco;
+    #   locomotion  -> policy slot `rl` (MAIN motion model; currently walk_natural;
     #                  replace this folder later without changing the FSM)
     # `stand_up` is entered by the StandUp action (/rl_quadruped_controller/stand_up)
     # or automatic fall recovery; Phase is published on /rl_quadruped_controller/rl_phase.
@@ -193,14 +193,14 @@ rl_quadruped_controller:
 
     policy_models:
       rl:
-        folder: "himloco"
+        folder: "walk_natural"
         # inference_backend: "pytorch"  # optional per-slot override (onnx/pytorch/mnn)
         # inference_model: ""
       stand:
         folder: "stand_up"
     # Legacy single-model field is still accepted for old single-model configs,
     # but policy_models.rl.folder takes precedence and is what new configs use.
-    # model_folder: "himloco"
+    # model_folder: "walk_natural"
     # v0.0.3 observation pipeline: 500 Hz proprioceptive updates are sampled by
     # a locked fixed-rate 50 Hz thread into a 100-frame ring queue; inference is
     # also fixed at 50 Hz. These are the user-facing defaults.

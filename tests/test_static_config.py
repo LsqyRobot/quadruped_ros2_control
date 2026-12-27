@@ -168,7 +168,7 @@ def test_controller_manager_configuration(control_cfg):
     assert rl['observation_queue_size'] == 100
     assert rl['inference_backend'] == 'onnx'
     assert rl['inference_model'] == ''
-    assert rl['policy_models']['rl']['folder'] == 'himloco'
+    assert rl['policy_models']['rl']['folder'] == 'walk_natural'
     assert rl['policy_models']['stand']['folder'] == 'stand_up'
     assert 'model_request_topic' not in rl
 
@@ -212,7 +212,7 @@ def test_controller_manager_configuration(control_cfg):
     config_root = GO2_DIR / 'config'
     for backend_dir in ('onnx', 'pytorch', 'mnn'):
         assert (config_root / backend_dir).is_dir(), backend_dir
-    for model_id in ('himloco', 'legged_gym', 'robot_lab', 'stand_up'):
+    for model_id in ('walk_natural', 'himloco', 'legged_gym', 'robot_lab', 'stand_up'):
         manifest = yaml.safe_load(
             (config_root / 'onnx' / model_id / 'config.yaml').read_text())
         assert len(manifest['joint_order']) == 12, model_id
@@ -240,6 +240,32 @@ def test_controller_manager_configuration(control_cfg):
     assert stand_up['action_scale'] == 0.5
     assert stand_up['action_ema_alpha'] == 0.6
     assert stand_up['auto_stand_to_rl'] is True
+
+    # v0.0.8 Go2 natural walk replaces himloco as the main `rl` slot.  It was
+    # trained on Go2-Walk-Natural-Proprio (IsaacLab 3.1 / Newton MJWarp); the
+    # walk task leaves joint_ordering at the Newton default (per-leg FL,FR,RL,RR
+    # order), unlike getup which forces physx joint-type-major order.
+    walk = yaml.safe_load(
+        (config_root / 'onnx' / 'walk_natural' / 'config.yaml').read_text())
+    assert walk['controller_joint_order'] == rl['joints']
+    assert walk['joint_order'] == rl['joints']
+    assert walk['num_observations'] == 45
+    assert walk['observations'] == [
+        'ang_vel', 'gravity_vec', 'commands', 'dof_pos', 'dof_vel', 'actions',
+    ]
+    assert walk['history_order'] == 'term'
+    assert walk['observations_history'] == [4, 3, 2, 1, 0]
+    assert walk['action_scale'] == 0.25
+    assert walk['rl_kp'] == [25] * 12
+    assert walk['rl_kd'] == [0.5] * 12
+    assert walk['lin_vel_scale'] == 1.0
+    assert walk['ang_vel_scale'] == 1.0
+    assert walk['dof_pos_scale'] == 1.0
+    assert walk['dof_vel_scale'] == 1.0
+    assert walk['default_dof_pos'] == [
+        0.1, 0.8, -1.5, -0.1, 0.8, -1.5,
+        0.1, 0.8, -1.5, -0.1, 0.8, -1.5,
+    ]
 
     # Fall recovery defaults: fall in RL locomotion -> PASSIVE damping ->
     # RL stand_up phase (slot 'stand') -> automatic RL locomotion.
@@ -275,6 +301,13 @@ def test_controller_manager_configuration(control_cfg):
         assert not (include_root / rel).exists(), f'legacy header still present: {rel}'
 
     config_root = REPO_ROOT / 'descriptions/unitree/go2_description/config'
+    for policy_file in (
+        'onnx/walk_natural/walk_natural.onnx',
+        'pytorch/walk_natural/walk_natural.pt',
+    ):
+        assert (config_root / policy_file).is_file(), f'missing walk_natural policy asset: {policy_file}'
+    # himloco stays as a legacy/fallback asset used by backend tests; it is no
+    # longer referenced by robot_control.yaml's `rl` slot.
     for policy_file in (
         'onnx/himloco/himloco.onnx',
         'pytorch/himloco/himloco.pt',

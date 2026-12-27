@@ -72,7 +72,7 @@ python3 scripts/cpu_monitor.py --duration 30
   policy_state 4、rl_inference 20）。
 - **静态 pytest**：17 passed。覆盖 Go2 xacro/interface/plugin、MuJoCo 4.2.0 patch/版本、
   RL 观测/模型槽位/参数，以及 3 状态 FSM + StandUp Action + rqt 契约。
-- **默认 probe**（ONNX，`rl=himloco, stand=stand_up`）：`passive → fixed down →
+- **默认 probe**（v0.0.6 基线，ONNX，`rl=himloco, stand=stand_up`；v0.0.8 起 `rl=walk_natural`，见 §3.4）：`passive → fixed down →
   StandUp Action → RL stand_up → RL locomotion`；500 Hz updates / 50 Hz inference / 300 次
   推理；stand_up→locomotion 实测 1.80 s。
 - **Action 实测**：from FIXEDDOWN（1.8 s）、from PASSIVE（安全路线约 3.7 s）、
@@ -125,6 +125,28 @@ python3 scripts/cpu_monitor.py --duration 30
 - 关键环境坑：`unitree_hg::LowState_` 2092 B 在 WSL `lo` 上跨进程收不到（Go2 1180 B 正常）；
   `run_g1_passive.sh` 自动用 default-route 接口（本机 `eth4`）并同时配置 simulator/hardware。
   **未验证**：G1 策略/站立/行走、23-DoF/带手、Webots G1、真机。
+
+## 3.4 v0.0.8 追加：Go2 主运动模型 walk_natural（替换 himloco）
+
+- 训练：用户自训 IsaacLab 3.1.0 `Go2-Walk-Natural-Proprio`；原始最终 checkpoint
+  `go2_walk_natural_final.pt` 是 RSL-RL 训练检查点（不是部署格式），部署用 `exported/policy.pt`
+  （TorchScript）→ `walk_natural.onnx`（opset 17，`observations [1,225]` → `actions [1,12]`）。
+  资产在 `descriptions/unitree/go2_description/config/{onnx,pytorch}/walk_natural/`；
+  `robot_control.yaml` 的 `policy_models.rl.folder` 由 `himloco` 改为 `walk_natural`。
+- 训练契约：5×45 纯本体历史，`history_order: term`，顺序 `[ang_vel, gravity_vec, commands,
+  dof_pos, dof_vel, actions]`；`action_scale=0.25`、kp=25/kd=0.5、无 clip/EMA、原始命令
+  （scale 1.0）；**joint_order 是 per-leg FL,FR,RL,RR**（Newton 默认；训练日志
+  `Resolved joint names ... JointPositionAction`），不要照抄 stand_up 的 type-major。
+- 验证（2026-12-27，MuJoCo，`rl=walk_natural, stand=stand_up`，`run_rl_pipeline_probe.sh`）：
+  3 控制器 active；stand_up 稳定（gz=-1.000、err=0.093 rad）→ Action success → RL locomotion；
+  500 Hz / 50 Hz / 300 次推理；前进 **ly=0.5 m/s、6 s** 时 `rt/sportmodestate` base x
+  -0.03 → +1.29 m（约 0.22 m/s），z 0.385–0.394 m，无跌倒/无 inference error。
+  `ly=0.15` 时几乎不动（~1 cm/6 s），probe 前进命令由 0.15 改为 0.5。
+- 测试：静态 18 passed、gtest 45 tests / 38 cases（`LoadsWalkNaturalDefaults` 覆盖新 manifest；
+  `LoadsHimlocoWithEveryCompiledBackend` 仍保留 himloco 作 legacy 后端测试）。
+- 未验收：真机、Webots、长时稳定性、横向/转向闭环（本轮只测前向 0.5）；`himloco` 资产未删除，
+  保留作 legacy/fallback。详见
+  [../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md](../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 
 ## 4. 维护约定
 

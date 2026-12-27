@@ -117,7 +117,7 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     double stand_kd_ = 3.5;
 
     // Eager policy loading: robot_control.yaml `policy_models.<slot>` -> model folder.
-    // Slots: `rl` = main locomotion model (replaceable; himloco now);
+    // Slots: `rl` = main locomotion model (replaceable; walk_natural now);
     //        `stand` = model-based getup used inside RL's stand_up phase;
     //        `down` = optional model for FIXEDDOWN (legacy PD when absent).
     std::string robot_pkg_ = "go2_description";

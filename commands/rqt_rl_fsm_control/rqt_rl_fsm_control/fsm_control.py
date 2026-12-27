@@ -4,7 +4,7 @@ The FSM has only three states: PASSIVE / FIXEDDOWN / RL.  Model-based stand-up
 is no longer an FSM state: this page sends a StandUp action goal
 (control_input_msgs/action/StandUp) to /rl_quadruped_controller/stand_up.
 The controller starts RL in its internal stand_up phase and automatically
-switches to the main motion model (policy slot `rl`, currently himloco) when
+switches to the main motion model (policy slot `rl`, currently walk_natural) when
 stand_up is stable.  All state comes from:
   /rl_quadruped_controller/fsm_state   std_msgs/String  passive|fixed down|rl
   /rl_quadruped_controller/rl_phase    std_msgs/String  stand_up|locomotion|""
@@ -102,7 +102,7 @@ class FsmControlWidget(QWidget):
         layout.addWidget(title)
         hint = QLabel(
             'FSM 只有 <b>PASSIVE / FIXEDDOWN / RL</b>；没有 FIXEDSTAND。'
-            '站立由 <b>StandUp Action</b> 触发（控制器在 RL 内部先跑 stand_up，稳定后自动切主运动模型 himloco）。'
+            '站立由 <b>StandUp Action</b> 触发（控制器在 RL 内部先跑 stand_up，稳定后自动切主运动模型 walk_natural）。'
         )
         hint.setWordWrap(True)
         hint.setStyleSheet('color: #555;')
@@ -125,7 +125,7 @@ class FsmControlWidget(QWidget):
         # ---- Stand-up action + FSM commands --------------------------------
         ctrl_group = QGroupBox('站立（Action）与状态命令')
         ctrl_layout = QVBoxLayout(ctrl_group)
-        self._standup_btn = QPushButton('调用站立  StandUp Action  (stand_up → 自动 himloco)')
+        self._standup_btn = QPushButton('调用站立  StandUp Action  (stand_up → 自动 walk_natural)')
         self._standup_btn.setMinimumHeight(48)
         self._standup_btn.setStyleSheet(
             'QPushButton { background:#2e7d32; color:white; font-weight:bold; font-size:14px; border-radius:4px; padding:8px; }'
@@ -252,7 +252,7 @@ class FsmControlWidget(QWidget):
             if self._phase == 'stand_up':
                 return 'RL · stand_up 翻身站立中（stand_up 模型）'
             if self._phase == 'locomotion':
-                return 'RL · locomotion 主运动模型（himloco）'
+                return 'RL · locomotion 主运动模型（walk_natural）'
             return 'RL（等待 phase）'
         return 'UNKNOWN（等待 controller）'
 
@@ -339,7 +339,7 @@ class FsmControlWidget(QWidget):
     def _handle_action_event(self, kind, payload):
         if kind == 'accepted':
             self._log('StandUp goal 已接受')
-            self._set_status('调用站立中：等待 stand_up 稳定后自动进入 himloco…')
+            self._set_status('调用站立中：等待 stand_up 稳定后自动进入 walk_natural…')
         elif kind == 'rejected':
             self._standup_pending = False
             self._refresh_ui()
@@ -366,7 +366,7 @@ class FsmControlWidget(QWidget):
             self._refresh_ui()
             if success:
                 self._log('✓ StandUp Action 成功：' + message)
-                self._set_status('✓ 站立稳定 → 已自动进入 himloco（RL locomotion）。', '#2e7d32')
+                self._set_status('✓ 站立稳定 → 已自动进入 walk_natural（RL locomotion）。', '#2e7d32')
             else:
                 self._log('⚠ StandUp Action 结束：status=%s success=%s message=%s'
                           % (status, success, message))
@@ -400,7 +400,7 @@ class FsmControlWidget(QWidget):
     def _on_send_velocity(self):
         if self._state != 'rl' or self._phase != 'locomotion':
             self._set_status(
-                '当前不是 RL locomotion（%s）；请先调用站立并等自动进入 himloco。'
+                '当前不是 RL locomotion（%s）；请先调用站立并等自动进入 walk_natural。'
                 % self._state_name(),
                 '#c62828',
             )

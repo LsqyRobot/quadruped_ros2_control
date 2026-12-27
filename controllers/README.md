@@ -14,7 +14,7 @@ smoke；`unitree_guide_controller` 尚未在 Webots 验证，详见
 
 | 目录 / 插件 | 状态 | 说明 | 文档 |
 |---|---|---|---|
-| `rl_quadruped_controller`<br>`rl_quadruped_controller/LeggedGymController` | ✅ 当前重点、已验证（MuJoCo） | 3 状态 FSM（`PASSIVE/FIXEDDOWN/RL`）+ RL 内部 `stand_up → locomotion` + StandUp Action + 自动摔倒恢复；模型槽 `rl=himloco`、`stand=stand_up`；500 Hz 更新 / 50 Hz 推理 | [README](rl_quadruped_controller/README.md) · [状态机](../docs/state_machine/README.md) · [验证](../docs/validation/v0.0.6/README.md) |
+| `rl_quadruped_controller`<br>`rl_quadruped_controller/LeggedGymController` | ✅ 当前重点、已验证（MuJoCo） | 3 状态 FSM（`PASSIVE/FIXEDDOWN/RL`）+ RL 内部 `stand_up → locomotion` + StandUp Action + 自动摔倒恢复；模型槽 `rl=walk_natural`（v0.0.8 自训）、`stand=stand_up`；500 Hz 更新 / 50 Hz 推理 | [README](rl_quadruped_controller/README.md) · [状态机](../docs/state_machine/README.md) · [验证](../docs/validation/v0.0.6/README.md) |
 | `unitree_guide_controller`<br>`unitree_guide_controller/UnitreeGuideController` | ✅ 保留、独立 FSM；Webots 未测 | 基于 unitree_guide 的旧式 guide FSM（`PASSIVE / FIXEDDOWN / FIXEDSTAND / TROTTING` 等）；与 RL FSM **互相独立**；使用键盘/`/control_input`；部分大步/长时输入已知不稳 | [README](unitree_guide_controller/README.md) · [键盘](../commands/keyboard_input/README.md) |
 | `ocs2_quadruped_controller` | ⚠️ 可选，未验收 | 基于 legged_control/ocs2_ros2；本机 OCS2 依赖未安装，未构建/未实跑；不要在当前验证流程中启动 | [README](ocs2_quadruped_controller/README.md) |
 | `leg_pd_controller` | ⚠️ 可选，未验收 | 简单关节 PD，供只有 effort command 的硬件配合位置控制器；当前 MuJoCo 路径未使用 | [README](leg_pd_controller/README.md) |

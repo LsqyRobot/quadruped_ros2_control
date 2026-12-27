@@ -93,7 +93,7 @@ ros2_control_node / controller_manager（FastDDS）
 rl_quadruped_controller:
   ros__parameters:
     policy_models:
-      rl:    {folder: himloco}    # 主运动模型：stand_up 稳定后自动切它
+      rl:    {folder: walk_natural}    # 主运动模型（v0.0.8 自训）：stand_up 稳定后自动切它
       stand: {folder: stand_up}   # 模型站立（getup，仅 RL stand_up phase）
       # down 未配置 -> FIXEDDOWN 使用 PD 轨迹
 ```

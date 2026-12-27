@@ -41,9 +41,9 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
 - **RL 当前契约**：`controller_manager.update_rate == 500`；RL 头文件都在
   `include/rl_quadruped_controller/`（`src/` 无 `.h/.hpp`）；`observation_rate_hz == 500.0`、
   `inference_rate_hz == 50.0`、`observation_queue_size == 100`、`inference_backend == "onnx"`、
-  `inference_model == ""`；`config/{onnx,pytorch,mnn}` 布局与 himloco/legged_gym/robot_lab/
+  `inference_model == ""`；`config/{onnx,pytorch,mnn}` 布局与 walk_natural/himloco/legged_gym/robot_lab/
   stand_up 资产。
-- **当前模型/FSM 契约**：`policy_models.rl.folder == "himloco"`、`stand.folder == "stand_up"`、
+- **当前模型/FSM 契约**：`policy_models.rl.folder == "walk_natural"`（v0.0.8；himloco 为 legacy）、`stand.folder == "stand_up"`、
   `joint_order` 是 `joints` 的排列；`PolicyModelConfig.h`/`RLModelManager.h`/`PolicyState.h`/
   `PolicyTransition.h` 存在，无 `Estimator.h`；stand_up manifest 的 `controller_joint_order ==
   joints`、类型分组 `joint_order`、42 维/term 历史、`action_scale=0.5`、EMA 0.6、
@@ -95,7 +95,7 @@ colcon test-result --verbose
   Torch 对比）、ONNX Runtime、MNN；4 套件（20 cases）。
 - `test_observation_pipeline.cpp`：100 帧 ring 容量/覆盖/latest-wins、ProprioceptiveObservation
   元数据、ObservationHistory `{5..0}` 新旧顺序、term-major getup 5 步历史布局；6 cases。
-- `test_model_manager.cpp`：himloco 清单/默认映射、旋转 `joint_order` 下 action clip/hip-scale/
+- `test_model_manager.cpp`：walk_natural 清单/默认映射（225 维 term-major、per-leg joint order、kp25/kd0.5）、旋转 `joint_order` 下 action clip/hip-scale/
   target/kp/kd 与 dof 映射、`lin_vel` 拒绝、robot_lab FR/FL/RR/RL 顺序与默认姿态、eager 槽位
   加载/按槽绑定、per-slot 后端 override（torch/onnx/mnn 目录解析）、stand_up 类型分组
   joint_order/默认姿态/term 历史/EMA/自动交接配置、**4-DOF 配置驱动关节数与
@@ -134,7 +134,7 @@ G1 **运行** smoke（MuJoCo `-r g1` + eth4 → 3 controllers → passive）不�
   与手工仿真/另一个测试并发；ROS domain 43 与 smoke 的 42 隔离。
 - 只测 Go2 默认场景与中等/安全输入；无长时间耐久、故障注入；C++ 单元测试覆盖队列/历史/
   推理后端/model manager/policy transition，底层控制器仍主要靠 E2E。
-- RL 策略质量/长时稳定性未验收；himloco 的 ONNX/MNN 已转换并做数值等价 + probe，其它策略
+- RL 策略质量/长时稳定性未验收；walk_natural（ONNX 约 0.22 m/s @ 0.5 命令）与 himloco 的 ONNX/MNN 已转换并做数值等价 + probe，其它策略
   未转换；单命令 OCS2 未实跑；详见 `../todo.md`。
 - `test_01` 的 `ldd`/构建路径检查假设默认 `~/quadruped_deps` 且用 Conan 流程。
 - 当前版本（v0.0.6）本轮跑了静态 17 + colcon 44 + 定向 RL probe/rqt/随机演示；**全量 29 项

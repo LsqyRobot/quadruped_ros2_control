@@ -363,7 +363,7 @@ def build_overview():
     ], '#e5dbff', '#6741d9', title_fs=19, body_fs=13, title_gap=10, line_gap=3)
     s.card(1440, 320, 310, 215, 'phase = locomotion', [
         'policy slot: rl = 主运动模型',
-        '当前 himloco（换 folder 即换模型）',
+        '当前 walk_natural（换 folder 即换模型）',
         'command 1/2 离开 RL；其它保持',
         '速度 lx/ly/rx；自动摔倒检测',
     ], '#d3f9d8', '#2b8a3e', title_fs=19, body_fs=13, title_gap=10, line_gap=3)
@@ -490,7 +490,7 @@ def build_standup_entry():
     # locomotion phase
     s.rect(400, 835, 880, 108, '#d3f9d8', '#2b8a3e', rounded=True, stroke_width=2.2)
     s.text(840, 861, 'RL locomotion phase（fsm_state = rl · rl_phase = locomotion）', fs=18, color='#2b8a3e')
-    s.text(840, 892, 'policy slot: rl = 主运动模型（当前 himloco；更换 folder 即更换模型，FSM 不变）', fs=13, color=GRAY)
+    s.text(840, 892, 'policy slot: rl = 主运动模型（当前 walk_natural；更换 folder 即更换模型，FSM 不变）', fs=13, color=GRAY)
     s.text(840, 919, '零速度起步；之后由 /control_input 的 lx/ly/rx 控制', fs=13, color=GRAY)
     s.arrow([(840, 943), (840, 973)], color=GRAY, stroke_width=2)
 
@@ -526,7 +526,7 @@ def build_standup_entry():
 # =========================================================================
 def build_standup_action():
     s = Scene('action', 1840, 760)
-    s.text(64, 42, 'rqt / StandUp Action：从点击到自动 himloco', fs=31, align='left')
+    s.text(64, 42, 'rqt / StandUp Action：从点击到自动 walk_natural', fs=31, align='left')
     s.text(64, 82,
            'rqt_rl_fsm_control · ActionClient → /rl_quadruped_controller/stand_up · 订阅 fsm_state（passive|fixed down|rl）与 rl_phase（stand_up|locomotion）',
            fs=14, color=MUTED, align='left')
@@ -557,7 +557,7 @@ def build_standup_action():
             'gate 满足：gz ≤ −0.90 ·',
             'qerr ≤ 0.35 · 持续 0.30 s',
             'StateRL 内部 phase 切换',
-            'policy slot: rl（himloco）',
+            'policy slot: rl（walk_natural）',
             'rl_phase → locomotion',
         ], '#d3f9d8', '#2b8a3e'),
         ('⑤ Action success → 页面', [

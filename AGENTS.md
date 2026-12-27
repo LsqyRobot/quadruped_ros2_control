@@ -5,8 +5,11 @@
 > **当前迭代分支 `v0.0.8`**（基于已合并的 v0.0.7）。v0.0.7 已合并：移除 Gazebo、Webots
 > R2025a 基础适配、关节数配置驱动。**v0.0.8 新增 G1 29-DoF 人形 passive-only 接入**
 > （[g1_description](descriptions/unitree/g1_description/README.md)、`HardwareUnitreeG1`、
-> `passive_only`、`scripts/run_g1_passive.sh`）。
-> 其余限制见 [todo.md](todo.md) §4/§8/§9。
+> `passive_only`、`scripts/run_g1_passive.sh`）。Go2 主运动模型由 `himloco` 切到用户自训的
+> `walk_natural`（`rl` 槽，225 维/5 帧 term-major 观测，per-leg FL,FR,RL,RR 关节顺序，
+> `action_scale=0.25`，kp=25/kd=0.5；见
+> [walk_natural README](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)）。
+> 其余限制见 [todo.md](todo.md) §4/§8/§9/§10。
 > 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支 **`main`**。
 > 行为以代码 + [docs/state_machine/README.md](docs/state_machine/README.md) 为准。
@@ -34,7 +37,7 @@ ros2_control** 下的控制栈：`unitree_guide_controller` 是独立保留的 g
 FIXEDSTAND/TROTTING 等）；`rl_quadruped_controller` 是当前重点（3 状态 FSM + Action）；
 `ocs2_quadruped_controller` 是保留但**依赖未装、未验收**的可选模块。不要删 guide/OCS2。
 
-当前 RL 控制链（默认 ONNX；`policy_models`: `rl=himloco`、`stand=stand_up`、`down` 未配置）：
+当前 RL 控制链（默认 ONNX；`policy_models`: `rl=walk_natural`、`stand=stand_up`、`down` 未配置）：
 
 ```text
 PASSIVE（阻尼 kp=0/kd=1） --command 2--> FIXEDDOWN（PD 轨迹，1.8 s dwell）
@@ -42,7 +45,7 @@ PASSIVE（阻尼 kp=0/kd=1） --command 2--> FIXEDDOWN（PD 轨迹，1.8 s dwell
               StandUp Action / 自动摔倒恢复 ───┴─→ RL stand_up（slot stand = stand_up ONNX）
                                                         │ 最短 1.8 s + gate 0.30 s
                                                         ▼
-                                                RL locomotion（slot rl = 主运动模型；当前 himloco）
+                                                RL locomotion（slot rl = 主运动模型；当前 walk_natural）
 ```
 
 ## 2. 当前状态机（v0.0.6，不要改回旧设计）
@@ -55,7 +58,7 @@ RL 控制器 FSM **只有 `PASSIVE` / `FIXEDDOWN` / `RL`**，没有 `FIXEDSTAND`
 |---|---|---|
 | `PASSIVE` | `StatePassive`：kp=0、kd=1，command=0 | 仅 `command 2 → FIXEDDOWN`；`0/1/3` 保持；无 dwell |
 | `FIXEDDOWN` | PD 轨迹（无 `down` 槽；tanh 1.2 s → down_pos，1.8 s dwell 后才接受切换）；进入清 command=0 | dwell 后仅 `command 1 → PASSIVE`；`0/2/3` 保持；**`command 2` 不站立** |
-| `RL`（复合 `StateRL`） | phase `stand_up`（`stand` 槽）→ 稳定后 phase `locomotion`（`rl` 槽 = 主运动模型，当前 himloco；换 `policy_models.rl.folder` 可换模型，FSM 不变） | `command 1 → PASSIVE`；`command 2 → FIXEDDOWN`；`0/3` 保持 RL；无 dwell |
+| `RL`（复合 `StateRL`） | phase `stand_up`（`stand` 槽）→ 稳定后 phase `locomotion`（`rl` 槽 = 主运动模型，当前 walk_natural；换 `policy_models.rl.folder` 可换模型，FSM 不变） | `command 1 → PASSIVE`；`command 2 → FIXEDDOWN`；`0/3` 保持 RL；无 dwell |
 
 - **StandUp Action**：`control_input_msgs/action/StandUp`；`/rl_quadruped_controller/stand_up`；
   空 Goal；feedback（phase waiting_down/damping/stand_up、fsm_state、elapsed、gz、joint_error）；
@@ -175,6 +178,11 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   的 `network_interface`。`run_g1_passive.sh` 自动选接口并导出 `G1_DDS_INTERFACE`；Go2 仍用
   `lo`。`passive_only: true` 时 RL 控制器不加载 `policy_models`、忽略 `/control_input` 与
   StandUp，`fsm_state` 恒为 passive；G1 会倒地（预期），没有 G1 站立/行走策略。
+- **Go2 walk_natural 的坑（v0.0.8）**：默认 `rl=walk_natural`；它的训练侧关节顺序是 per-leg
+  FL,FR,RL,RR，**不是** `stand_up` 的 joint-type-major（getup 强制 physx 顺序；walk 用 Newton
+  默认顺序）。若照抄 stand_up 的 `joint_order`，机器人会立刻塌掉/倒退。换模型先核对训练日志的
+  `Resolved joint names for the action term JointPositionAction`；`ly=0.15` 几乎不动是策略在
+  小命令下步幅小，用 `ly=0.5` 验收（6 s ~1.3 m，~0.22 m/s）。
 - **Webots 适配的坑（v0.0.7）**：本机 Webots 是 WSL 内 Linux R2025a（`/usr/local/webots/webots`），
   必须用 `webots-controller --protocol=ipc`（`webots_ros2_driver` 的默认 WSL 逻辑假设 Windows
   Webots/TCP，不能直接用）；`webots_ros2_control::Ros2Control` 内嵌 controller_manager，
@@ -232,12 +240,22 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   FIXEDDOWN 需要。观测帧/命令/EMA/共享 fixed 状态均为动态 vector；不要再加回 12 常量或
   `std::array<...,12>`（Go2 只是 N=12 的一个实例）。唯一保留的 3 维/4 元数是 command/IMU
   物理语义，不是 DOF。
-- `robot_control.yaml`：`policy_models.rl.folder=himloco`、`stand.folder=stand_up`、`down` 未配置。
+- `robot_control.yaml`：`policy_models.rl.folder=walk_natural`、`stand.folder=stand_up`、`down` 未配置。
   - `rl` = 主运动模型：stand_up 稳定后自动切它；换 `policy_models.rl.folder` + 资产，FSM 不变。
   - `stand` = 模型站立（getup）：仅 RL `stand_up` phase；当前是进入 RL/Action/fall recovery 的必需槽。
   - `down` 可选；未配置时 FIXEDDOWN 用 PD 轨迹。`inference_backend` 默认 `onnx`（可 per-slot/
     manifest 覆盖 pytorch/mnn），启动时 eager-load 全部 `policy_models.*`，运行时不切换。
   - 额外槽位只会被加载，FSM 只消费 `rl`/`stand`/`down`；多技能 FSM 是 todo 开放项。
+- **`walk_natural`（v0.0.8 默认 `rl`）**：来自用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`；
+  5 帧 × 45 维 = 225，`history_order: "term"`、`observations_history: [4,3,2,1,0]`，观测顺序
+  `["ang_vel","gravity_vec","commands","dof_pos","dof_vel","actions"]`；`action_scale=0.25`，
+  `rl_kp=25`/`rl_kd=0.5`，无 action clip、无 EMA，原始 commands（scale 1.0），
+  `default_dof_pos=[0.1,0.8,-1.5,-0.1,0.8,-1.5,0.1,0.8,-1.5,-0.1,0.8,-1.5]`（per-leg）。
+  **关节顺序是 per-leg FL,FR,RL,RR（与 controller `joints` 相同），不是 `stand_up` 的
+  joint-type-major**（walk 任务 `joint_ordering: null` → Newton 默认；训练日志的
+  `Resolved joint names ... JointPositionAction` 是 per-leg）。`stand_up` 仍是 type-major。
+  `run_rl_pipeline_probe.sh` 前进命令已改为 `ly=0.5`（`ly=0.15` 几乎不动）；实测 0.5 命令下
+  base 约 0.22 m/s、6 s 前进 ~1.3 m。`himloco` 资产保留为 legacy/后端测试，不再默认加载。
 - stand_up manifest 要点：42 维/帧 × 5 帧 **term-major**（210），`history_order: "term"`；
   训练侧按关节类型分组的 `joint_order` 与控制器按腿顺序的 `controller_joint_order` 做 name
   remap；`action_scale=0.5`、clip ±5、EMA 0.6、kp=25/kd=0.5；改 config 时 onnx/pytorch 同步。
