@@ -331,6 +331,24 @@ bash scripts/run_rqt_control.sh
 - 没有 `FIXEDSTAND`、没有 `fixed stand` 状态字符串；`command 3` 不再使用。自动摔倒恢复
   不经过 Action，但页面同样用 fsm_state/rl_phase 显示。
 
+### 随机摔倒姿态演示（v0.0.6 追加）
+
+```bash
+bash scripts/run_random_pose_demo.sh   # 生成 3 个随机摔倒姿态并逐个调用真实 StandUp Action
+```
+
+- 生成器 `scripts/tools/gen_fallen_pose_scene.py`：随机基座 roll/pitch/yaw + x/y/z +
+  12 个关节角（seed `20261227 + 101·i`）；场景用 MuJoCo keyframe 0 表示姿态。
+- `scripts/tools/random_pose_standup_demo.py`：控制器先 normal scene → FIXEDDOWN → StandUp →
+  RL locomotion，再把仿真场景换成随机姿态、GUI `Load key` 载入 key 0、立即发 StandUp Action：
+  `RL locomotion → PASSIVE 阻尼 0.6 s → RL stand_up → 自动 RL locomotion`。
+- 结果：3/3 成功；每次 2.41 s；交接 `gz −0.99 ~ −1.00`、`mean|q−q0| 0.082–0.103 rad`；
+  成功后 2.2 s 无复倒；默认门限未放宽（0.35）。另 8 个 near-down/default-tilt keyframe 样本
+  也全部成功（共 11/11 有效样本）。视频/分镜/指标：`docs/validation/v0.0.6/README.md` §6。
+- **是 keyframe 姿态注入，不是真实随机推倒动力学**；任意姿态/楼梯/高台/真机仍未验收。
+  MuJoCo 的 hinge 实际角度是 `qpos − ref`，不能用 joint `ref` 设置初始关节角；随机姿态高度
+  可能穿地，必要时 `--lift`。详见验证记录 §6.3。
+
 ## 构建 / 运行 / 测试
 
 ```bash
@@ -353,14 +371,16 @@ RL 阶段 500 Hz updates / 50 Hz inference / 300 次推理；stand_up→locomoti
 Action from FIXEDDOWN 1.8 s、from PASSIVE（安全路线 FIXEDDOWN→dwell→stand_up）约 3.7 s、
 from RL locomotion 先 0.6 s damping；cancel 回 PASSIVE 并返回 canceled；强制阈值 −1.5 的
 自动摔倒恢复循环 `RL locomotion → Fall detected → PASSIVE → RL stand_up → RL locomotion`
-通过；rqt 点击 StandUp 按钮实机成功。完整记录：
+通过；rqt 点击 StandUp 按钮实机成功；随机摔倒姿态演示 3/3（公开视频）+ 8 个补充 keyframe
+样本全部成功（11/11，默认门限）。完整记录：
 [`docs/validation/v0.0.6/README.md`](../../docs/validation/v0.0.6/README.md)。
 v0.0.5 演示录屏（旧 4 状态设计，历史）：
 [`docs/validation/v0.0.5/go2_getup_standup_demo.mp4`](../../docs/validation/v0.0.5/go2_getup_standup_demo.mp4)。
 
-未验收/限制（v0.0.6）：`down` 仍为旧 PD；任意倾倒/侧躺/楼梯/慢速平稳/真机未验证；
-stand_up gate 只用 gravity + 默认姿态（无高度/足端接触）；Action 无超时/重试；`stand` 槽
-必需（旧配置无 stand 槽时 RL 不可达）；没有 `FIXEDSTAND` fallback；`lin_vel` 观测/Estimator
-safety 不提供；无运行时 unload/reload/backend 切换；其它 model_folder 转换未验证。
+未验收/限制（v0.0.6）：`down` 仍为旧 PD；随机 keyframe 姿态演示 11/11 成功，但真实随机
+推倒/任意极端姿态/楼梯/慢速平稳/真机未验证；stand_up gate 只用 gravity + 默认姿态（无高度/
+足端接触）；Action 无超时/重试；`stand` 槽必需（旧配置无 stand 槽时 RL 不可达）；没有
+`FIXEDSTAND` fallback；`lin_vel` 观测/Estimator safety 不提供；无运行时 unload/reload/backend
+切换；其它 model_folder 转换未验证。
 完整问题/风险见 [docs/state_machine/README.md](../../docs/state_machine/README.md) §9 与
 [todo.md](../../todo.md)。

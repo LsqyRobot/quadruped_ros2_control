@@ -7,7 +7,9 @@
 > 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支是 **`main`**。
 > 当前特性分支：**`v0.0.6`**（基于已合并的 `main@5513e48` = v0.0.5）。最近的大改：
-> `254a7bb` — **RL 控制器 3 状态 FSM + StandUp Action（无 FIXEDSTAND）**。
+> `254a7bb` — **RL 控制器 3 状态 FSM + StandUp Action（无 FIXEDSTAND）**；其后追加
+> `AGENTS.md`（`ce920fe`）与 **随机摔倒站立演示**（v0.0.6 视频/GIF + 生成/演示脚本；
+> 见 [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md) §6）。
 
 ## 0. 接手先读这些（按顺序）
 
@@ -18,7 +20,7 @@
 | 3 | [version.txt](version.txt) | 版本历史与每轮做了什么（顶部是 v0.0.6） |
 | 4 | [controllers/rl_quadruped_controller/README.md](controllers/rl_quadruped_controller/README.md) | RL 包实现细节：模型清单、槽位、观测/推理、FSM 改动 |
 | 5 | [README.md](README.md) | 总入口、启动/测试、历史背景（**§0.7 是 v0.0.5 历史 4 状态设计；§0.8 才是 v0.0.6**） |
-| 6 | [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md) | v0.0.6 实测：Action、rqt、自动摔倒恢复、测试计数 |
+| 6 | [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md) | v0.0.6 实测：Action、rqt、自动摔倒恢复、测试计数、**随机摔倒演示（§6，视频/GIF/方法/限制）** |
 | 7 | [tests/README.md](tests/README.md) | pytest / gtest 结构与断言清单 |
 
 **不要照抄的历史材料**：
@@ -125,6 +127,10 @@ colcon test-result --verbose
 
 # RL 端到端 probe（domain 43；artifacts: build/rl_pipeline_probe/{control,mujoco}.log）
 bash scripts/run_rl_pipeline_probe.sh
+
+# 随机摔倒 → StandUp Action 演示（3 个随机姿态，seed 20261227；需要 WSLg + xdotool）
+bash scripts/run_random_pose_demo.sh
+# 产物：build/fallen_pose_demo/pose_0X/、build/random_pose_demo/pose_0X/metrics.json
 ```
 
 手动运行：
@@ -174,6 +180,16 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
   并 `git diff` 检查；不要把 `-1.5` 留在 `robot_control.yaml`。
 - 不要提交 `build/`、`install/`、`log/`、`.log`、`.typescript`；`.gitignore` 已覆盖日志/缓存。
   原始日志放在 `build/`，`docs/validation/` 只放摘要/截图/视频。
+- **MuJoCo 随机姿态的坑（v0.0.6 演示踩过）**：hinge 关节的**实际角度 = `qpos − ref`**，
+  `qpos0` 又初始化为 `ref`；所以把目标角度写进 `<joint ref="...">` 只改变 qpos0、物理初始角
+  仍是 0。第一版随机姿态因此关节角没生效 + 基座高度穿地，机器人一启动就弹飞，出现大量
+  假失败。最终做法是保持 refs=0，把随机姿态写进 **`<keyframe><key name="home" qpos="...">`**
+  （已有 key 0），在 MuJoCo GUI 用 `Load key` 载入：`scripts/tools/random_pose_standup_demo.py`
+  用 `xdotool` 点击窗口相对坐标 **(75, 540)**（client 1706×960）。换 window/UI 缩放要改
+  `LOAD_KEY_CLICK`；`gen_fallen_pose_scene.py` 不自动检查穿地，换 seed 用 `--lift`。
+- 随机姿态演示的媒体是用 Windows 端抓 MuJoCo 窗口帧（约 12.4 fps）+ ffmpeg 合成（WSLg
+  OpenGL 下 x11grab 黑屏）；`Load key` 也是 WSLg/xdotool 演示工具，**不是产品接口**。演示
+  脚本使用独立 `ROS_DOMAIN_ID=55` 并会清理旧 sim/controller，勿与手动 rqt 栈同时运行。
 
 ## 5. 代码地图（优先看哪些文件）
 
@@ -195,8 +211,10 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
 | `libraries/quadruped_bringup/launch/mujoco.launch.py` | 共享单命令 launch（外部 sim + robot_state_publisher + controller_manager + broadcasters + controller） |
 | `commands/keyboard_input/` | 旧 guide 键盘节点（RL 不用它；`/control_input` 共用） |
 | `scripts/tools/rl_pipeline_probe.py` | 当前 probe：`PASSIVE → cmd2 → FIXEDDOWN → StandUp Action → RL stand_up → locomotion → 6s 前进`；包含“无 fixed stand”断言 |
-| `docs/state_machine/` | 状态机 README + 3 套 Excalidraw（`.excalidraw` + PNG）+ builder |
-| `docs/validation/v0.0.6/` | 当前实测记录 + rqt Action 截图 |
+| `scripts/tools/gen_fallen_pose_scene.py` | 随机摔倒姿态生成器：随机 base roll/pitch/yaw/x/y/z + 12 关节角（seed `20261227+101·i`），写入 MuJoCo keyframe 0；`--lift` 可抬高基座；输出 scene/pose.json/assets 链接 |
+| `scripts/tools/random_pose_standup_demo.py` | 单姿态 runner：normal scene 起 RL locomotion → 换随机 scene → xdotool 点 MuJoCo `Load key` (key 0) → 立即 StandUp Action → 2.2s 保持/看是否复倒；写 `metrics.json` |
+| `scripts/run_random_pose_demo.sh` | 一键生成 3 个场景并逐个跑 demo（ROS_DOMAIN_ID=55；会清理残留 sim/controller） |
+| `docs/validation/v0.0.6/` | 当前实测记录 + rqt Action 截图 + 随机摔倒视频/GIF/contact sheet/metrics（§6） |
 | `todo.md`, `version.txt` | 未解决问题 / 版本历史 |
 
 构建/头文件约定：**所有头文件放在各自包 `include/<pkg>/...`，`src/` 只放 `.cpp`**
@@ -282,8 +300,11 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
 - stand_up phase 最短 1.8 s 是硬编码；仅有重力+姿态门限，没有 base height/足端接触。
 - `stand` 槽必需；其他机器人/旧配置（无 stand 槽）下 RL 不可达、Action server 不启动。
 - `command 3` 不再使用、FIXEDDOWN `command 2` 不再站立；旧 `2→2→3` 脚本必须改用 Action。
-- 摔倒检测仅 `RL locomotion` + `gz > −0.5` 连续 0.4 s；跳跃/爬楼可能误触；真实摔倒/任意
-  倾倒未系统验收；自动恢复无失败重试；无 watchdog/急停。
+- 摔倒检测仅 `RL locomotion` + `gz > −0.5` 连续 0.4 s；跳跃/爬楼可能误触；自动恢复无
+  失败重试；无 watchdog/急停。v0.0.6 的随机摔倒演示（3 个公开 uniform + 8 个补充
+  near-down/default-tilt keyframe 样本，11/11 成功，默认门限 0.35）证明了 stand_up 可从
+  多个随机姿态站起，但**是 keyframe 姿态注入、不是真实推倒动力学**；任意极端姿态、真实
+  碰撞/楼梯/高台/真机仍未验收（见 validation §6）。
 - rqt：只逐项点测了 PASSIVE 的 StandUp 按钮（另 probe 测了 Action 各入口/cancel）；趴下/
   速度按钮/页面取消未逐项点测；速度锁存无 deadman；topic/namespace 写死；GUI 无自动化测试。
 - 完整列表与状态见 [todo.md](todo.md) 的「已知问题 / 风险记录：v0.0.6」。

@@ -19,10 +19,18 @@
 
 ### A. StandUp Action / RL stand_up phase / 3 状态 FSM
 
-- [ ] **真实摔倒 / 任意倾倒未系统验收**：只在固定 down 姿态→stand_up→loco 的既有链路和
-  强制阈值 −1.5 的摔倒环上验证；未系统测试任意侧翻/仰躺/楼梯/高台。一次错误地从 PASSIVE
-  （仍站立）直接触发 getup 造成真实 Sim 倒地和自动恢复循环，随后已改成
-  PASSIVE→FIXEDDOWN 的安全路线并验证通过；这不是受控摔倒验收。
+- [ ] **真实摔倒 / 任意倾倒未系统验收**：除固定 down 姿态→stand_up→loco 与强制阈值 −1.5
+  的摔倒环外，v0.0.6 追加了随机摔倒演示（[validation §6](docs/validation/v0.0.6/README.md)）：
+  keyframe 注入 3 个 uniform 随机姿态（公开视频）+ 8 个 near-down/default-tilt 补充样本，
+  默认门限下 **11/11 成功**（3 个公开视频每段 2.41 s、2.2 s 无复倒）。但这是 **keyframe
+  姿态注入，不是随机外力/真实推倒动力学**；只覆盖这些采样分布，任意极端姿态/楼梯/高台/
+  真机仍未验收。一次错误地从 PASSIVE（仍站立）直接触发 getup 造成真实 Sim 倒地和自动恢复
+  循环，随后已改成 PASSIVE→FIXEDDOWN 的安全路线并验证通过；这不是受控摔倒验收。
+- [ ] **随机摔倒演示工具限制**：`scripts/tools/gen_fallen_pose_scene.py` 不自动检查穿地
+  （换 seed 可用 `--lift`）；MuJoCo `Load key` 通过 xdotool 点击窗口相对坐标 (75,540)，依赖
+  WSLg/MuJoCo UI 布局；runner 使用 `ROS_DOMAIN_ID=55` 并会清理残留 sim/controller；这些是
+  验证/演示脚本，不是产品接口。视频由 Windows 端抓帧合成（WSLg OpenGL x11grab 黑屏），
+  原始帧/抓帧脚本未入库，只提交 MP4/GIF/contact sheet/metrics。
 - [ ] **Action 没有超时 / 自动失败重试**：`auto_stand_to_rl: false`、门限长期不满足或 stand_up
   一直起不来时，goal 会一直停在 `stand_up`；无 timeout、无自动 abort/retry、无失败诊断。
   当前只能 cancel（回 PASSIVE）或 command 1/2 覆盖。
@@ -57,7 +65,7 @@
 - [ ] **无高度/接触门限**：stand_up gate 用 `gz ≤ −0.90` + `mean|q−q_default| ≤ 0.35 rad`
   持续 0.30 s，并用 1.8 s 最短 phase 防早切；训练成功门里的高度/接触仍不可观测。
 - [ ] **无恢复统计 / 无重试上限**：stand_up 失败即长期停留；无自动回 PASSIVE、告警或重试；
-  无真实物理摔倒的系统测试（仅为强制阈值和一次误触发观察）。
+  无真实物理摔倒的系统测试（仅为强制阈值、一次误触发观察和 v0.0.6 keyframe 随机姿态演示）。
 - [ ] **自动恢复与 Action 的并发**：自动 stand_up 中调用 Action 会被 abort；PASSIVE pending
   中 Action 会加入阻尼；这些分支部分测过但未做完整 concurrent 测试。
 - [ ] **`fall_recovery.enabled:false`** 只关闭自动检测；手动 StandUp Action 仍会经过

@@ -36,6 +36,20 @@ v0.0.6 本轮新增
   保留阻尼/趴下/取消站立与 RL locomotion 速度（仅 locomotion 时启用）。MuJoCo 实机从 PASSIVE
   点击 Action 按钮：`PASSIVE→FIXEDDOWN→RL stand_up→RL locomotion`，action success，截图
   `docs/validation/v0.0.6/rqt_standup_action.png`。probe 重写为 Action 流程。
+- **随机摔倒站立演示（v0.0.6 追加）**：新增 `scripts/tools/gen_fallen_pose_scene.py`
+  （随机基座 roll/pitch/yaw + 位置/高度 + 12 关节角；seed `20261227 + 101·i`）、
+  `scripts/tools/random_pose_standup_demo.py` 与 `scripts/run_random_pose_demo.sh`。
+  3 个公开随机姿态（roll −73°/−158°/+106°）以 MuJoCo keyframe 0 注入，控制器在
+  `RL locomotion` 下调用同一 StandUp Action → `PASSIVE 阻尼 0.6 s → RL stand_up →
+  自动 RL locomotion`：**3/3 成功**，每次 **2.41 s**，交接 gz −0.99~−1.00、
+  mean|q−q0| 0.082–0.103 rad，成功后 2.2 s 无 Fall detected；**默认门限未放宽**。
+  另 8 个 near-down/default-tilt keyframe 补充样本也全部成功（合计 11/11 有效样本）。
+  媒体：`docs/validation/v0.0.6/go2_random_fall_standup_demo.mp4`（15 s, 960×784,
+  1.9 MB）、`go2_random_fall_standup_preview.gif`（6.6 MB）、
+  `go2_random_fall_standup_contact_sheet.jpg`、`random_fall_standup_metrics.json`；
+  **根 README 顶部嵌入 GIF 预览 + MP4 链接**，state_machine §8.1 / validation §6 记录方法、
+  表格与限制。注意：是 keyframe 姿态注入，不是物理推倒；MuJoCo hinge 实际角 = qpos − ref，
+  不能用 joint `ref` 设置初始角（已踩坑，最终用 keyframe qpos + GUI `Load key`）。
 - **状态机文档 + Excalidraw 图 v0.0.6 重绘**：`docs/state_machine/README.md`（3 状态、
   command 表、Action 路径/门限、摔倒恢复、时序、已知问题、重绘说明）+ 3 张新图
   `go2_rl_fsm_overview` / `go2_rl_standup_entry` / `go2_rl_standup_action`
@@ -48,9 +62,9 @@ v0.0.6 本轮新增
   success；cancel 回 PASSIVE；强制阈值自动摔倒循环通过；rqt 点击实测成功。完整见
   `docs/validation/v0.0.6/README.md`。
 - **已知问题**：Action 无 timeout/retry；stand_up phase 最短 1.8 s 硬编码；`stand` 槽变为
-  必需（旧配置/其他机器人未适配）；command 3 与 FIXEDDOWN command 2 语义变化；真实摔倒/
-  任意倾倒/楼梯未系统验证；rqt 速度锁存无 deadman、部分按钮未逐项点测等；详见
-  `todo.md` 的 v0.0.6 已知问题节。
+  必需（旧配置/其他机器人未适配）；command 3 与 FIXEDDOWN command 2 语义变化；随机摔倒
+  演示为 keyframe 注入（非真实推倒/任意极端姿态）、真实物理摔倒/楼梯/高台/真机未系统验证；
+  rqt 速度锁存无 deadman、部分按钮未逐项点测等；详见 `todo.md` 的 v0.0.6 已知问题节。
 
 v0.0.5 本轮新增（历史设计，已合并到 main@5513e48；含已删除的 FIXEDSTAND）
 ----------------

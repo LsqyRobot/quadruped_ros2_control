@@ -9,6 +9,35 @@
 
 > **日志约定（v0.0.4 起）**：生成的 `.log` / `.typescript` 原始日志不再入库（已加入 `.gitignore`）；`docs/validation/` 只保留 README、JSON、stats/measurements 等摘要。历史记录中以代码字体出现的 `.log` 文件名是当时的原始日志名，对应文件已移除；运行脚本可在本地 `build/` 重新生成。
 
+## 演示：随机摔倒 → StandUp Action 站起（v0.0.6）
+
+[![Go2 随机摔倒后由 StandUp Action 站起（GIF 预览）](docs/validation/v0.0.6/go2_random_fall_standup_preview.gif)](docs/validation/v0.0.6/go2_random_fall_standup_demo.mp4)
+
+▶ [完整视频 MP4（15 s · 960×784 · 1.9 MB）](docs/validation/v0.0.6/go2_random_fall_standup_demo.mp4)
+· [分镜 contact sheet](docs/validation/v0.0.6/go2_random_fall_standup_contact_sheet.jpg)
+· [实测指标 JSON](docs/validation/v0.0.6/random_fall_standup_metrics.json)
+· [完整验证记录](docs/validation/v0.0.6/README.md)
+
+- **随机生成 3 个摔倒姿态**：`roll/pitch/yaw`（−73°/−9°/+124°、−158°/+23°/+86°、
+  +106°/+26°/−43°）、基座位置/高度与 12 个关节角均由固定种子 `20261227 + 101·i` 随机采样
+  （`scripts/tools/gen_fallen_pose_scene.py`），不是把机器人摆到固定趴下姿态。
+- **每段调用同一个 StandUp Action**：控制器处于 `RL locomotion` 时，仿真器把场景重置为
+  随机摔倒姿态（keyframe 0，经 MuJoCo GUI `Load key` 载入）并立即发
+  `/rl_quadruped_controller/stand_up`：`RL locomotion → PASSIVE 阻尼 0.6 s → RL stand_up
+  → 自动 RL locomotion`（主模型 himloco）。`fsm_state` 始终是 `rl`，**没有 FIXEDSTAND**。
+- **结果**：3/3 成功；每次 Action 2.41 s；交接时 `gz −0.99 ~ −1.00`、
+  `mean|q−q0| 0.082–0.103 rad`；Action 成功后保持 2.2 s 无 `Fall detected` / 无复倒。
+  **门限没有为演示放宽**（`gz ≤ −0.90`、`mean|q−q0| ≤ 0.35 rad` 持续 0.30 s + stand_up
+  phase 最短 1.8 s）。
+- 另有 8 个补充随机样本（near-down/default-tilt keyframe，同一默认门限）在 MuJoCo 中也全部
+  恢复成功；完整列表与限制见 [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)。
+- 复现（WSLg + xdotool；生成 3 个场景并逐个走完整控制器+Action 流程）：
+  ```bash
+  bash scripts/run_random_pose_demo.sh
+  ```
+- 以上是 **MuJoCo 仿真样例**，不等于任意摔倒姿态/真实碰撞动力学/真机安全；视频拍摄用
+  keyframe 注入而非真实推倒（详见验证记录的“方法与限制”）。
+
 **v0.0.4 · WSL2 / Ubuntu 22.04 · ROS2 Humble · MuJoCo 4.2.0 · Conan 2**
 
 这是 [`legubiao/quadruped_ros2_control`](https://github.com/legubiao/quadruped_ros2_control)
@@ -365,6 +394,13 @@ ros2 launch unitree_guide_controller mujoco.launch.py pkg_description:=go2_descr
   rl locomotion`，500/50 Hz、300 次推理；stand_up→locomotion 实测 1.80 s；Action from PASSIVE
   约 3.7 s、from RL locomotion 先 0.6 s damping。完整记录见
   [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)。
+- **随机摔倒站立演示（v0.0.6 追加）**：随机生成 3 个摔倒姿态（随机 roll/pitch/yaw、位置/
+  高度、12 关节角，种子 `20261227 + 101·i`），在 `RL locomotion` 下经 keyframe 载入并调用
+  同一个 StandUp Action；3/3 成功，每次 2.41 s，默认门限未放宽，成功后 2.2 s 无复倒。
+  视频/GIF/分镜：[docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)；
+  新增 `scripts/tools/gen_fallen_pose_scene.py`、`scripts/tools/random_pose_standup_demo.py`、
+  `scripts/run_random_pose_demo.sh`。另 8 个 near-down/default-tilt 随机样本也在 MuJoCo 中
+  恢复成功；仍是仿真 keyframe 注入，非真实推倒/任意姿态/真机验收。
 - 待办：见 [todo.md](todo.md)（Action 超时/重试、真实摔倒/楼梯/高台、`stand` 槽兼容、rqt 细节、
   AS2-W/多技能 FSM）。
 

@@ -374,6 +374,32 @@ RL locomotion → Fall detected → Switched rl→passive → 0.6 s
 > 只测试了上述路径（含 action from FIXEDDOWN / PASSIVE / RL locomotion 与 cancel）；
 > 无 `FIXEDSTAND`；`command` 的 dwell/override 边界与 rqt 速度按钮仍未逐项实机验证，见 §9。
 
+### 8.1 随机摔倒姿态演示（v0.0.6 追加）
+
+![Go2 随机摔倒姿态 → StandUp Action 站起（contact sheet）](../validation/v0.0.6/go2_random_fall_standup_contact_sheet.jpg)
+
+▶ [视频 MP4（15 s）](../validation/v0.0.6/go2_random_fall_standup_demo.mp4)
+· [GIF 预览](../validation/v0.0.6/go2_random_fall_standup_preview.gif)
+· [实测指标 JSON](../validation/v0.0.6/random_fall_standup_metrics.json)
+· [完整验证记录 §6](../validation/v0.0.6/README.md)
+
+- `scripts/tools/gen_fallen_pose_scene.py` 随机生成 3 个摔倒姿态（随机基座 roll/pitch/yaw、
+  位置/高度、12 个关节角；seed `20261227 + 101·i`），`scripts/run_random_pose_demo.sh`
+  逐个用 keyframe 载入 MuJoCo，并在控制器处于 `RL locomotion` 时调用 **同一个 StandUp
+  Action**：`RL locomotion → PASSIVE 阻尼 0.6 s → RL stand_up → 自动 RL locomotion`。
+- 结果：**3/3 成功**，Action 每次 **2.41 s**，交接时 `gz −0.99 ~ −1.00`、
+  `mean|q−q0| 0.082–0.103 rad`；成功后保持 2.2 s 无复倒；**默认门限未放宽**（0.35）。
+  另 8 个 near-down/default-tilt keyframe 样本（stand-alone）也全部成功；合计 11/11 有效样本。
+  覆盖 roll −158°（仰翻）、−73°/−79°（侧翻）、+106°、−26°（近趴卧）等姿态。
+- **不是物理推倒**：演示通过 keyframe 注入姿态（MuJoCo `Load key`），没有模拟随机外力/真实
+  摔倒动力学；任意姿态、真实碰撞、楼梯/高台、真机仍未验收。完整边界见
+  [v0.0.6 验证记录 §6.3](../validation/v0.0.6/README.md)。
+- **MuJoCo 构造陷阱**：hinge 实际角度 = `qpos − ref`，qpos0 = `ref`；把角度写进 joint `ref`
+  并不会改变物理初始角（实测仍在 0 位），且随机基座高度可能穿地导致弹飞。最终用 keyframe
+  `qpos`（refs=0）+ `Load key` 生成/载入姿态；生成器不自动做穿地检查，换 seed 可用 `--lift`。
+- 录制在 Windows 端抓 MuJoCo 窗口帧（WSLg 下 OpenGL x11grab 为黑屏）；`Load key` 用
+  `xdotool` 点击窗口相对坐标 (75, 540)——都是演示工具细节，不是产品接口。
+
 ---
 
 ## 9. 边界与已知问题（先看这里）
@@ -392,9 +418,11 @@ RL locomotion → Fall detected → Switched rl→passive → 0.6 s
 - **摔倒检测**仍仅用 IMU projected gravity z + 0.4 s hold；无 base height/足端接触；只在 RL
   locomotion 生效；跳跃/爬楼/高台大姿态可能误触；阈值需按技能调。没有系统性真实摔倒验收
   （仅在一次错误从 PASSIVE 直接站立的测试中观察到真实 Sim 倒地和自动恢复循环；随后已改为
-  PASSIVE→FIXEDDOWN 安全路径）。
-- **无 FIXEDSTAND 后的恢复边界**：stand_up 若失效无 fallback/重试上限；任意侧翻/仰躺姿态
-  未验证；无恢复统计、急停、看门狗；`PASSIVE` / `FIXEDDOWN` 中摔倒不触发自动恢复。
+  PASSIVE→FIXEDDOWN 安全路径）。§8.1 的随机姿态演示是 keyframe 注入（3 个公开 + 8 个补充，
+  11/11 成功），**不是**随机外力/真实摔倒动力学验收。
+- **无 FIXEDSTAND 后的恢复边界**：stand_up 若失效无 fallback/重试上限；§8.1 已覆盖若干随机
+  侧翻/仰翻 keyframe 姿态，但任意/极端姿态、真实碰撞与真机仍未验证；无恢复统计、急停、
+  看门狗；`PASSIVE` / `FIXEDDOWN` 中摔倒不触发自动恢复。
 - **兼容性**：`StateRL` 需要 `policy_models.stand`；没有 `stand` 槽的旧配置下 StandUp Action
   不启动、摔倒恢复不可用、RL 无法进入（仅保留代码路径）。其他机器人描述包的旧 RL 配置
   需要补 `stand` 槽或另行适配。
