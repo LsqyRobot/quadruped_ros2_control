@@ -24,11 +24,16 @@
   HID 桥 + WSL node）启动/`Ctrl+C` 清理通过，无残留进程。`--webots` 默认 GUI；无窗口用
   `--webots-headless`（旧 `--webots-gui` 仍保留为别名）。注意：如果已有一个 headless Webots 栈在
   跑，`--webots` 会报错提示先 Ctrl+C，避免再次“无窗口＝什么也没加载”的误解。
-- `gui:=true`（WSLg）启动通过：3 控制器 active、StandUp Action server ready、无报错（**只验证
-  启动，没有逐项点测 GUI 行走**）。`controller:=unitree_guide_controller` 在 Webots 可
+- `gui:=true`（WSLg）启动通过：3 控制器 active、StandUp Action server ready、无报错；**用窗口截图
+  确认 Go2 在 3D 视图里可见**——PASSIVE 时倒地可见，发 StandUp Action 后站起并 `follow "go2"`
+  居中（**未逐项点测 GUI 行走**）。`controller:=unitree_guide_controller` 在 Webots 可
   `Configured and activated`（**只是加载/active，未做 guide 运动验收**）。
 - 修复前对照：旧 proto 下 PASSIVE 时 odometer z 恒为 0.350 m、给 `vx=0.5` 6 s 位移为 0，
   但关节一直在动——就是“腿在动、机器人被钉住”的症状。
+- **GUI 看不到 Go2 的第二个原因（v0.0.9 也修了）**：`go2_webots.wbt` 的 `Viewpoint` 朝向其实
+  背对机器人（旧 orientation 让相机看向 -y，而 Go2 在原点）——窗口有菜单和场景树 `Go2 "go2"`，
+  但 3D 区只有纯色天空。现在 Viewpoint 朝向原点并 `follow "go2"`，窗口截图确认 Go2 可见/居中。
+  console 只显示 `go2 extern controller connected` 是正常的（没有额外的 robot stdout）。
 
 仍**未做/未验收**：`vy`/`rz` 方向的速度指令；自动摔倒恢复、随机摔倒演示、StandUp cancel/abort、
 `mode:=fast`、长时稳定性、不同地面/摩擦、与 MuJoCo 的数值等价性、真机。**Webots smoke ≠

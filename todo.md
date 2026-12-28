@@ -209,6 +209,9 @@
 - [x] **PS5 on Webots**：`run_ps5_joystick.sh --webots [--webots-gui]` 自动检测/启动 Webots 栈 +
   Windows HID bridge + WSL node；合成 UDP 实测 L2+X 状态切换完整通过（PASSIVE→StandUp→RL→
   FIXEDDOWN→StandUp→RL→L2+O→PASSIVE）；`--webots` 启动/`Ctrl+C` 清理无残留。
+- [x] **GUI 可见性修复**：旧 `go2_webots.wbt` Viewpoint 朝向背对原点，导致窗口/场景树正常但 3D 区
+  只有天空、看不到 Go2；已改 Viewpoint（朝向原点）+ `follow "go2"`，窗口截图确认 PASSIVE 倒地
+  与 StandUp 后都清晰可见/居中；`--webots` 默认 GUI（`--webots-headless` 无窗口）。
 - [x] **启动可靠性**：spawner `--controller-manager-timeout 120 --service-call-timeout 60
   --switch-timeout 30`，smoke 等 Action 180 s；`run_webots.sh`（默认 GUI，`--headless`,
   `--odometer-log`）；`gui:=true` 启动通过（3 controllers active / Action ready，未点测 GUI 行走）；

@@ -102,6 +102,14 @@ Robot 的直接子节点）。改 PROTO 时**不要**再把 Physics 移回子 So
 v0.0.9 已实测 RL StandUp、`vx` 前进/停止 与 PS5 L2+X；guide 控制器可加载为 active（未做运动
 验收）。本机 updates 略低于 500 Hz（实测约 390–422）属 Webots realtime/CPU 限制。
 
+**Webots 窗口有菜单/场景树里有 `Go2 "go2"`，但 3D 区只有纯色天空、看不到机器人**
+v0.0.9 前 `go2_webots.wbt` 的 `Viewpoint` 朝向背对原点（相机看向 -y，机器人在原点）。现在已改为
+朝向原点并 `follow "go2"`，StandUp 后机器人居中显示。若你手动改过 `Viewpoint`/`follow` 或用了旧
+runtime world，删掉 `/tmp/quadruped_webots_go2` 重启 launch；或把 world 的 Viewpoint 恢复成
+`orientation -0.15900199 0.06586078 0.98507905 2.36676820`、`position 1.6 -1.6 1.0`、
+`follow "go2"`。headless 没有 3D 视图是正常的，请用 `--webots`（默认 GUI）而不是
+`--webots-headless`。窗口也可能被全屏窗口挡住，Alt+Tab 找 “Webots R2025a”。
+
 **Webots spawner 超时 / controller_manager 一直等不到**
 WSL2 上 FastDDS 发现偶发很慢（曾出现 controller_manager 30 s 后才出现、spawner default
 10 s service timeout 失败）。launch 现在给 spawner `--controller-manager-timeout 120

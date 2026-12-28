@@ -169,7 +169,9 @@ bash scripts/run_webots_smoke.sh     # 自动 headless：StandUp + vx=0.5 前进
 v0.0.9 修复了旧 `Go2.proto` 把 `Physics` 放在 `trunk` 子 Solid、顶层 `Robot` 无 Physics 导致
 **base 被 Webots 固定在静态环境**的问题（以前只会动腿，不倒地也不前进）：现在 Robot 自身是
 6.921 kg 物理体，IMU/GPS/关节直接挂在其下；并新增 GPS `odometer`（`position.x/y/z`、
-`velocity.x/y/z`）。实测：PASSIVE→StandUp→RL locomotion；`vx=0.5` 3 s body-frame 前进 0.546 m，
+`velocity.x/y/z`）。另修了 `go2_webots.wbt` 的 `Viewpoint`（旧朝向背对原点，3D 区只看到天空；
+现在朝向 Go2 并 `follow "go2"`），GUI 里能直接看到 Go2 起立/行走。实测：PASSIVE→StandUp→
+RL locomotion；`vx=0.5` 3 s body-frame 前进 0.546 m，
 零指令后仍在 `rl/locomotion`；PS5 L2+X 状态切换（起立→趴下→再起立）在 Webots 通过；
 `gui:=true` 启动通过、`unitree_guide_controller` 可加载 active。**仍未验证**：`vy`/`rz`、摔倒
 恢复、随机演示、cancel、`mode:=fast`、长时稳定、guide 运动、GUI 内逐项操作。完整参数、架构与

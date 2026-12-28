@@ -205,7 +205,8 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   钳位；`use_sim_time=false`、2 ms 步长、无 `/clock`；不能与 MuJoCo 栈并行；spawner 给
   `--service-call-timeout 60` 等较长超时（WSL2 FastDDS 慢发现）。已验证 RL StandUp、`vx` 0.55 m/3 s
   + 停、PS5 L2+X 起立/趴下、GUI 启动、guide 加载；`run_ps5_joystick.sh --webots` 默认开 GUI，
-  `--webots-headless` 无窗口；`vy`/`rz`、fall recovery、随机演示、`mode:=fast`
+  `--webots-headless` 无窗口；GUI 还需 Viewpoint 朝向 Go2（旧版背对原点只显示天空）+
+  `follow "go2"`，已截图确认可见；`vy`/`rz`、fall recovery、随机演示、`mode:=fast`
   未测。用 `scripts/run_webots.sh` / `run_ps5_joystick.sh --webots` / `run_webots_smoke.sh`；
   清理 `pkill -f 'webots_quadruped_hardware webots.launch.py'`、`pkill -f webots_ros2_driver/driver`、
   `pkill -f '/usr/local/webots/bin/webots-bin'`。

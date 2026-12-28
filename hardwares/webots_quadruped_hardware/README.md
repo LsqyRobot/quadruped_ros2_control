@@ -8,7 +8,8 @@
 > 子 Solid、顶层 Robot 没有 Physics 导致 base 被 Webots 固定在静态环境的问题（旧版只会动腿，
 > 机器人不倒地也不前进）。现在 Robot 自身是 6.921 kg 物理刚体；headless smoke 验证了
 > PASSIVE→StandUp→RL locomotion、`vx=0.5` 前进 0.546 m、零指令停、PS5 L2+X 站立/趴下；
-> 另有 GPS odometer 与 GUI 启动验证（见 §6）。仍是 smoke 级验证，不是 MuJoCo/真机等价验收；
+> 另有 GPS odometer 与 GUI 验证（窗口截图确认 Go2 可见、follow 居中；见 §6；旧 Viewpoint 背对
+> 原点所以 3D 区只有天空，v0.0.9 已修）。仍是 smoke 级验证，不是 MuJoCo/真机等价验收；
 > 限制见 §7。
 >
 > 原理（controller_manager 如何加载 hardware、为什么不用 ROS 话题）先看
@@ -175,7 +176,9 @@ PASSIVE 发 StandUp Action → 检查 SUCCEEDED → `webots_control_probe.py` �
   RL locomotion → L2+X → FIXEDDOWN → L2+X → 再次 StandUp success → RL locomotion → L2+O →
   PASSIVE；全通过。`run_ps5_joystick.sh --webots` 自动起 Webots 栈 + 真 bridge + node 并 Ctrl+C
   清理通过（无残留 WSL/Windows bridge 进程）。
-- `gui:=true`：3 控制器 active、StandUp Action server ready、无错误（只测启动，未点测 GUI 行走）；
+- `gui:=true`：3 控制器 active、StandUp Action server ready、无错误；窗口截图确认 **Go2 可见**
+  （旧 `Viewpoint` 背对原点导致 3D 区只有天空，现朝向 Go2 + `follow "go2"`，PASSIVE 倒地/StandUp
+  站起都居中显示；未逐项点测 GUI 行走）；
   `controller:=unitree_guide_controller`：`Configured and activated`（只是加载，未做运动验收）。
 - `odometer_log:=true`：PASSIVE 初始 z .350→倒地 .047–.058；站立后 .33–.35；`vx` 前进时 x/y 连续变化。
 

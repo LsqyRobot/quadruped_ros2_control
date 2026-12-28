@@ -432,6 +432,14 @@ def test_plugin_descriptions():
         assert needle in webots_probe, f'webots_control_probe.py missing: {needle}'
     assert (REPO_ROOT / 'scripts' / 'run_webots.sh').is_file()
 
+    # The Webots 3D Viewpoint used to point away from the origin (3D view showed
+    # only the sky while the Go2 existed in the scene tree). Keep it aimed at the
+    # robot and following 'go2' so it stays in view while walking.
+    webots_world = (REPO_ROOT / 'hardwares' / 'webots_quadruped_hardware' / 'worlds' / 'go2_webots.wbt').read_text()
+    assert 'orientation -0.15900199 0.06586078 0.98507905 2.36676820' in webots_world
+    assert 'follow "go2"' in webots_world
+    assert 'orientation 0.1 -0.97 -0.22 5.38' not in webots_world
+
 
 G1_JOINT_NAMES = [
     'left_hip_pitch_joint', 'left_hip_roll_joint', 'left_hip_yaw_joint',

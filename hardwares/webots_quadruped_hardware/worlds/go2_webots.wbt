@@ -9,8 +9,11 @@ WorldInfo {
   title "Go2 Webots - ros2_control"
 }
 Viewpoint {
-  orientation 0.1 -0.97 -0.22 5.38
-  position 1.5 -1.5 1.0
+  # Look at the Go2 base (the old orientation pointed away from the robot,
+  # which made the 3D view show only the sky). local +X = view direction.
+  orientation -0.15900199 0.06586078 0.98507905 2.36676820
+  position 1.6 -1.6 1.0
+  follow "go2"
 }
 Background {
   skyColor [0.1 0.2 0.3]
