@@ -5,6 +5,7 @@
 #   bash scripts/run_webots.sh --headless      # --no-rendering (smoke/remote use)
 #   bash scripts/run_webots.sh --odometer-log  # log GPS odometer at 1 Hz (debug)
 #   bash scripts/run_webots.sh mode:=fast      # extra args go to webots.launch.py
+#   bash scripts/run_webots.sh use_sim_time:=false   # wall clock instead of Webots /clock
 #
 # Then in another terminal (same ROS_DOMAIN_ID, default 0):
 #   bash scripts/run_rqt_control.sh

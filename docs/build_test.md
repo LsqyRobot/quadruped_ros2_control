@@ -144,9 +144,18 @@ python3 scripts/cpu_monitor.py --duration 30
   `vx=0.15` 时几乎不动（~1 cm/6 s），probe 前进命令由 0.15 改为 0.5。
 - **2026-12-29 v13 复测**：`walk_natural_final.pt` iter 11743 的 actor 与 `exported/policy.pt`
   完全一致；ONNX vs TorchScript max diff 3.05e-5；MuJoCo `vx=0.5` 6 s body_x **2.018 m**
-  （~0.336 m/s）、无跌倒；**Webots smoke 8 s PASS**（body_x 1.677 m）。
+  （~0.336 m/s）、无跌倒；**Webots smoke 8 s PASS**（默认 sim time，body_x 1.523 m）。
   详见
   [walk_natural README](../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
+- **2026-12-29 v0.0.10 时间源**：launch `use_sim_time`——Webots 默认 `true`（运行时 world 追加
+  `Ros2Supervisor`，`ros2_supervisor.py` 发布 `/clock`，`/Ros2Supervisor/clock`→`/clock`），
+  MuJoCo 默认 `false`（墙钟）。`PolicyState` 50 Hz 采样改由 500 Hz controller 时间戳驱动
+  （去 sampler 线程，仅 inference worker），StandUp feedback 用 `rclcpp::Time`。复测：
+  Webots sim `Time source: simulation`、stats 500/50/50 Hz（sim）、smoke 1.523 m；wall 回退
+  `Time source: wall`、updates≈382–413 Hz wall、sampled/inference≈50 Hz、1.598 m；MuJoCo wall
+  `Time source: wall`、stats 500/50/50 Hz（wall）、6 s 1.999 m（此前 2.018 m）；PS5 L2+X 全流程
+  在 sim time 下 PASS；静态 20、colcon 45 tests。`mode:=fast`、fall recovery/cancel、guide 在
+  sim time 下未复测。详见 [validation/v0.0.10](validation/v0.0.10/README.md)。
 - 测试：静态 20 passed、gtest 45 tests / 38 cases（`LoadsWalkNaturalDefaults` 覆盖新 manifest；
   `LoadsHimlocoWithEveryCompiledBackend` 仍保留 himloco 作 legacy 后端测试）。
 - 未验收：真机、Webots、长时稳定性、横向/转向闭环（本轮只测前向 0.5）；`himloco` 资产未删除，

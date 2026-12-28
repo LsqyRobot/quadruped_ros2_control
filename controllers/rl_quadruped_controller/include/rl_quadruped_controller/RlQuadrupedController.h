@@ -85,7 +85,7 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
 
     void zeroStandupControlInputs();
     void beginStandUpInRL();
-    void publishStandupFeedback();
+    void publishStandupFeedback(const rclcpp::Time& now);
     void finishStandupGoal(bool success, const std::string& message, bool canceled = false);
     bool consumeStandupGoalPending();
     bool consumeStandupCancelRequest();
@@ -176,8 +176,8 @@ class LeggedGymController final : public controller_interface::ControllerInterfa
     bool standup_goal_pending_ = false;  // goal accepted, not yet handled by update()
     bool standup_goal_cancel_ = false;   // cancel requested by the client
     StandUpStage standup_stage_ = StandUpStage::NONE;
-    std::chrono::steady_clock::time_point standup_goal_start_{};
-    std::chrono::steady_clock::time_point standup_last_feedback_{};
+    rclcpp::Time standup_goal_start_{};
+    rclcpp::Time standup_last_feedback_{};
     std::atomic<bool> standup_action_active_{false};
 
     // State feedback for GUI / rqt: FSM state (passive / fixed down / rl) and,

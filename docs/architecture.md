@@ -82,6 +82,11 @@ ros2_control_node / controller_manager（FastDDS）
   `webots_quadruped_hardware/WebotsGo2System` 通过 Webots C API 读写电机/传感器；controller_manager
   内嵌在同一进程。接口名与 MuJoCo 路径相同；已验证 RL stand-up smoke，详见
   [webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)。
+- **时间源（v0.0.10）**：launch 参数 `use_sim_time`。MuJoCo 默认 `false`（墙钟）；Webots 默认
+  `true`（launch 追加 `Ros2Supervisor`，`ros2_supervisor.py` 发 `/clock`，driver/controller_manager
+  用仿真时间）。`PolicyState` 50 Hz 采样/StandUp feedback 跟随 controller update 时间戳（无墙钟
+  sampler 线程），FSM dwell/gate/fall 是 500 Hz tick 计数、随所选时间源。PS5 node 与探针的等待
+  窗口仍墙钟。详见 [webots.md](webots.md) 的“时间源”。
 - **G1 人形路径（v0.0.8，passive-only）**：`g1_description` 29-DoF + `HardwareUnitreeG1`（`unitree_hg`
   LowCmd/LowState）+ `rl_quadruped_controller` 的 `passive_only: true`；不加载策略，只执行
   PASSIVE 阻尼。MuJoCo 用 `-r g1`；WSL 下 hg LowState（2092 B）在 `lo` 上跨进程收不到，G1 脚本

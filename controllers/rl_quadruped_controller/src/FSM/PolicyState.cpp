@@ -12,6 +12,7 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <rclcpp/duration.hpp>
 #include <rclcpp/logging.hpp>
 #include <sstream>
 #include <stdexcept>
@@ -187,8 +188,7 @@ void PolicyState::enter() {
     dwell_ticks_ = 0;
     upright_ticks_ = 0;
     action_ema_initialized_ = false;
-    enter_time_ = Clock::now();
-    stats_time_ = enter_time_;
+    schedule_initialized_ = false;
     observation_sequence_ = 0;
     observation_updates_.store(0);
     sampled_frames_.store(0);
@@ -224,8 +224,6 @@ void PolicyState::enter() {
     }
 
     running_.store(true);
-    next_sync_tick_ = Clock::now();
-    next_observation_tick_ = Clock::now();
     if (use_rl_thread_) {
         startWorkers();
     }
@@ -235,7 +233,7 @@ void PolicyState::enter() {
                 policy_slot_.c_str(), use_rl_thread_ ? "threaded" : "synchronous", observation_rate_hz_, inference_rate_hz_, observation_queue_size_);
 }
 
-void PolicyState::run(const rclcpp::Time& /*time*/, const rclcpp::Duration& /*period*/) {
+void PolicyState::run(const rclcpp::Time& time, const rclcpp::Duration& /*period*/) {
     if (!running_.load() || !observation_) {
         return;
     }
@@ -271,28 +269,66 @@ void PolicyState::run(const rclcpp::Time& /*time*/, const rclcpp::Duration& /*pe
         }
     }
 
-    const auto now = Clock::now();
+    if (!schedule_initialized_) {
+        next_observation_time_ = time;
+        next_sample_time_ = time;
+        stats_time_ = time;
+        schedule_initialized_ = true;
+    }
+
     bool capture_observation = true;
     if (observation_rate_hz_ + 0.5 < static_cast<double>(ctrl_interfaces_.frequency_)) {
-        if (now < next_observation_tick_) {
+        if (time < next_observation_time_) {
             capture_observation = false;
         } else {
-            const auto observation_period = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / observation_rate_hz_));
-            next_observation_tick_ = now + observation_period;
+            next_observation_time_ += rclcpp::Duration::from_seconds(1.0 / observation_rate_hz_);
+            if (next_observation_time_ <= time) {
+                next_observation_time_ = time + rclcpp::Duration::from_seconds(1.0 / observation_rate_hz_);
+            }
         }
     }
 
     if (capture_observation) {
-        captureProprioceptiveFrame(capture_frame_);
+        captureProprioceptiveFrame(capture_frame_, time);
         observation_->update(capture_frame_);
         observation_updates_.fetch_add(1);
     }
 
-    if (!use_rl_thread_) {
-        runSynchronousInference();
+    // Policy sampling is driven by the controller update timestamp (500 Hz in
+    // both the MuJoCo and Webots stacks) instead of a wall-clock sampler thread.
+    // With ROS use_sim_time=true this is simulation time, so the 50 Hz policy
+    // cadence does not drift when Webots runs below real-time. The inference
+    // worker only executes the latest queued sample and never sleeps on a clock.
+    if (time >= next_sample_time_) {
+        // Advance by the exact period instead of resetting to now+period: with a
+        // wall-clock Webots run the 500 Hz ticks are quantized (~375-400 Hz), and
+        // resetting would turn a 20 ms target into 21.3 ms (~47 Hz). Accumulating
+        // keeps the long-run average at inference_rate_hz_ (50 Hz) in both modes.
+        next_sample_time_ += rclcpp::Duration::from_seconds(1.0 / inference_rate_hz_);
+        if (next_sample_time_ <= time) {
+            next_sample_time_ = time + rclcpp::Duration::from_seconds(1.0 / inference_rate_hz_);
+        }
+        rl_quadruped_controller::ProprioceptiveFrame frame;
+        if (observation_ && observation_->latest(frame)) {
+            inference_queue_->push(frame);
+            sampled_frames_.fetch_add(1);
+            if (use_rl_thread_) {
+                worker_cv_.notify_all();
+            } else {
+                rl_quadruped_controller::ProprioceptiveFrame sampled;
+                if (inference_queue_->popLatest(sampled)) {
+                    try {
+                        inferOnce(sampled);
+                        inference_runs_.fetch_add(1);
+                    } catch (const std::exception& e) {
+                        RCLCPP_ERROR(node_->get_logger(), "Policy inference failed (slot '%s'): %s", policy_slot_.c_str(), e.what());
+                    }
+                }
+            }
+        }
     }
     setCommand();
-    maybeLogStats(now);
+    maybeLogStats(time);
 }
 
 void PolicyState::exit() {
@@ -338,47 +374,17 @@ PolicyState::StandGateStatus PolicyState::standGateStatus() const {
 }
 
 void PolicyState::startWorkers() {
-    if (!use_rl_thread_ || sampler_thread_.joinable() || inference_thread_.joinable()) {
+    if (!use_rl_thread_ || inference_thread_.joinable()) {
         return;
     }
-    sampler_thread_ = std::thread(&PolicyState::samplerLoop, this);
     inference_thread_ = std::thread(&PolicyState::inferenceLoop, this);
 }
 
 void PolicyState::stopWorkers() {
     running_.store(false);
     worker_cv_.notify_all();
-    if (sampler_thread_.joinable()) {
-        sampler_thread_.join();
-    }
     if (inference_thread_.joinable()) {
         inference_thread_.join();
-    }
-}
-
-void PolicyState::samplerLoop() {
-    const auto period = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / inference_rate_hz_));
-    auto next_tick = Clock::now() + period;
-    while (running_.load()) {
-        std::unique_lock<std::mutex> lock(worker_mutex_);
-        worker_cv_.wait_until(lock, next_tick, [this] { return !running_.load(); });
-        if (!running_.load()) {
-            break;
-        }
-        lock.unlock();
-
-        rl_quadruped_controller::ProprioceptiveFrame frame;
-        if (observation_ && observation_->latest(frame)) {
-            inference_queue_->push(frame);
-            sampled_frames_.fetch_add(1);
-            worker_cv_.notify_all();
-        }
-
-        next_tick += period;
-        const auto now = Clock::now();
-        if (next_tick < now - period) {
-            next_tick = now + period;
-        }
     }
 }
 
@@ -387,7 +393,7 @@ void PolicyState::inferenceLoop() {
         rl_quadruped_controller::ProprioceptiveFrame frame;
         {
             std::unique_lock<std::mutex> lock(worker_mutex_);
-            worker_cv_.wait_for(lock, std::chrono::milliseconds(100), [this] { return !running_.load() || (inference_queue_ && !inference_queue_->empty()); });
+            worker_cv_.wait(lock, [this] { return !running_.load() || (inference_queue_ && !inference_queue_->empty()); });
             if (!running_.load()) {
                 break;
             }
@@ -405,34 +411,8 @@ void PolicyState::inferenceLoop() {
     }
 }
 
-void PolicyState::runSynchronousInference() {
-    const auto now = Clock::now();
-    if (now < next_sync_tick_) {
-        return;
-    }
-    const auto period = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / inference_rate_hz_));
-    next_sync_tick_ = now + period;
-
-    rl_quadruped_controller::ProprioceptiveFrame frame;
-    if (!observation_ || !observation_->latest(frame)) {
-        return;
-    }
-    inference_queue_->push(frame);
-    sampled_frames_.fetch_add(1);
-
-    rl_quadruped_controller::ProprioceptiveFrame sampled;
-    if (inference_queue_->popLatest(sampled)) {
-        try {
-            inferOnce(sampled);
-            inference_runs_.fetch_add(1);
-        } catch (const std::exception& e) {
-            RCLCPP_ERROR(node_->get_logger(), "Policy inference failed (slot '%s'): %s", policy_slot_.c_str(), e.what());
-        }
-    }
-}
-
-void PolicyState::maybeLogStats(const Clock::time_point now) {
-    const double elapsed = std::chrono::duration<double>(now - stats_time_).count();
+void PolicyState::maybeLogStats(const rclcpp::Time& now) {
+    const double elapsed = (now - stats_time_).seconds();
     if (elapsed < 2.0) {
         return;
     }
@@ -455,8 +435,8 @@ void PolicyState::maybeLogStats(const Clock::time_point now) {
     last_stats_inferences_ = inferences;
 }
 
-void PolicyState::captureProprioceptiveFrame(rl_quadruped_controller::ProprioceptiveFrame& frame) {
-    frame.stamp = Clock::now();
+void PolicyState::captureProprioceptiveFrame(rl_quadruped_controller::ProprioceptiveFrame& frame, const rclcpp::Time& now) {
+    frame.stamp_sec = now.seconds();
     frame.sequence = observation_sequence_++;
 
     const auto& imu = ctrl_interfaces_.imu_state_interface_;

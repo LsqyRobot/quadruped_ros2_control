@@ -43,6 +43,8 @@ USE_RVIZ=0
 SIM="mujoco"
 SIM_EXPLICIT=0
 WEBOTS_GUI=1
+# Webots launch defaults to simulation time; env override for debugging only.
+WEBOTS_USE_SIM_TIME="${WEBOTS_USE_SIM_TIME:-true}"
 PORT=39876
 NODE_ARGS=()
 
@@ -176,8 +178,8 @@ if [ "${NO_STACK}" -eq 0 ]; then
       fi
       WEBOTS_GUI_ARG="gui:=false"
       [ "${WEBOTS_GUI}" -eq 1 ] && WEBOTS_GUI_ARG="gui:=true"
-      echo "==> Starting Webots Go2 RL stack: go2_description + walk_natural + stand_up (${WEBOTS_GUI_ARG})"
-      ros2 launch webots_quadruped_hardware webots.launch.py "${WEBOTS_GUI_ARG}" > "${STACK_LOG}" 2>&1 &
+      echo "==> Starting Webots Go2 RL stack: go2_description + walk_natural + stand_up (${WEBOTS_GUI_ARG}, use_sim_time:=${WEBOTS_USE_SIM_TIME})"
+      ros2 launch webots_quadruped_hardware webots.launch.py "${WEBOTS_GUI_ARG}" "use_sim_time:=${WEBOTS_USE_SIM_TIME}" > "${STACK_LOG}" 2>&1 &
       STACK_PID=$!
       STACK_STARTED=1
       WAIT_ITERS=1800

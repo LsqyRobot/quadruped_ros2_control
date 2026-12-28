@@ -421,12 +421,33 @@ def test_plugin_descriptions():
             assert needle in webots_cpp, f'WebotsGo2System.cpp missing: {needle}'
 
     webots_launch = (REPO_ROOT / 'hardwares' / 'webots_quadruped_hardware' / 'launch' / 'webots.launch.py').read_text()
-    for needle in ('--service-call-timeout', '--switch-timeout', 'odometer_log', '--log-level'):
+    for needle in ('--service-call-timeout', '--switch-timeout', 'odometer_log', '--log-level', 'use_sim_time',
+                   'Ros2Supervisor', 'ipc://1234/Ros2Supervisor', "/Ros2Supervisor/clock",
+                   "'use_sim_time', default_value='true'", 'use_sim_time:={str(use_sim_time).lower()}'):
         assert needle in webots_launch, f'webots.launch.py missing: {needle}'
 
+    # Time-base contract (v0.0.10): Webots defaults to /clock simulation time via
+    # Ros2Supervisor; MuJoCo defaults to wall clock. Policy sampling and the
+    # controller/action timers follow the controller timestamp, not steady_clock.
+    mujoco_launch = (REPO_ROOT / 'libraries' / 'quadruped_bringup' / 'launch' / 'mujoco.launch.py').read_text()
+    for needle in ("'use_sim_time'", "default_value='false'", "'use_sim_time': use_sim_time"):
+        assert needle in mujoco_launch, f'mujoco.launch.py missing: {needle}'
+    policy_state_cpp = (REPO_ROOT / 'controllers' / 'rl_quadruped_controller' / 'src' / 'FSM' / 'PolicyState.cpp').read_text()
+    controller_cpp = (REPO_ROOT / 'controllers' / 'rl_quadruped_controller' / 'src' / 'RlQuadrupedController.cpp').read_text()
+    for source, name in ((policy_state_cpp, 'PolicyState.cpp'), (controller_cpp, 'RlQuadrupedController.cpp')):
+        assert 'steady_clock' not in source, f'{name} still schedules on wall clock'
+    for needle in ('next_sample_time_', 'maybeLogStats(const rclcpp::Time& now)'):
+        assert needle in policy_state_cpp, f'PolicyState.cpp missing controller-time sampling: {needle}'
+    assert 'samplerLoop' not in policy_state_cpp, 'wall-clock sampler thread must stay removed'
+    assert 'publishStandupFeedback(const rclcpp::Time& now)' in controller_cpp
+    assert 'std::chrono::steady_clock' not in (REPO_ROOT / 'controllers' / 'rl_quadruped_controller' / 'include' / 'rl_quadruped_controller' / 'RlQuadrupedController.h').read_text()
+
     webots_smoke = (REPO_ROOT / 'scripts' / 'run_webots_smoke.sh').read_text()
-    for needle in ('odometer_log:=true', 'webots_control_probe.py', 'WEBOTS_WALK_OK', '--walk-seconds 8.0'):
+    for needle in ('odometer_log:=true', 'webots_control_probe.py', 'WEBOTS_WALK_OK', '--walk-seconds 8.0',
+                   'WEBOTS_USE_SIM_TIME', 'use_sim_time:=${WEBOTS_USE_SIM_TIME}'):
         assert needle in webots_smoke, f'run_webots_smoke.sh missing: {needle}'
+    ps5_wrapper = (REPO_ROOT / 'scripts' / 'run_ps5_joystick.sh').read_text()
+    assert 'use_sim_time:=${WEBOTS_USE_SIM_TIME}' in ps5_wrapper
     webots_probe = (REPO_ROOT / 'scripts' / 'tools' / 'webots_control_probe.py').read_text()
     for needle in ('/imu_sensor_broadcaster/imu', 'body_x', 'min_distance'):
         assert needle in webots_probe, f'webots_control_probe.py missing: {needle}'
@@ -667,12 +688,15 @@ def test_launch_arguments_default_to_rviz_and_go2():
     # v0.0.3: one command starts simulator + controller; 500 Hz bridge default.
     assert _arg_default(show, 'start_sim') == 'true'
     assert _arg_default(show, 'bridge_rate_hz') == '500'
+    # MuJoCo defaults to wall clock; Webots launch defaults to /clock sim time.
+    assert _arg_default(show, 'use_sim_time') == 'false'
 
     # The RL wrapper is the same shared bringup, selecting its own plugin.
     show_rl = _show_launch_args(package='rl_quadruped_controller')
     assert _arg_default(show_rl, 'controller') == 'rl_quadruped_controller'
     assert _arg_default(show_rl, 'start_sim') == 'true'
     assert _arg_default(show_rl, 'bridge_rate_hz') == '500'
+    assert _arg_default(show_rl, 'use_sim_time') == 'false'
 
 
 @pytest.mark.parametrize('value', ['0', 'false', 'no', 'off', 'FALSE'])

@@ -3,11 +3,11 @@
 //
 // The controller's 500 Hz loop calls update() with a timestamped
 // ProprioceptiveFrame. Frames go into a bounded queue (default 100 frames).
-// A separate fixed-rate 50 Hz sampler locks the queue, copies the latest
-// frame and pushes it into the inference input queue. Future observation
-// sources (vision/depth at 10-50 Hz) follow the ObservationSource contract and
-// can use their own ObservationQueue<T> without changing the 50 Hz inference
-// cadence.
+// PolicyState samples it at 50 Hz from the controller update timestamp (sim or
+// wall time; v0.0.10) and pushes the latest frame into the inference queue.
+// Future observation sources (vision/depth at 10-50 Hz) follow the
+// ObservationSource contract and can use their own ObservationQueue<T> without
+// changing the 50 Hz inference cadence.
 //
 
 #ifndef RL_QUADRUPED_CONTROLLER_PROPRIOCEPTIVE_OBSERVATION_H
@@ -37,7 +37,8 @@ inline constexpr std::size_t kDefaultObservationQueueSize = 100;
  */
 struct ProprioceptiveFrame {
     std::uint64_t sequence{0};
-    std::chrono::steady_clock::time_point stamp{};
+    /** Controller timestamp in seconds (ROS clock: sim time or wall time). */
+    double stamp_sec{0.0};
     std::array<float, 4> quaternion_wxyz{{1.0f, 0.0f, 0.0f, 0.0f}};
     std::array<float, 3> gyroscope_xyz{{0.0f, 0.0f, 0.0f}};
     std::array<float, 3> accelerometer_xyz{{0.0f, 0.0f, 0.0f}};

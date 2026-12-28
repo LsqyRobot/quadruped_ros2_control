@@ -39,7 +39,7 @@ def _default_webots_bin():
     return candidate if os.path.isfile(candidate) else 'webots'
 
 
-def _prepare_runtime(pkg_description, runtime_dir):
+def _prepare_runtime(pkg_description, runtime_dir, use_sim_time=True):
     """Write robot URDF + mesh-resolved PROTO + world into a runtime directory."""
     os.makedirs(runtime_dir, exist_ok=True)
     xacro_file = os.path.join(
@@ -63,10 +63,17 @@ def _prepare_runtime(pkg_description, runtime_dir):
     proto = proto.replace('@GO2_MESH_DIR@', mesh_dir)
     with open(os.path.join(runtime_dir, 'Go2.proto'), 'w', encoding='utf-8') as f:
         f.write(proto)
+    world_path = os.path.join(runtime_dir, 'go2_webots.wbt')
     shutil.copy2(
         os.path.join(pkg_share, 'worlds', 'go2_webots.wbt'),
-        os.path.join(runtime_dir, 'go2_webots.wbt'))
-    return urdf_path, os.path.join(runtime_dir, 'go2_webots.wbt')
+        world_path)
+    if use_sim_time:
+        # webots_ros2_driver's Ros2Supervisor publishes /clock from Webots
+        # simulation time. Our launch invokes Webots directly (IPC, not the
+        # Windows/TCP WebotsLauncher), so append the supervisor robot here.
+        with open(world_path, 'a', encoding='utf-8') as f:
+            f.write('\nRobot {\n  name "Ros2Supervisor"\n  controller "<extern>"\n  supervisor TRUE\n}\n')
+    return urdf_path, world_path
 
 
 def launch_setup(context, *args, **kwargs):
@@ -76,9 +83,10 @@ def launch_setup(context, *args, **kwargs):
     mode = context.launch_configurations['mode'].strip()
     gui = context.launch_configurations['gui'].strip().lower() in ('1', 'true', 'yes', 'on')
     odometer_log = context.launch_configurations['odometer_log'].strip().lower() in ('1', 'true', 'yes', 'on')
+    use_sim_time = context.launch_configurations['use_sim_time'].strip().lower() in ('1', 'true', 'yes', 'on')
     runtime_dir = context.launch_configurations['runtime_dir'].strip()
 
-    urdf_path, world_path = _prepare_runtime(pkg_description, runtime_dir)
+    urdf_path, world_path = _prepare_runtime(pkg_description, runtime_dir, use_sim_time)
 
     driver_share = get_package_share_directory('webots_ros2_driver')
     controller_entry = os.path.join(driver_share, 'scripts', 'webots-controller')
@@ -116,7 +124,7 @@ def launch_setup(context, *args, **kwargs):
         'ros2',
         '--ros-args',
         '-p', f'robot_description:={urdf_path}',
-        '-p', 'use_sim_time:=false',
+        '-p', f'use_sim_time:={str(use_sim_time).lower()}',
         '-p', 'set_robot_state_publisher:=false',
         '--params-file', robot_control_yaml,
     ]
@@ -128,6 +136,23 @@ def launch_setup(context, *args, **kwargs):
         output='screen',
         additional_env={'WEBOTS_HOME': driver_prefix},
     )
+
+    # Standard Webots Ros2Supervisor: publishes /clock with Webots simulation
+    # time. Needed when use_sim_time=true; it connects to the supervisor Robot
+    # appended by _prepare_runtime using the same IPC port as the Go2 robot.
+    supervisor = None
+    if use_sim_time:
+        supervisor = Node(
+            package='webots_ros2_driver',
+            executable='ros2_supervisor.py',
+            namespace='Ros2Supervisor',
+            remappings=[('/Ros2Supervisor/clock', '/clock')],
+            output='screen',
+            additional_env={
+                'WEBOTS_CONTROLLER_URL': 'ipc://1234/Ros2Supervisor',
+                'WEBOTS_HOME': driver_prefix,
+            },
+        )
 
     def spawner(controller_name):
         return Node(
@@ -150,7 +175,10 @@ def launch_setup(context, *args, **kwargs):
     jsb = spawner('joint_state_broadcaster')
     imu = spawner('imu_sensor_broadcaster')
     selected = spawner(controller) if controller else None
-    actions = [webots, driver, TimerAction(period=3.0, actions=[jsb])]
+    actions = [webots, driver]
+    if supervisor is not None:
+        actions.append(supervisor)
+    actions.append(TimerAction(period=3.0, actions=[jsb]))
     actions.append(RegisterEventHandler(
         event_handler=OnProcessExit(
             target_action=jsb,
@@ -182,6 +210,9 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'odometer_log', default_value='false',
             description='Log Webots GPS base odometer at 1 Hz (debug, used by smoke)'),
+        DeclareLaunchArgument(
+            'use_sim_time', default_value='true',
+            description='Use Webots /clock simulation time via Ros2Supervisor (default true); false = wall clock'),
         DeclareLaunchArgument(
             'webots_bin', default_value=_default_webots_bin(),
             description='Path to the local Webots executable'),

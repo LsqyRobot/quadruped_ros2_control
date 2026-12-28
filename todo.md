@@ -189,7 +189,7 @@
   GitHub Release；无硬件接口/控制器单元测试；代码变化后需重跑并更新
   `docs/validation/v0.0.6/`（当前无自动报告生成）。
 
-## 8. Webots 接入（v0.0.9：base 物理修复 + 行走/PS5 验证；详细见 `hardwares/webots_quadruped_hardware/README.md`）
+## 8. Webots 接入（v0.0.9 base 物理修复；v0.0.10 v13 + 仿真时间选择；详细见 `hardwares/webots_quadruped_hardware/README.md`）
 
 - [x] v0.0.7 最小适配：`webots_quadruped_hardware`（`WebotsGo2System`，继承
   `webots_ros2_control::Ros2ControlSystemInterface`）、`xacro/webots_control.xacro`（`WEBOTS=true`）、
@@ -203,10 +203,10 @@
   `velocity.x/y/z`（世界系位置/差分速度，与 MuJoCo 同名）；xacro 同步；`odometer_log:=true`
   （launch 参数）1 Hz DEBUG 打印；smoke 用它检查位移。`imu_link` 改成非物理子节点（避免游离质量）。
 - [x] **smoke 扩展**：`scripts/run_webots_smoke.sh` + `scripts/tools/webots_control_probe.py`：
-  StandUp → 等 rl/locomotion → `vx=0.5` 3 s → 零指令 1.5 s → IMU yaw 投影 odometer 检查 body +x
+  StandUp → 等 rl/locomotion → `vx=0.5` 8 s → 零指令 1.5 s → IMU yaw 投影 odometer 检查 body +x
   位移（>0.15 m）→ 状态仍 rl/locomotion；`odometer_log:=true`；`build/webots_smoke/{webots_launch,
-  standup_action,walk_probe}.log`。旧权重 3 s 实测 PASS（0.546 m）；**当前 walk_natural v13 在
-  walk 窗口改为 8 s 后 PASS（body_x 1.677 m、dist 1.677 m）**。
+  standup_action,walk_probe}.log`。旧权重 3 s 实测 PASS（0.546 m）；**当前 walk_natural v13 8 s
+  PASS（默认 sim time：body_x 1.523 m、dist 1.523 m；墙钟回退 1.598 m）**。
 - [x] **PS5 on Webots**：`run_ps5_joystick.sh --webots [--webots-gui]` 自动检测/启动 Webots 栈 +
   Windows HID bridge + WSL node；合成 UDP 实测 L2+X 状态切换完整通过（PASSIVE→StandUp→RL→
   FIXEDDOWN→StandUp→RL→L2+O→PASSIVE）；`--webots` 启动/`Ctrl+C` 清理无残留。
@@ -217,6 +217,21 @@
   --switch-timeout 30`，smoke 等 Action 180 s；`run_webots.sh`（默认 GUI，`--headless`,
   `--odometer-log`）；`gui:=true` 启动通过（3 controllers active / Action ready，未点测 GUI 行走）；
   `unitree_guide_controller` 可 `Configured and activated`（未做运动验收）。
+- [x] **仿真时间选择（v0.0.10）**：launch 参数 `use_sim_time`——MuJoCo 默认 `false`（墙钟，无 `/clock`），
+  Webots 默认 `true`：运行时 world 追加 `Ros2Supervisor`，启动 `webots_ros2_driver/ros2_supervisor.py`
+  （`/Ros2Supervisor/clock`→`/clock`；`ipc://1234/Ros2Supervisor`），driver/controller_manager
+  `use_sim_time=true`。`PolicyState` 50 Hz 采样改由 500 Hz controller 时间戳驱动（去 sampler 线程，
+  仅 inference worker），`RlQuadrupedController` StandUp feedback elapsed 用 `rclcpp::Time`；
+  FIXEDDOWN dwell、stand gate、fall recovery 的 tick 计数随仿真时间。验证（2026-12-29）：Webots
+  默认 sim time smoke PASS（`Time source: simulation`；stats updates/sampled/inference =
+  500/50/50 Hz sim；body_x 1.523 m）；`WEBOTS_USE_SIM_TIME=false` 墙钟回退 PASS（1.598 m；
+  updates≈382–413 Hz wall、sampled/inference≈50 Hz wall）；PS5 L2+X 全流程（StandUp→RL→FIXEDDOWN→
+  再 StandUp→PASSIVE）在 sim time 下 PASS；MuJoCo wall 默认回归 PASS（500/50/50 Hz wall；
+  6 s body_x 1.999 m）；静态 20、colcon 45。`run_webots.sh use_sim_time:=false` 回退；PS5 wrapper/
+  smoke 认 `WEBOTS_USE_SIM_TIME=false`；MuJoCo `use_sim_time:=true` 需外部 `/clock`。
+- [ ] **仿真时间待验证**：`mode:=fast`、自动摔倒恢复、StandUp cancel、`unitree_guide_controller`
+  在 sim time 下未复测；低命令 vx=0.4/0.3/0.2 数值是切换前 wall 测得；PS5 node 的 UDP 超时、
+  smoke/probe 的等待/按键窗口仍墙钟；Isaac Sim 本仓库未接入（接入约定默认 `use_sim_time:=true`）。
 - [ ] **未验证的控制**：`vy`/`rz`、自动摔倒恢复、随机摔倒演示、StandUp cancel/abort、
   `mode:=fast`、长时稳定性/不同地面摩擦、与 MuJoCo 数值等价性。
 - [ ] **模型/物理未调参**：Go2.proto 来自 URDF（calf `maxTorque 35.55` vs 训练 45.43 不一致）；
@@ -259,13 +274,14 @@
   **2026-12-29 整体替换为 v13（ckpt iter 11743；SHA 23108644…）**：`exported/policy.pt` actor
   与 final ckpt 完全一致 → `pytorch/walk_natural/walk_natural.pt` + ONNX（`walk_natural.onnx`，
   SHA e2c17d17…）；旧 walk_natural 权重已覆盖、不保留。ONNX/TorchScript max diff 3.05e-5；
-  MuJoCo v13 6 s body_x 2.018 m（~0.336 m/s）、无跌倒；IsaacLab 平地 0.511 m/s（100%/100%），
-  后大腿峰峰值 32.93/33.29°（v11 57.57/58.52，−43%）；静态 20 通过。
+  MuJoCo v13 6 s body_x 2.018 m（~0.336 m/s）、无跌倒（v0.0.10 时间源重构后 wall 回归 1.999 m）；
+  IsaacLab 平地 0.511 m/s（100%/100%），后大腿峰峰值 32.93/33.29°（v11 57.57/58.52，−43%）；静态 20 通过。
 - [x] **Webots v13 smoke（8 s）**：`run_webots_smoke.sh` 的 walk 窗口从 3 s 改为 8 s 后 PASS
-  （StandUp 成功，body_x 1.677 m、dist 1.677 m、状态仍 rl/locomotion）。PS5 控制视频
-  （L2+X→行走→FIXEDDOWN→再起立）见 `docs/validation/v0.0.10/`。
-- [ ] **Webots 低命令/长时**：一次连续测试里 vx=0.4/0.3/0.2（各 6 s）body_x=0.737/0.125/−0.306 m，
-  vx=0.2 仍出现后退；目前只用 vx=0.5 验收/演示。真机、长时耐久、横向/转向闭环未验收；
+  （StandUp 成功，默认 sim time：body_x 1.523 m、dist 1.523 m、状态仍 rl/locomotion；墙钟回退
+  1.598 m）。PS5 控制视频（L2+X→行走→FIXEDDOWN→再起立）见 `docs/validation/v0.0.10/`。
+- [ ] **Webots 低命令/长时**：一次连续测试里 vx=0.4/0.3/0.2（各 6 s，切换 sim time 前 wall）
+  body_x=0.737/0.125/−0.306 m，vx=0.2 仍出现后退；目前只用 vx=0.5 验收/演示。真机、长时耐久、
+  横向/转向闭环未验收；
   v13 的 MuJoCo 速度（0.336 m/s）低于 IsaacLab 评估（0.511 m/s），未做速度标定；probe 用
   `vx=0.5`，更低命令/零速周边与 v13 摔倒恢复未测。
 - [ ] **legacy himloco**：资产未删除，仅供 `rl_inference` 后端/legacy 测试（不作为本次 walk_natural 回退）；默认已不加载。

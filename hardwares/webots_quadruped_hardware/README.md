@@ -5,10 +5,14 @@
 都不用改；区别只是传输从 Unitree SDK2/CycloneDDS 换成了 Webots C API。
 
 > **walk_natural 当前权重 v13（2026-12-29 替换）**：Webots 8 s smoke **PASS**：StandUp 成功、
-> `vx=0.5` 8 s body_x **1.677 m**、停止后仍 rl/locomotion。v13 在 MuJoCo 6 s 2.018 m。
-> 以下 0.546 m、PS5 等是**旧权重**历史结果；当前 v13 的 PS5 控制视频见
-> [validation/v0.0.10](../../docs/validation/v0.0.10/README.md)。低命令（v13：vx=0.2 后退、
-> vx=0.3 仅 0.125 m/6 s）未验收。
+> `vx=0.5` 8 s body_x **1.523 m**（默认 sim time；墙钟回退 1.598 m）、停止后仍 rl/locomotion。
+> v13 在 MuJoCo 6 s 2.018 m。以下 0.546 m、PS5 等是**旧权重**历史结果；当前 v13 的 PS5 控制视频见
+> [validation/v0.0.10](../../docs/validation/v0.0.10/README.md)。低命令（v13，切换前 wall：
+> vx=0.2 后退、vx=0.3 仅 0.125 m/6 s）未验收。
+>
+> **时间源（v0.0.10）**：`webots.launch.py` 默认 `use_sim_time:=true`：world 追加
+> `Ros2Supervisor`，启动 `ros2_supervisor.py` 发布 `/clock`；`use_sim_time:=false` 回退墙钟。
+> `WEBOTS_USE_SIM_TIME=false` 可让 smoke / PS5 wrapper 走墙钟回退。
 >
 > 状态（2026-12-28，`v0.0.9`）：**真正接入 Webots**。修复了 URDF→PROTO 把 `Physics` 放在 `trunk`
 > 子 Solid、顶层 Robot 没有 Physics 导致 base 被 Webots 固定在静态环境的问题（旧版只会动腿，
@@ -52,9 +56,14 @@ Webots（本机 GUI/headless，R2025a）
 - `webots_ros2_control::Ros2Control` 用自带 loader 加载
   `webots_ros2_control::Ros2ControlSystemInterface` 子类，所以硬件插件必须继承它（而不是直接
   继承 `SystemInterface`）；见 `WebotsGo2System.hpp`。
-- 不启动 `Ros2Supervisor`、不使用 `/clock`：`use_sim_time=false`，Webots 跑 realtime；controller
-  的周期用 `webots_ros2_control` 传入的固定 2 ms dt。**这不是仿真时间与 ROS 时间严格同步**，
-  长时间/低速实时的实验需注意（见 §7）。
+- **时间源（v0.0.10 默认 `/clock` 仿真时间）**：`webots.launch.py` 向 runtime world 追加
+  `Ros2Supervisor`，启动 `webots_ros2_driver/ros2_supervisor.py`（`/Ros2Supervisor/clock`→`/clock`），
+  并给 driver 传 `use_sim_time:=true`；controller_manager 随 node options 也使用仿真时间。
+  `use_sim_time:=false` 时不加 supervisor、不订阅 `/clock`，回退墙钟。`webots_ros2_control::Ros2Control`
+  仍用 `wb_robot_get_time()` 判定每 2 ms 的 500 Hz 更新；v0.0.10 起 `PolicyState` 的 50 Hz 采样由
+  controller 时间戳（500 Hz tick）驱动（不再有 sampler 线程），StandUp feedback 也用
+  `rclcpp::Time`；FSM dwell/gate/fall 的 tick 计数随仿真时间。PS5 node 的 UDP 超时、探针/脚本的
+  等待窗口仍墙钟（见 §7）。
 
 ## 2. 文件
 
@@ -64,7 +73,7 @@ Webots（本机 GUI/headless，R2025a）
 | `webots_quadruped_hardware.xml` | pluginlib：`webots_quadruped_hardware/WebotsGo2System`，base `webots_ros2_control::Ros2ControlSystemInterface` |
 | `launch/webots.launch.py` | 一键启动 Webots + external driver + broadcasters + RL controller；生成运行时 URDF/PROTO/world；`odometer_log`（默认 false）可开 GPS 位姿 debug；spawner 用较长超时抗 WSL2 FastDDS 慢发现 |
 | `../../scripts/run_webots.sh` | 一条命令起 Webots RL 栈：默认 GUI；`--headless` / `--odometer-log`；透传 launch 参数 |
-| `../../scripts/run_webots_smoke.sh` + `../../scripts/tools/webots_control_probe.py` | 自动 headless smoke：StandUp + `vx=0.5` 8 s 位移检查（旧权重 3 s PASS 0.546 m；当前 v13 8 s PASS 1.677 m；读 odometer/IMU/fsm_state） |
+| `../../scripts/run_webots_smoke.sh` + `../../scripts/tools/webots_control_probe.py` | 自动 headless smoke：StandUp + `vx=0.5` 8 s 位移检查（旧权重 3 s PASS 0.546 m；当前 v13 8 s PASS 1.523 m；读 odometer/IMU/fsm_state） |
 | `protos/Go2.proto.template` | 由 Go2 URDF 转换，加 3 个 IMU 设备 + GPS `odometer`；Robot 自身为物理体（bounds/physics 从 trunk 移到 Robot、trunk Solid 外壳拆掉）；`@GO2_MESH_DIR@` 启动时替换 |
 | `worlds/go2_webots.wbt` | 最小平面世界（2 ms 步长、地板、灯光、Go2 实例） |
 | `../../descriptions/unitree/go2_description/xacro/webots_control.xacro` | `<ros2_control name="WebotsGo2System">` + `<webots><plugin type="webots_ros2_control::Ros2Control"/></webots>` |
@@ -153,7 +162,8 @@ launch 做三件事：① 用 `xacro robot.xacro WEBOTS:=true` 生成 URDF，替
 - **base 必须自由**：顶层 Robot 没有 Physics 时，任何带 Physics 的子 Solid（旧 `trunk Solid`）会被
   Webots 钉在静态环境里——症状是腿在动、odometer 静止、`vx` 无位移。现在 Robot 自己就是物理体。
 - 代码里用固定的 2 ms 步长（`basicTimeStep 2`）和 `update_rate: 500` 对齐；`wb_robot_get_time()`
-  做差分，`use_sim_time=false`。
+  做差分；数据时间戳随 driver/controller_manager 的 `use_sim_time`（默认 true=Webots 仿真时间，
+  false=墙钟）。
 
 ## 6. 已验证结果（2026-12-28，WSL2 + Webots R2025a）
 
@@ -169,9 +179,15 @@ smoke 流程：headless 启动（`gui:=false odometer_log:=true`）→ 等 Stand
 PASSIVE 发 StandUp Action → 检查 SUCCEEDED → `webots_control_probe.py` 发 `vx=0.5` 8 s →
 回零 1.5 s → 用 IMU yaw 投影 world odometer 检查 body +x 位移与 `rl/locomotion` 状态 → 清理。
 
-**当前 v13（2026-12-29）**：`run_webots_smoke.sh`（walk 8 s）→ PASS，StandUp 成功、
-`body_x=1.677 m`、`dist=1.677 m`。低命令（v13）：vx=0.4 0.737 m/6 s、vx=0.3 0.125 m/6 s、
-vx=0.2 后退；未验收。视频：[validation/v0.0.10](../../docs/validation/v0.0.10/README.md)。
+**当前 v13（2026-12-29，默认仿真时间）**：`run_webots_smoke.sh`（walk 8 s wall 窗口）→ PASS，
+StandUp 成功、`body_x=1.523 m`、`dist=1.523 m`。日志 `Time source: simulation
+(controller_manager use_sim_time=true)`；policy 统计 updates/sampled/inference =
+500/50/50 Hz（按仿真秒；日志时间间隔约 2.5 s → sim 0.8× 实时）。低命令（v13，切换前 wall）：
+vx=0.4 0.737 m/6 s、vx=0.3 0.125 m/6 s、vx=0.2 后退；未验收。
+**墙钟回退**（`WEBOTS_USE_SIM_TIME=false`）：PASS，`Time source: wall`，`body_x=1.598 m`；
+updates≈382–413 Hz wall，sampled/inference≈50 Hz wall；切换前同一 v13 wall smoke 1.677 m。
+视频：[validation/v0.0.10](../../docs/validation/v0.0.10/README.md)；视频是在切换默认时间源前
+（wall 模式）录制的 v13 演示。
 
 实测摘要（**以下为旧权重结果，已被 v13 替换**）：
 
@@ -202,9 +218,12 @@ vx=0.2 后退；未验收。视频：[validation/v0.0.10](../../docs/validation/
   摔倒演示、StandUp cancel/abort、`mode:=fast`、长时稳定性。
 - **GUI**：`gui:=true` 在 WSLg 启动通过（3 控制器 active / Action server ready），但没有逐项
   点测窗口内行走；Windows 侧 Webots/TCP 未适配。
-- **无 `/clock` / 仿真时间同步**：`use_sim_time=false`，控制器时间来自 wall clock；Webots fast 模式
-  或比实时慢时 FSM/门限的 wall 时间与仿真时间可能偏离。需要可复现长时运行时，应接
-  `Ros2Supervisor` 发 `/clock` 或把控制周期/时间基准改成仿真时间。
+- **时间源**：默认 `use_sim_time:=true`（Webots `/clock` 仿真时间），已通过 8 s smoke
+  （500/50/50 Hz sim）和 PS5 L2+X 全流程；`use_sim_time:=false` 墙钟回退已通过 smoke
+  （updates≈382–413 Hz wall、sampled/inference≈50 Hz wall）。**未复测**：`mode:=fast`、fall
+  recovery、StandUp cancel、`unitree_guide_controller` 在 sim time 下；低命令数值是切换前的
+  wall 结果；PS5 node 的 UDP 超时和探针等待窗口仍墙钟。MuJoCo 默认墙钟；如需 sim time 需外部
+  `/clock`（launch 参数已预留）。
 - **模型/物理仅基础**：`Go2.proto` 来自 URDF 转换（CAD mesh、简化碰撞体、maxTorque 来自 URDF），
   Webots 的电机/接触模型与 MuJoCo/真机不同；`tau = ...` PD 是“用电机执行关节力矩”，不是复现
   Unitree 的电机模型。初始高度/姿态、地面摩擦、碰撞近似都未调参；不代表真实 go2 动力学。
@@ -212,9 +231,10 @@ vx=0.2 后退；未验收。视频：[validation/v0.0.10](../../docs/validation/
   相机/激光；无位置/速度/力矩的 Webots PID 直接映射（全用 torque PD）；`kp/kd` 是自定义 command interface。
 - **物理参数仍未校准**：`Go2.proto` 来自 URDF，calf `maxTorque 35.55` 与训练配置 45.43 不一致；
   摩擦/接触、质量分布未与 MuJoCo/真机对齐；初始 kp=40/kd=2 是经验保持值。**当前 v13** 在
-  Webots 8 s smoke 通过（1.677 m），但低命令 v13 中 vx=0.3 仅 0.125 m/6 s、vx=0.2 后退；
+  Webots 8 s smoke 通过（1.523 m），但低命令 v13 中 vx=0.3 仅 0.125 m/6 s、vx=0.2 后退；
   v11 时提高 calf torque 45.43 / inference 40 Hz 的临时试验无效且已还原。
-- **控制性能**：2 ms 步长 + 500 Hz 控制，本机实测约 390–422 updates/s（低于 500），CPU 占用
+- **控制性能**：2 ms 步长 + 500 Hz 控制；默认 sim time 下统计 500 updates/sim-s（wall 上仍受
+  Webots 0.7–0.8× 实时倍率影响，约 400 updates/wall-s）；wall 回退时 382–413 updates/s。CPU 占用
   未分析；`mode:=fast`、多实例、长期 GUI 渲染未测（`gui:=true` 仅验证启动）。
 - **无自动化门禁**：只有静态 contract 测试 + 本次手工 smoke；没有 pytest/gtest/CI 覆盖 Webots 运行；
   Webots/`webots_ros2_*` 版本未锁；Webots 本身不由 setup_env 自动安装。

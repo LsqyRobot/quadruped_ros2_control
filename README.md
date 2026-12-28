@@ -75,7 +75,8 @@ bash scripts/run_random_pose_demo.sh
 Webots R2025a GUI，`walk_natural` v13，PS5 node 的 UDP 输入（L2+X / 左摇杆）：
 PASSIVE → **L2+X StandUp** → RL locomotion → 左摇杆 `vx≈0.5 m/s` 8.5 s → 松杆 →
 **L2+X FIXEDDOWN** → **L2+X 再次 StandUp** → RL locomotion。StandUp 两次成功；
-Webots smoke（8 s 前进）实测 `body_x=1.677 m`。按键/摇杆由脚本注入 PS5 node（不是物理手按），
+Webots smoke（8 s 前进，默认仿真时间）实测 `body_x=1.523 m`（墙钟回退 1.598 m；8 s 是墙钟窗口）。
+按键/摇杆由脚本注入 PS5 node（不是物理手按），
 录制为 Windows `PrintWindow` 抓 Webots 窗口（10 fps，H.264），字幕为英文；详见
 [docs/validation/v0.0.10/README.md](docs/validation/v0.0.10/README.md)。
 
@@ -154,11 +155,13 @@ bash scripts/run_g1_passive.sh
   现在 Robot 自身是 6.921 kg 物理体，加 GPS odometer；`bash scripts/run_webots.sh` 一键起
   Webots RL 栈（默认 GUI，`--headless`），`bash scripts/run_ps5_joystick.sh --webots` 可接 PS5。
   **当前 walk_natural v13** 在 Webots `run_webots_smoke.sh` 通过：StandUp 成功，`vx=0.5` 8 s
-  body_x **1.677 m**、松杆后仍 `rl/locomotion`；PS5 控制视频见
-  [Webots 演示](docs/validation/v0.0.10/README.md)。`gui:=true` 启动/Go2 可见性（Viewpoint +
-  follow）与 guide 加载通过；`vy`/`rz`、低命令（v13：vx=0.2 后退、vx=0.3 仅 0.125 m/6 s，未验收）、
-  摔倒恢复、随机演示、`mode:=fast`、长时稳定性仍未验证。
-  Gazebo 已移除。
+  body_x **1.523 m**、松杆后仍 `rl/locomotion`；PS5 控制视频见
+  [Webots 演示](docs/validation/v0.0.10/README.md)。**v0.0.10 时间源**：Webots launch 默认
+  `use_sim_time:=true`（`Ros2Supervisor` 发 `/clock`），MuJoCo 默认 `false`（墙钟）；Webots sim time
+  smoke 统计 500/50/50 Hz、`use_sim_time:=false`/`WEBOTS_USE_SIM_TIME=false` 回退墙钟（1.598 m）。
+  `gui:=true` 启动/Go2 可见性（Viewpoint + follow）与 guide 加载通过；`vy`/`rz`、低命令（v13，
+  切换前 wall：vx=0.2 后退、vx=0.3 仅 0.125 m/6 s，未验收）、摔倒恢复、随机演示、`mode:=fast`、
+  长时稳定性仍未验证。Gazebo 已移除。
 - **配置驱动关节数（v0.0.7）**：RL 控制器的 `joints` 是关节数唯一来源，manifest
   `num_of_dofs` 必须等于 `joints.size()`；观测/动作/命令与共享 fixed 状态按 N 动态分配，
   不再写死 12（Go2 仍为 N=12，MuJoCo probe 回归通过；4-DOF manifest 单测；Webots v13 8 s
@@ -171,7 +174,7 @@ bash scripts/run_g1_passive.sh
   已覆盖、不保留）**；225 维（5×45）term-major 纯本体历史；`action_scale=0.25`、kp=25/kd=0.5；
   **训练侧关节顺序是 per-leg FL,FR,RL,RR（不是 `stand_up` 的 joint-type-major）**。
   MuJoCo 复测：`vx=0.5` 6 s 位移 **2.018 m（~0.336 m/s）**、无跌倒；**Webots v13 smoke 8 s
-  PASS**（body_x 1.677 m）。完整哈希/契约/限制见
+  PASS**（默认 sim time，body_x 1.523 m；wall 回退 1.598 m）。完整哈希/契约/限制见
   [walk_natural README](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)；
   控制视频见 [Webots 演示](docs/validation/v0.0.10/README.md)。
 - **PS5 DualSense 手柄（v0.0.8）**：检测到 Windows 的 DualSense（USB `VID_054C&PID_0CE6`）；

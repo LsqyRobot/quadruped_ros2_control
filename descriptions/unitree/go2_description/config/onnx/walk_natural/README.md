@@ -83,12 +83,15 @@ per-leg 顺序：
 - **MuJoCo：通过**。PASSIVE→FIXEDDOWN→StandUp→RL stand_up→locomotion 成功
   （500 Hz updates / 50 Hz inference）。`rt/sportmodestate` 只读探针：`vx=0.5` 6 s base x
   **+2.018 m（约 0.336 m/s）**、y +0.193 m、z 0.400→0.399 m、无跌倒/inference error。
+  v0.0.10 时间源重构后的 wall 回归同样通过（1.999 m，stats 500/50/50 Hz wall）。
   比 v11 部署的 0.917 m/6 s 明显更快；也仍低于 IsaacLab 评估的 0.511 m/s。
-- **Webots：通过（walk 8 s smoke）**。`run_webots_smoke.sh` 的 StandUp 成功，`vx=0.5` 8 s 后
-  body_x **1.677 m**、dist 1.677 m，松杆后仍 `rl/locomotion`；start odometer
-  `(-0.653,-0.411,0.335)` → end `(-2.171,-1.123,0.345)`。低命令探索：vx=0.4 为 0.737 m/6 s，
-  vx=0.3 为 0.125 m/6 s，**vx=0.2 为 −0.306 m/6 s（后退）**；低命令未验收，当前用 vx=0.5
-  验收/演示。
+- **Webots：通过（walk 8 s smoke，默认 sim time）**。`run_webots_smoke.sh` 的 StandUp 成功，
+  `vx=0.5` 8 s 后 body_x **1.523 m**、dist 1.523 m，松杆后仍 `rl/locomotion`；start odometer
+  `(-0.597,-0.337,0.336)` → end `(-1.989,-0.955,0.336)`。v0.0.10 默认 `/clock` 仿真时间：
+  `Time source: simulation`、stats **500/50/50 Hz sim**；墙钟回退（`WEBOTS_USE_SIM_TIME=false`）
+  PASS，body_x 1.598 m、updates≈382–413 Hz wall、sampled/inference≈50 Hz。低命令探索（切换
+  sim time 前 wall）：vx=0.4 为 0.737 m/6 s，vx=0.3 为 0.125 m/6 s，**vx=0.2 为 −0.306 m/6 s
+  （后退）**；低命令未验收（未在 sim time 下复测），当前用 vx=0.5 验收/演示。
 - **PS5 控制视频**（StandUp→行走→FIXEDDOWN→再次 StandUp，L2+X / 左摇杆由脚本注入 PS5 node）：
   [docs/validation/v0.0.10/README.md](../../../../../../docs/validation/v0.0.10/README.md)。
 - **未验收**：`vy`/`rz` 闭环、Webots 低命令、fall recovery、随机摔倒、长时稳定性、真机；
@@ -113,7 +116,8 @@ per-leg 顺序：
 
 - MuJoCo 前进 0.5 命令实测约 0.336 m/s，低于 IsaacLab 评估的 0.511 m/s；接触、执行器、
   观测延迟不一致，未做速度标定。
-- Webots 用 **8 s** walk 窗口验收；低命令 vx=0.2 仍会后退（vx=0.3/0.4 位移也明显小于 0.5），
-  低命令未验收，暂用 vx=0.5。
+- Webots 用 **8 s wall** walk 窗口验收（sim time 下约 6 s 仿真时间；默认 sim time 1.523 m，
+  wall 回退 1.598 m）；低命令 vx=0.2 仍会后退（vx=0.3/0.4 位移也明显小于 0.5），低命令数值是
+  切换 sim time 前 wall 测得、未在 sim time 下复测，未验收，暂用 vx=0.5。
 - 横向/转向只通过训练契约核对；本轮部署未单独测；楼梯/高台只在 IsaacLab 评估。
 - 真机未测。

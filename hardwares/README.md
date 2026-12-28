@@ -302,14 +302,15 @@ Webots R2025a ── Robot go2（Go2.proto，controller="<extern>"；Robot 自�
 | 传输 | Unitree SDK2 / CycloneDDS（`rt/lowcmd` 等） | Webots C API（进程内直接调用） |
 | 硬件插件 | `hardware_unitree_sdk2/HardwareUnitree` | `webots_quadruped_hardware/WebotsGo2System`，base 为 `webots_ros2_control::Ros2ControlSystemInterface` |
 | 启动 | `mujoco.launch.py` + 外部 `unitree_mujoco` | `ros2 launch webots_quadruped_hardware webots.launch.py`（本机 Webots，`--protocol=ipc`） |
-| 状态 | MuJoCo 全量验证（v0.0.6）；**walk_natural v13**：MuJoCo 6 s body_x 2.018 m、无跌倒；Webots 8 s smoke `body_x=1.677 m` 通过 | v0.0.9：base 物理修复（Robot 自身 Physics，旧版被钉住）、GPS odometer；**旧权重** headless `vx=0.5` 3 s 0.546 m→停、PS5 L2+X 通过；**当前 v13** 8 s smoke PASS、PS5 控制视频见 docs/validation/v0.0.10；GUI 启动/Go2 可见/guide 加载通过；`vy`/`rz`/低命令/摔倒恢复未验收 |
+| 状态 | MuJoCo 全量验证（v0.0.6）；**walk_natural v13**：MuJoCo 6 s body_x 2.018 m、无跌倒；Webots 8 s smoke `body_x=1.523 m`（默认 sim time；wall 回退 1.598 m）通过 | v0.0.9：base 物理修复（Robot 自身 Physics，旧版被钉住）、GPS odometer；**旧权重** headless `vx=0.5` 3 s 0.546 m→停、PS5 L2+X 通过；**当前 v13** 8 s smoke PASS、PS5 控制视频见 docs/validation/v0.0.10；v0.0.10 默认 `/clock` 仿真时间（PS5 全流程 sim PASS）；GUI 启动/Go2 可见/guide 加载通过；`vy`/`rz`/低命令/摔倒恢复未验收 |
 
 关键差异与限制（详见包 README §7）：`webots_ros2_control` 的 `Ros2Control` 用自带的
 `webots_ros2_control::Ros2ControlSystemInterface` 加载 hardware（我们的类继承它，而不是直接继承
 `SystemInterface`）；`Ros2Control` 在 Webots driver 的回调里直接调 `controller_manager`，
 不经过 ROS topic，也没有单独的 `ros2_control_node`。Webots 侧导出 12 关节 + IMU + GPS
-`odometer`（无 foot_force/相机）；用 torque PD 近似控制器输出；`use_sim_time=false`、固定 2 ms
-步长。**base 物理结构很关键**：顶层 Robot 必须有 Physics 且设备/关节直接挂在其下；旧版把 Physics
+`odometer`（无 foot_force/相机）；用 torque PD 近似控制器输出；固定 2 ms 步长；v0.0.10 起
+Webots 默认 `use_sim_time:=true`（`Ros2Supervisor` `/clock`），MuJoCo 默认墙钟、`use_sim_time:=false`
+回退。**base 物理结构很关键**：顶层 Robot 必须有 Physics 且设备/关节直接挂在其下；旧版把 Physics
 放在 `trunk` 子 Solid 会让 base 被固定在静态环境（只动腿、不移动）。已验证 RL StandUp、`vx`
 前进/停止、PS5 L2+X、GUI 启动；`vy`/`rz`、摔倒恢复、随机摔倒演示、`mode:=fast`、长时稳定性、
 guide 运动未验收。**Webots smoke 通过不代表 MuJoCo 等价性、真实倒地/真机验收。**

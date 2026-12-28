@@ -25,7 +25,7 @@ Unitree Go2 的 RL 控制器插件（`rl_quadruped_controller/LeggedGymControlle
 > [`docs/state_machine/README.md`](../../docs/state_machine/README.md)。
 > 本文下面只保留实现与运行细节；两边如有冲突，以代码 + 该状态机文档为准并同步修正。
 >
-> 500 Hz 本体观测队列、50 Hz sampler/inference、100 帧队列与纯虚后端抽象见
+> 500 Hz 本体观测队列、50 Hz controller-time 采样 + inference worker、100 帧队列与纯虚后端抽象见
 > [`libraries/rl_inference`](../../libraries/rl_inference/README.md)。
 
 ## 目录结构（头文件全部在 include/）
@@ -59,16 +59,24 @@ test/
 ```text
 controller on_configure: policy_models (YAML) -> RLModelManager 一次性加载全部槽位
 controller on_activate:  StateRL -> modelForSlot("rl"); 若配置 stand/down 槽则对应 Fixed 状态用 PolicyState
-controller_manager update @ 500 Hz
-  -> PolicyState::run() 捕获 ProprioceptiveFrame（IMU/关节/命令/上一动作，last_action 为模型 joint_order）
+controller_manager update @ 500 Hz（MuJoCo 墙钟 / Webots sim time，由 use_sim_time 决定）
+  -> PolicyState::run(time, period) 捕获 ProprioceptiveFrame（IMU/关节/命令/上一动作，last_action 为模型 joint_order）
   -> ProprioceptiveObservation 有界队列（100 帧）
-  -> 50 Hz sampler 线程 (locked latest)
+  -> 50 Hz 采样：controller 时间戳到点（500 Hz tick；sim/wall），lock latest
+  -> inference worker 线程（事件驱动，不 sleep 墙钟）
   -> active_model_->backend->infer({input_name: [1, num_observations * history_steps]})
   -> PolicyModelConfig 把模型顺序的 dof 观测与 action 与机器人顺序互换
   -> clip/hip-scale（模型顺序）-> action_scale + default_dof_pos -> 机器人顺序目标/kp/kd
   -> command_mutex_ 保护 shared CommandState -> controller 线程 setCommand()
 ```
 
+- **时间源（v0.0.10）**：50 Hz 采样/统计与 `stand_up` 门限的计时使用 controller update 传入的
+  `rclcpp::Time`（不是墙钟 `steady_clock`）；`PolicyState` 不再有 sampler 线程，只有
+  inference worker。`RlQuadrupedController` 的 StandUp feedback 间隔/`elapsed_sec` 也用 `time`。
+  FIXEDDOWN dwell、stand gate 的持续时间和 fall recovery 原本按 500 Hz tick 计数，因此随
+  controller 时间（Webots 默认仿真时间）一起缩放。`use_sim_time` 由 launch 设置：MuJoCo 默认
+  `false`（墙钟），Webots 默认 `true`（`Ros2Supervisor` 发 `/clock`）；PS5 node 的 UDP 超时、
+  smoke/probe 的等待窗口仍墙钟。详见 [docs/webots.md](../../docs/webots.md) 与 [AGENTS.md](../../AGENTS.md)。
 - 策略绑定：`StateRL` 内部 `stand_up` 绑定 `stand` 槽、`locomotion` 绑定 `rl` 槽；`FIXEDDOWN`
   默认用 `StateFixedDown` PD 轨迹（若配置 `down` 槽则用 `PolicyState(DOWN)`）。没有运行时模型
   切换 topic、pending 队列或热加载路径。
@@ -225,7 +233,7 @@ rl_quadruped_controller:
     自动切 `locomotion` phase（`rl` 槽 = 主运动模型，当前 walk_natural）。`fsm_state` 始终是 `rl`；
     `/rl_quadruped_controller/rl_phase` 发布 `stand_up` / `locomotion`（非 RL 为空）。
     `stand_up` 与 `locomotion` 各有一个 `PolicyState` runner（各自 500 Hz 观测 / 50 Hz
-    inference / 100 帧队列）；切换 phase 时不发生 FSM 转移，进入 stand_up 时清 command 与
+    controller-time 采样 / inference worker / 100 帧队列）；切换 phase 时不发生 FSM 转移，进入 stand_up 时清 command 与
     整条 twist（vx/vy/vz/roll/pitch/rz），locomotion 以零速度起步。
   - `FIXEDDOWN`：默认 PD 轨迹（无 `down` 槽；tanh 1.2 s 插值 → `down_pos`，1.8 s dwell 后才
     接受切换）。dwell 后只有 `command 1 → PASSIVE`，`0/2/3` 保持 FIXEDDOWN（command 2 不再
@@ -296,7 +304,7 @@ rl_quadruped_controller:
   # walk_natural：obs-dim 225（5 × 45），input-name observations，output-name actions
   ```
 
-### 当前主运动模型 `walk_natural`（v0.0.8 接入；当前权重 v13，2026-12-28）
+### 当前主运动模型 `walk_natural`（v0.0.8 接入；当前权重 v13，2026-12-29）
 
 用户自训的 IsaacLab 3.1.0 任务 `Go2-Walk-Natural-Proprio`。**当前权重为 v13（iter 11743）**：
 `go2_walk_natural_final.pt` 的 actor 权重与 `exported/policy.pt` 完全一致（maxdiff 0）；
@@ -318,8 +326,10 @@ rl_quadruped_controller:
 - MuJoCo probe（v13，`vx=0.5`、`vy=0`、`rz=0`、6 s，统一 Header+Twist 消息）：base x 位移
   **+2.018 m**（~0.336 m/s）、y +0.193 m、z 0.400→0.399 m，未跌倒；RL `commands` 观测就是
   `[twist.linear.x, twist.linear.y, twist.angular.z]`（vx/vy/rz），不再有轴翻转。
-  **Webots v13 smoke（8 s）PASS**（StandUp 成功，`vx=0.5` 8 s body_x 1.677 m；低命令 v13：
-  vx=0.4 0.737 m/6 s、vx=0.3 0.125 m/6 s、vx=0.2 后退，未验收）；PS5 控制视频见
+  **Webots v13 smoke（8 s，默认 sim time）PASS**（StandUp 成功，`vx=0.5` 8 s body_x 1.523 m；
+  wall 回退 1.598 m；sim 下 stats 500/50/50 Hz、wall 回退 updates≈382–413 Hz、sampled/inference≈50 Hz）；
+  低命令 v13（切换前 wall）：vx=0.4 0.737 m/6 s、vx=0.3 0.125 m/6 s、vx=0.2 后退，未验收；
+  PS5 控制视频见
   [validation/v0.0.10](../../docs/validation/v0.0.10/README.md)。
 - 来源、SHA-256、完整契约与限制见
   [../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md](../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
@@ -447,7 +457,8 @@ vx/vy/rz）见 [../../docs/joystick/ps5_joystick_contol.md](../../docs/joystick/
 `passive → fixed down → StandUp Action → RL stand_up → RL locomotion`（无 `fixed stand`）；
 RL 阶段 500 Hz updates / 50 Hz inference / 300 次推理；stand_up→locomotion 实测 **1.80 s**；
 walk_natural 当前 v13 前向 0.5 m/s 6 s：base x +2.018 m（~0.336 m/s）、z 0.400→0.399 m、
-无跌倒（`rt/sportmodestate` 只读实测）；Webots v13 smoke 8 s PASS（body_x 1.677 m）；
+无跌倒（`rt/sportmodestate` 只读实测）；Webots v13 smoke 8 s PASS（body_x 1.523 m，默认 sim time；
+500/50/50 Hz sim；wall 回退 1.598 m）；v0.0.10 时间源切换后 MuJoCo wall 回归 6 s 1.999 m（墙钟）；
 PS5 控制视频见 [validation/v0.0.10](../../docs/validation/v0.0.10/README.md)；
 下面 v0.0.6 的 himloco/probe 历史结果保留作回归基线；
 Action from FIXEDDOWN 1.8 s、from PASSIVE（安全路线 FIXEDDOWN→dwell→stand_up）约 3.7 s、
