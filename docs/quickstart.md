@@ -163,17 +163,20 @@ ros2 action send_goal /rl_quadruped_controller/stand_up \
 # PS5 手柄（自动起 Webots 栈（默认显示窗口）+ Windows HID 桥 + WSL node）
 bash scripts/run_ps5_joystick.sh --webots
 # 无窗口：bash scripts/run_ps5_joystick.sh --webots --webots-headless
-bash scripts/run_webots_smoke.sh     # 自动 headless：StandUp + vx=0.5 前进 0.55 m + 停止
+bash scripts/run_webots_smoke.sh     # 自动 headless：StandUp + vx=0.5 位移检查（当前 v11 未通过）
 ```
 
 v0.0.9 修复了旧 `Go2.proto` 把 `Physics` 放在 `trunk` 子 Solid、顶层 `Robot` 无 Physics 导致
 **base 被 Webots 固定在静态环境**的问题（以前只会动腿，不倒地也不前进）：现在 Robot 自身是
 6.921 kg 物理体，IMU/GPS/关节直接挂在其下；并新增 GPS `odometer`（`position.x/y/z`、
 `velocity.x/y/z`）。另修了 `go2_webots.wbt` 的 `Viewpoint`（旧朝向背对原点，3D 区只看到天空；
-现在朝向 Go2 并 `follow "go2"`），GUI 里能直接看到 Go2 起立/行走。实测：PASSIVE→StandUp→
+现在朝向 Go2 并 `follow "go2"`），GUI 里能直接看到 Go2 起立/行走。**旧权重实测**：PASSIVE→StandUp→
 RL locomotion；`vx=0.5` 3 s body-frame 前进 0.546 m，
 零指令后仍在 `rl/locomotion`；PS5 L2+X 状态切换（起立→趴下→再起立）在 Webots 通过；
-`gui:=true` 启动通过、`unitree_guide_controller` 可加载 active。**仍未验证**：`vy`/`rz`、摔倒
+`gui:=true` 启动通过、`unitree_guide_controller` 可加载 active。**注意：以上 0.546 m / PS5 是
+旧权重（已被 v11 替换）的结果**；当前 walk_natural v11 在 Webots smoke FAIL（`body_x=0.070`，
+dist 0.080 < 0.15；StandUp 仍成功），MuJoCo 复测通过（6 s 0.917 m），见 [webots.md](webots.md)。
+**仍未验证**：`vy`/`rz`、摔倒
 恢复、随机演示、cancel、`mode:=fast`、长时稳定、guide 运动、GUI 内逐项操作。完整参数、架构与
 限制：[../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)
 与 [webots.md](webots.md)。

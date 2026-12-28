@@ -1,5 +1,12 @@
 # Webots 仿真接入（R2025a，v0.0.9：base 物理修复 + 行走验证）
 
+> ⚠️ **当前权重提示（2026-12-28 晚）**：`walk_natural` 已整体替换为 **v11**（旧权重不保留）。
+> v11 在 MuJoCo 通过（`vx=0.5` 6 s 前进 0.917 m），但在 Webots 的 `run_webots_smoke.sh`
+> **未通过**：StandUp 成功，`vx=0.5` 3 s body_x 只有 0.070 m / dist 0.080 m（阈值 0.15 m），
+> odometer 来回摆动、不形成稳定前进。下文 0.546 m、PS5 L2+X 等 Webots 实测是**旧权重**的结果，
+> 不再代表当前仓库；v11 的 Webots 行走需要后续物理/步态适配（见
+> [walk_natural README](../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)）。
+
 > 入口指南。机制细节、实现、参数、验证结果与完整限制在
 > [../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)；
 > 硬件层与 MuJoCo/真机路径的关系见 [../hardwares/README.md](../hardwares/README.md) §3.5。
@@ -13,12 +20,15 @@
 `physics` 在 Robot 上，原 `trunk Solid` 外壳已拆掉，IMU/GPS/关节直接成为 Robot 的子节点），
 基座自由；`WebotsGo2System` 还会从 Robot 上的 `GPS { name "odometer" }` 读世界系位姿。
 
-已实测（headless，WSL2 + Webots R2025a，2026-12-28）：
+**旧权重（已被 v11 替换，仓库不保留）**的实测（headless，WSL2 + Webots R2025a，2026-12-28）：
 
 - `scripts/run_webots_smoke.sh`：`PASSIVE → StandUp Action SUCCEEDED → RL locomotion`，
   随后用 `/control_input` 发 `vx=0.5` 3 s：body-frame 前进 **0.546 m**，松杆回零后仍在
   `rl/locomotion`；无 Webots/ROS warning。
-- **PS5 状态相关 L2+X 在 Webots 同样通过**（合成 UDP，真 node）：PASSIVE 按 L2+X → 起立 →
+- **当前 v11 补充（2026-12-28 晚）**：`run_webots_smoke.sh` FAIL（StandUp 成功；`vx=0.5` 3 s
+  `body_x=0.070`、`dist=0.080` < 0.15）；临时把 calf `maxTorque` 调 45.43 或
+  `inference_rate_hz` 降 40 Hz 仍未通过，试验已还原。v11 在 Webots 尚未验收。
+- **PS5 状态相关 L2+X 在 Webots 同样通过**（合成 UDP，真 node；**旧权重**）：PASSIVE 按 L2+X → 起立 →
   RL locomotion → 再按 L2+X → FIXEDDOWN 趴下 → 再按 L2+X → 再次起立 → `L2+O` → PASSIVE。
 - `bash scripts/run_ps5_joystick.sh --webots`（自动起 Webots 栈（默认 GUI 窗口）+ 真实 DualSense
   HID 桥 + WSL node）启动/`Ctrl+C` 清理通过，无残留进程。`--webots` 默认 GUI；无窗口用
@@ -96,7 +106,8 @@ bash scripts/run_webots_smoke.sh          # 日志 build/webots_smoke/
 
 ## 4. 已知边界（详见包 README §7 与 todo.md §8）
 
-- 目前只验证 RL 的 **StandUp + vx 前进 + 停止** 以及 **PS5 L2+X 站立/趴下**；`vy`、`rz`、
+- 旧权重验证过 RL 的 **StandUp + vx 前进 + 停止** 以及 **PS5 L2+X 站立/趴下**；**当前 v11 的
+  Webots `vx` 前进 smoke 未通过**，需要后续适配。`vy`、`rz`、
   **摔倒恢复**、随机摔倒演示、cancel/abort、`mode:=fast`、长时稳定性未测。
 - `unitree_guide_controller` 能加载为 active，但未做控制/运动验收。
 - `use_sim_time=false`（没有 `/clock`）；`basicTimeStep=2 ms`、`update_rate=500`；实测

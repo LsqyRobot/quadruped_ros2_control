@@ -302,7 +302,7 @@ Webots R2025a ── Robot go2（Go2.proto，controller="<extern>"；Robot 自�
 | 传输 | Unitree SDK2 / CycloneDDS（`rt/lowcmd` 等） | Webots C API（进程内直接调用） |
 | 硬件插件 | `hardware_unitree_sdk2/HardwareUnitree` | `webots_quadruped_hardware/WebotsGo2System`，base 为 `webots_ros2_control::Ros2ControlSystemInterface` |
 | 启动 | `mujoco.launch.py` + 外部 `unitree_mujoco` | `ros2 launch webots_quadruped_hardware webots.launch.py`（本机 Webots，`--protocol=ipc`） |
-| 状态 | MuJoCo 全量验证（v0.0.6） | v0.0.9：base 物理修复（Robot 自身 Physics，旧版被钉住）、GPS odometer；headless PASSIVE→StandUp→RL locomotion→`vx=0.5` 前进 0.546 m→停；PS5 L2+X 状态切换通过；GUI 启动/guide 加载通过；`vy`/`rz`/摔倒恢复等未验收 |
+| 状态 | MuJoCo 全量验证（v0.0.6）；**walk_natural v11**：MuJoCo 6 s body_x 0.917 m、无跌倒；Webots 当前 v11 smoke FAIL（body_x 0.070 m） | v0.0.9：base 物理修复（Robot 自身 Physics，旧版被钉住）、GPS odometer；**旧权重** headless PASSIVE→StandUp→RL locomotion→`vx=0.5` 前进 0.546 m→停、PS5 L2+X 通过；GUI 启动/Go2 可见/guide 加载通过；**当前 v11 Webots 行走未通过**；`vy`/`rz`/摔倒恢复等未验收 |
 
 关键差异与限制（详见包 README §7）：`webots_ros2_control` 的 `Ros2Control` 用自带的
 `webots_ros2_control::Ros2ControlSystemInterface` 加载 hardware（我们的类继承它，而不是直接继承

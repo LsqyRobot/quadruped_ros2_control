@@ -197,15 +197,16 @@
 - [x] **v0.0.9 base 物理接入修复（关键）**：旧 proto 的 Physics 在 `trunk` 子 Solid、顶层 Robot 无
   Physics → Webots 把 base 固定在静态环境（腿动、odometer z 恒 0.350、`vx` 无位移）。现在
   Robot 自身带 boundingObject+Physics（6.921 kg），拆掉 trunk Solid 外壳，IMU/GPS/关节直接挂在
-  Robot 下；旧“仅 smoke”其实只是原地动腿。修复后 PASSIVE 倒地 z≈0.047–0.058，StandUp 恢复，
-  `vx=0.5` 3 s body-frame 前进 0.546 m、停止后仍 rl/locomotion、无 warning。
+  Robot 下；旧“仅 smoke”其实只是原地动腿。修复后（**旧权重**）PASSIVE 倒地 z≈0.047–0.058，
+  StandUp 恢复，`vx=0.5` 3 s body-frame 前进 0.546 m、停止后仍 rl/locomotion、无 warning。
 - [x] **odometer**：Robot 上 `GPS { name "odometer" }` → `WebotsGo2System` 导出 `position.x/y/z`、
   `velocity.x/y/z`（世界系位置/差分速度，与 MuJoCo 同名）；xacro 同步；`odometer_log:=true`
   （launch 参数）1 Hz DEBUG 打印；smoke 用它检查位移。`imu_link` 改成非物理子节点（避免游离质量）。
 - [x] **smoke 扩展**：`scripts/run_webots_smoke.sh` + `scripts/tools/webots_control_probe.py`：
   StandUp → 等 rl/locomotion → `vx=0.5` 3 s → 零指令 1.5 s → IMU yaw 投影 odometer 检查 body +x
   位移（>0.15 m）→ 状态仍 rl/locomotion；`odometer_log:=true`；`build/webots_smoke/{webots_launch,
-  standup_action,walk_probe}.log`。实测 PASS（0.546 m）。
+  standup_action,walk_probe}.log`。旧权重实测 PASS（0.546 m）；**当前 walk_natural v11 复测
+  FAIL（StandUp 成功，body_x 0.070 m、dist 0.080 m < 0.15）**，待调 Webots 物理/步态。
 - [x] **PS5 on Webots**：`run_ps5_joystick.sh --webots [--webots-gui]` 自动检测/启动 Webots 栈 +
   Windows HID bridge + WSL node；合成 UDP 实测 L2+X 状态切换完整通过（PASSIVE→StandUp→RL→
   FIXEDDOWN→StandUp→RL→L2+O→PASSIVE）；`--webots` 启动/`Ctrl+C` 清理无残留。
@@ -252,18 +253,24 @@
   gtest 未覆盖 `HardwareUnitreeG1` 映射。`docs/embodiment_profile.md` 需随后续 FSM profile 更新。
 
 
-## 10. Go2 主运动模型 walk_natural（v0.0.8，替换 himloco）
+## 10. Go2 主运动模型 walk_natural（v0.0.8 接入；当前权重 v11，2026-12-28 整体替换）
 
-- [x] **部署**：用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`（`go2_walk_natural_final.pt` /
-  `exported/policy.pt`）→ `config/onnx/walk_natural/walk_natural.onnx` + `pytorch/.../walk_natural.pt`
-  + `config.yaml`；`robot_control.yaml` 的 `rl.folder` 改为 `walk_natural`，`stand=stand_up` 不变。
-  静态 20 / gtest 45 / 38 通过；MuJoCo probe（vx=0.5，6 s）base x -0.03→+1.29 m（~0.22 m/s）、
-  z 0.385–0.394 m、无跌倒；详见 `descriptions/unitree/go2_description/config/onnx/walk_natural/README.md`。
-- [ ] **真机/Webots/长时**：本轮只验证 MuJoCo 前向 0.5 m/s；真机、Webots、长时耐久、横向/转向
-  闭环（只做训练契约核对）未验收；没做速度标定（0.5 命令实测 0.22 m/s）。
-- [ ] **低命令/行为**：`vx=0.15` 几乎不动（~1 cm/6 s），probe 已改为 vx=0.5；更低命令/零速
-  周边的步态与停止行为、摔倒恢复在新策略下的鲁棒性未测。
-- [ ] **legacy himloco**：资产未删除，仍供 `rl_inference` 后端测试与回退；默认已不加载。
+- [x] **部署（v0.0.8 起）**：`walk_natural` 的 `rl.folder` 接入，`stand=stand_up` 不变。
+  **2026-12-28 晚整体替换为 v11（ckpt iter 11195）**：`exported/policy.pt` actor 与 final ckpt
+  完全一致 → `pytorch/walk_natural/walk_natural.pt` + ONNX（`walk_natural.onnx`，SHA d0900c0a…）；
+  旧 walk_natural 权重复制已覆盖、不保留。ONNX/TorchScript max diff 1.91e-5；MuJoCo v11 6 s
+  body_x 0.917 m（~0.153 m/s）、无跌倒；静态 20 通过。
+- [ ] **Webots v11 回归**：当前 v11 在 Webots `run_webots_smoke.sh` FAIL（StandUp 成功，
+  body_x 0.070 m/3 s，dist 0.080 < 0.15）；提高 calf torque/降 inference 率试验无效（已还原）。
+  旧权重 0.546 m 的 Webots 结论不再适用于当前；需后续物理/步态适配。详见
+  `docs/webots.md`。
+- [ ] **真机/Webots/长时**：MuJoCo 已验证 v11 前向 0.5 m/s（6 s 0.917 m，~0.153 m/s，无跌倒）；
+  真机、长时耐久、横向/转向闭环未验收。**Webots 当前 v11 smoke FAIL**（StandUp 成功、body_x
+  0.070 m/3 s；旧权重曾 PASS 0.546 m，已不保留）；临时提高 calf torque 到 45.43 / 降
+  inference 40 Hz 均未救回，待后续物理/步态适配。没做速度标定。
+- [ ] **低命令/行为**：probe 用 `vx=0.5`；更低命令/零速周边的步态与停止行为、摔倒恢复在
+  v11 下未测；v11 的 MuJoCo 速度（0.153 m/s）明显低于 IsaacLab 评估（0.43 m/s），未做标定。
+- [ ] **legacy himloco**：资产未删除，仅供 `rl_inference` 后端/legacy 测试（不作为本次 walk_natural 回退）；默认已不加载。
 - [ ] **replay/probe 自动化**：位移是靠 `sportmode_probe` 手工只读测量，尚未纳入 pytest/probe
   断言；`GO2-Walk-Natural` 的 IsaacLab 训练/评估不在本仓库。
 
@@ -276,8 +283,9 @@
   `angular.z=rz`（+左转/CCW）、`angular.x/y` 仅 guide FreeStand roll/pitch；旧 `lx/ly/rx/ry`
   与 `x=ly,y=-lx,yaw=-rx` 映射已删除。
 - [x] RL `PolicyState` 的 `commands` 观测直接取 `[twist.linear.x, twist.linear.y,
-  twist.angular.z]`；walk_natural probe（`vx=0.5`, 6 s）base x -0.03→+1.29 m、z 0.385–0.394 m、
-  无跌倒；静态 20（`test_unified_control_input_contract`、`test_ps5_control_contract`）/gtest 45/38 通过。
+  twist.angular.z]`；旧 walk_natural 权重（v5）曾测得 6 s base x 1.29 m；当前 v11 复测 6 s
+  body_x=0.917 m、z 0.381→0.389 m、无跌倒（见 §10）；静态 20（`test_unified_control_input_contract`、
+  `test_ps5_control_contract`）/gtest 45/38 通过。
 - [x] 发布者：rqt（vx/vy/rz 输入框，默认 vx=0.50，header.stamp）、keyboard/joystick/
   unitree_joystick（标准轴映射，FreeStand 用 angular x/y 保留旧 roll/pitch）、probe/random demo/
   verify/harness 均迁移；guide TROTTING/BALANCETEST/FREESTAND/SWINGTEST 与 OCS2 TargetManager

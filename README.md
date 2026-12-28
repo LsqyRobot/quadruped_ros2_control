@@ -137,20 +137,26 @@ bash scripts/run_g1_passive.sh
   顶层 `Robot` 无 Physics 导致 base 被 Webots 固定在静态环境的问题（旧版只动腿、不倒地/不前进）。
   现在 Robot 自身是 6.921 kg 物理体，加 GPS odometer；`bash scripts/run_webots.sh` 一键起
   Webots RL 栈（默认 GUI，`--headless`），`bash scripts/run_ps5_joystick.sh --webots` 可接 PS5。
-  实测 smoke：PASSIVE→StandUp→RL locomotion，`vx=0.5` 3 s 前进 0.546 m、零指令停；PS5
-  L2+X 站立/趴下在 Webots 也通过；`gui:=true` 启动通过、guide 可 active（均未做完整运动验收）。
-  `vy`/`rz`、摔倒恢复、随机演示、`mode:=fast`、长时稳定性仍未验证；详见 [docs/webots.md](docs/webots.md)。
+  **旧权重（已被 v11 替换）**在 Webots 曾通过 smoke（`vx=0.5` 3 s 前进 0.546 m）和 PS5
+  L2+X 状态切换；当前 walk_natural v11 的 Webots smoke **未通过**（StandUp 成功，但
+  `vx=0.5` 3 s body_x 仅 0.070 m < 0.15 阈值，见 [docs/webots.md](docs/webots.md)）。
+  `gui:=true` 启动/Go2 可见性（Viewpoint + follow）与 guide 加载通过；`vy`/`rz`、摔倒恢复、
+  随机演示、`mode:=fast`、长时稳定性仍未验证。
   Gazebo 已移除。
 - **配置驱动关节数（v0.0.7）**：RL 控制器的 `joints` 是关节数唯一来源，manifest
   `num_of_dofs` 必须等于 `joints.size()`；观测/动作/命令与共享 fixed 状态按 N 动态分配，
-  不再写死 12（Go2 仍为 N=12，MuJoCo probe/Webots smoke 回归通过；4-DOF manifest 单测）。
+  不再写死 12（Go2 仍为 N=12，MuJoCo probe 回归通过；4-DOF manifest 单测；Webots 旧权重 smoke
+  通过、当前 v11 未通过，见 docs/webots.md）。
   状态机 profile/配置化仍是设计稿，见
   [docs/embodiment_profile.md](docs/embodiment_profile.md)。
-- **Go2 主运动模型 `walk_natural`（v0.0.8）**：`policy_models.rl.folder` 从 `himloco` 切到用户自训的
-  `Go2-Walk-Natural-Proprio` 行走策略，保留 `stand=stand_up` 与三状态 FSM。225 维（5×45）term-major
-  纯本体历史；`action_scale=0.25`、kp=25/kd=0.5；**训练侧关节顺序是 per-leg FL,FR,RL,RR（不是
-  `stand_up` 的 joint-type-major）**。MuJoCo probe 实测 0.5 m/s 前进约 0.22 m/s（6 s 位移
-  ~1.3 m）、无跌倒；`himloco` 资产保留为 legacy/backend 测试，不再默认加载。
+- **Go2 主运动模型 `walk_natural`（v0.0.8 接入；当前权重 v11，2026-12-28 整体替换）**：
+  `policy_models.rl.folder` 指向用户自训的 `Go2-Walk-Natural-Proprio` 行走策略，保留
+  `stand=stand_up` 与三状态 FSM。**当前权重是 v11（checkpoint iter 11195；旧 walk_natural 权重
+  已覆盖、不保留）**；225 维（5×45）term-major 纯本体历史；`action_scale=0.25`、kp=25/kd=0.5；
+  **训练侧关节顺序是 per-leg FL,FR,RL,RR（不是 `stand_up` 的 joint-type-major）**。
+  MuJoCo 复测：`vx=0.5` 6 s 位移 **0.917 m（~0.153 m/s）**、无跌倒；**Webots 当前 v11 smoke
+  FAIL**（body_x 0.070 m/3 s，旧权重 0.546 m 已不代表当前）。完整哈希/契约/限制见
+  [walk_natural README](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 - **PS5 DualSense 手柄（v0.0.8）**：检测到 Windows 的 DualSense（USB `VID_054C&PID_0CE6`）；
   WSL2 不暴露 `/dev/input`，所以新增 Windows 侧 HID 桥 `scripts/ps5_bridge_windows.py` +
   WSL ROS 节点 `scripts/tools/ps5_control_node.py`（UDP 39876）。**一条命令

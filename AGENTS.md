@@ -188,11 +188,13 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   的 `network_interface`。`run_g1_passive.sh` 自动选接口并导出 `G1_DDS_INTERFACE`；Go2 仍用
   `lo`。`passive_only: true` 时 RL 控制器不加载 `policy_models`、忽略 `/control_input` 与
   StandUp，`fsm_state` 恒为 passive；G1 会倒地（预期），没有 G1 站立/行走策略。
-- **Go2 walk_natural 的坑（v0.0.8）**：默认 `rl=walk_natural`；它的训练侧关节顺序是 per-leg
+- **Go2 walk_natural 的坑（v0.0.8 接入；当前权重 v11，2026-12-28 整体替换，旧权重不保留）**：默认 `rl=walk_natural`；它的训练侧关节顺序是 per-leg
   FL,FR,RL,RR，**不是** `stand_up` 的 joint-type-major（getup 强制 physx 顺序；walk 用 Newton
   默认顺序）。若照抄 stand_up 的 `joint_order`，机器人会立刻塌掉/倒退。换模型先核对训练日志的
   `Resolved joint names for the action term JointPositionAction`；`vx=0.15` 几乎不动是策略在
-  小命令下步幅小，用 `vx=0.5` 验收（6 s ~1.3 m，~0.22 m/s）。
+  小命令下步幅小，用 `vx=0.5` 验收。**当前 v11**：MuJoCo 6 s body_x=0.917 m（~0.153 m/s）；
+  **Webots 当前 v11 smoke FAIL**（StandUp 成功，3 s body_x 0.070 m < 0.15），旧权重 0.546 m
+  已不代表当前；详见 [walk_natural README](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 - **Webots 接入（v0.0.9）**：本机 Webots 是 WSL 内 Linux R2025a（`/usr/local/webots/webots`），
   用 `webots-controller --protocol=ipc`（`webots_ros2_driver` 默认 WSL 逻辑假设 Windows TCP，
   不能直接用）；`webots_ros2_control::Ros2Control` 内嵌 controller_manager，配
@@ -203,8 +205,10 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   只是腿在动）。设备/电机父 Solid 必须有 Physics，否则 warning/IMU 全 0/torque feedback 失败。
   GPS `odometer` 给世界系 position/velocity；速度用位置差分；力矩按 `wb_motor_get_max_torque`
   钳位；`use_sim_time=false`、2 ms 步长、无 `/clock`；不能与 MuJoCo 栈并行；spawner 给
-  `--service-call-timeout 60` 等较长超时（WSL2 FastDDS 慢发现）。已验证 RL StandUp、`vx` 0.55 m/3 s
-  + 停、PS5 L2+X 起立/趴下、GUI 启动、guide 加载；`run_ps5_joystick.sh --webots` 默认开 GUI，
+  `--service-call-timeout 60` 等较长超时（WSL2 FastDDS 慢发现）。**旧权重**验证过 RL StandUp、
+  `vx` 0.546 m/3 s + 停、PS5 L2+X 起立/趴下；**当前 v11 在 MuJoCo 通过（0.917 m/6 s），但 Webots
+  smoke FAIL（body_x 0.070 m/3 s）**，Webots 行走待适配。GUI 启动、guide 加载通过；
+  `run_ps5_joystick.sh --webots` 默认开 GUI，
   `--webots-headless` 无窗口；GUI 还需 Viewpoint 朝向 Go2（旧版背对原点只显示天空）+
   `follow "go2"`，已截图确认可见；`vy`/`rz`、fall recovery、随机演示、`mode:=fast`
   未测。用 `scripts/run_webots.sh` / `run_ps5_joystick.sh --webots` / `run_webots_smoke.sh`；
@@ -242,7 +246,7 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `scripts/tools/gen_fallen_pose_scene.py` | 随机摔倒姿态生成（keyframe 0；seed 20261227+101·i；--lift） |
 | `scripts/tools/random_pose_standup_demo.py` | 单姿态 runner：normal→RL loco→换随机 scene→Load key→StandUp Action→hold/检查复倒 |
 | `scripts/run_random_pose_demo.sh` | 一键生成 3 个场景并逐个跑演示 |
-| `scripts/run_webots_smoke.sh` | Webots R2025a headless smoke：启动 → StandUp → `vx=0.5` 前进 0.55 m → 停止 → 清理 |
+| `scripts/run_webots_smoke.sh` | Webots R2025a headless smoke：启动 → StandUp → `vx=0.5` 位移检查（旧权重 PASS 0.546 m；当前 v11 FAIL 0.070 m） |
 | `scripts/run_webots.sh` · `scripts/tools/webots_control_probe.py` | Webots 一键启动（默认 GUI/`--headless`）；smoke 的 `/control_input`+IMU yaw+odometer 行走探针 |
 | `docs/state_machine/` | 当前状态机 README + 3 套 Excalidraw/PNG + builder |
 | `docs/validation/v0.0.6/` | 当前实测记录 + rqt 截图 + 随机摔倒 media/metrics |
@@ -265,7 +269,7 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   - `down` 可选；未配置时 FIXEDDOWN 用 PD 轨迹。`inference_backend` 默认 `onnx`（可 per-slot/
     manifest 覆盖 pytorch/mnn），启动时 eager-load 全部 `policy_models.*`，运行时不切换。
   - 额外槽位只会被加载，FSM 只消费 `rl`/`stand`/`down`；多技能 FSM 是 todo 开放项。
-- **`walk_natural`（v0.0.8 默认 `rl`）**：来自用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`；
+- **`walk_natural`（v0.0.8 接入、当前权重 v11；旧权重不保留）**：来自用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`；
   5 帧 × 45 维 = 225，`history_order: "term"`、`observations_history: [4,3,2,1,0]`，观测顺序
   `["ang_vel","gravity_vec","commands","dof_pos","dof_vel","actions"]`；`action_scale=0.25`，
   `rl_kp=25`/`rl_kd=0.5`，无 action clip、无 EMA，原始 commands（scale 1.0），
@@ -273,8 +277,9 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   **关节顺序是 per-leg FL,FR,RL,RR（与 controller `joints` 相同），不是 `stand_up` 的
   joint-type-major**（walk 任务 `joint_ordering: null` → Newton 默认；训练日志的
   `Resolved joint names ... JointPositionAction` 是 per-leg）。`stand_up` 仍是 type-major。
-  `run_rl_pipeline_probe.sh` 前进命令已改为 `vx=0.5`（`vx=0.15` 几乎不动）；实测 0.5 命令下
-  base 约 0.22 m/s、6 s 前进 ~1.3 m。`himloco` 资产保留为 legacy/后端测试，不再默认加载。
+  `run_rl_pipeline_probe.sh` 前进命令为 `vx=0.5`；当前 v11 实测 MuJoCo 6 s body_x=0.917 m
+  （~0.153 m/s）、无跌倒；**Webots 当前 v11 smoke FAIL**（0.070 m/3 s，旧权重 0.546 m 已不代表
+  当前）。`himloco` 是独立 legacy/后端测试资产，不再默认加载。
 - **PS5 DualSense 手柄（v0.0.8）**：Windows 有 DualSense（USB VID_054C/PID_0CE6）；WSL2 无
   `/dev/input`、无 usbipd，因此用 `scripts/ps5_bridge_windows.py`（Windows 纯 ctypes HID report
   0x01）→ UDP 39876 → `scripts/tools/ps5_control_node.py`（WSL rclpy；`scripts/run_ps5_control.sh`）。
@@ -350,9 +355,11 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
 - **G1（v0.0.8 passive-only）**：只有 PASSIVE；无 G1 策略/站立/行走、无 fall recovery、无 StandUp；
   只支持 29-DoF（无 23-DoF/带手），只验证 MuJoCo + `unitree_hg`（eth4），Webots/真机未测；
   PASSIVE 下会倒；无自动弹力带；`LowState` CRC 未校验。
-- **Webots（v0.0.9）**：base 物理接入已修复（Robot 自身 Physics + GPS odometer），验证 RL
-  StandUp、`vx=0.5` 3 s 前进 0.546 m + 停止、PS5 L2+X 起立/趴下；`gui:=true` 启动通过、guide
-  可 active。**未测** `vy`/`rz`、fall recovery、随机摔倒、cancel、`mode:=fast`、长时稳定性、
+- **Webots（v0.0.9）**：base 物理接入已修复（Robot 自身 Physics + GPS odometer）；**旧权重**
+  验证过 RL StandUp、`vx=0.5` 3 s 0.546 m + 停、PS5 L2+X 起立/趴下，`gui:=true` 启动/Go2 可见、guide
+  可 active。**当前 walk_natural v11 的 Webots smoke FAIL**（StandUp 成功，body_x 0.070 m/3 s）；
+  MuJoCo v11 通过（0.917 m/6 s）。**未测** `vy`/`rz`、fall recovery、随机摔倒、cancel、`mode:=fast`、
+  长时稳定性、
   guide 运动、GUI 内逐项操作、与 MuJoCo 数值一致；无 `/clock`（wall vs sim time 可能偏离）；
   只有 12 关节 + IMU + GPS（无 foot_force/相机）；torque PD + 有限差分速度；calf maxTorque
   35.55 vs 训练 45.43 未调；无 pytest/CI 门禁；Webots 本体单独安装；Windows TCP 未适配。

@@ -4,6 +4,10 @@
 与 `hardware_unitree_sdk2` 暴露**同名**的 joint/IMU 接口，所以控制器、rqt、StandUp Action 和状态机
 都不用改；区别只是传输从 Unitree SDK2/CycloneDDS 换成了 Webots C API。
 
+> ⚠️ **walk_natural 当前权重 v11（2026-12-28 晚替换）在 Webots smoke 未通过**：StandUp 成功，
+> `vx=0.5` 3 s body_x 0.070 m / dist 0.080 m（< 0.15）。以下 0.546 m、PS5 等 Webots 实测是**旧权重**
+> 的结果，不再代表当前；v11 在 MuJoCo 通过（6 s 0.917 m）。详见 §6 与 docs/webots.md。
+>
 > 状态（2026-12-28，`v0.0.9`）：**真正接入 Webots**。修复了 URDF→PROTO 把 `Physics` 放在 `trunk`
 > 子 Solid、顶层 Robot 没有 Physics 导致 base 被 Webots 固定在静态环境的问题（旧版只会动腿，
 > 机器人不倒地也不前进）。现在 Robot 自身是 6.921 kg 物理刚体；headless smoke 验证了
@@ -58,7 +62,7 @@ Webots（本机 GUI/headless，R2025a）
 | `webots_quadruped_hardware.xml` | pluginlib：`webots_quadruped_hardware/WebotsGo2System`，base `webots_ros2_control::Ros2ControlSystemInterface` |
 | `launch/webots.launch.py` | 一键启动 Webots + external driver + broadcasters + RL controller；生成运行时 URDF/PROTO/world；`odometer_log`（默认 false）可开 GPS 位姿 debug；spawner 用较长超时抗 WSL2 FastDDS 慢发现 |
 | `../../scripts/run_webots.sh` | 一条命令起 Webots RL 栈：默认 GUI；`--headless` / `--odometer-log`；透传 launch 参数 |
-| `../../scripts/run_webots_smoke.sh` + `../../scripts/tools/webots_control_probe.py` | 自动 headless smoke：StandUp + `vx=0.5` 前进 0.55 m + 停止（读 odometer/IMU/fsm_state） |
+| `../../scripts/run_webots_smoke.sh` + `../../scripts/tools/webots_control_probe.py` | 自动 headless smoke：StandUp + `vx=0.5` 位移检查（旧权重 PASS 0.546 m；当前 v11 FAIL；读 odometer/IMU/fsm_state） |
 | `protos/Go2.proto.template` | 由 Go2 URDF 转换，加 3 个 IMU 设备 + GPS `odometer`；Robot 自身为物理体（bounds/physics 从 trunk 移到 Robot、trunk Solid 外壳拆掉）；`@GO2_MESH_DIR@` 启动时替换 |
 | `worlds/go2_webots.wbt` | 最小平面世界（2 ms 步长、地板、灯光、Go2 实例） |
 | `../../descriptions/unitree/go2_description/xacro/webots_control.xacro` | `<ros2_control name="WebotsGo2System">` + `<webots><plugin type="webots_ros2_control::Ros2Control"/></webots>` |
@@ -163,7 +167,7 @@ smoke 流程：headless 启动（`gui:=false odometer_log:=true`）→ 等 Stand
 PASSIVE 发 StandUp Action → 检查 SUCCEEDED → `webots_control_probe.py` 发 `vx=0.5` 3 s →
 回零 1.5 s → 用 IMU yaw 投影 world odometer 检查 body +x 位移与 `rl/locomotion` 状态 → 清理。
 
-实测摘要：
+实测摘要（**以下为旧权重结果，已被 v11 替换**）：
 
 - `run_webots_smoke.sh` → `PASS: Webots RL StandUp + /control_input vx walk + stop succeeded`；
   `WebotsGo2System initialized: 12 joints, imu=yes, odometer=yes`；3 控制器 active；无 Webots
@@ -201,7 +205,9 @@ PASSIVE 发 StandUp Action → 检查 SUCCEEDED → `webots_control_probe.py` �
 - **接口子集**：只导出 12 关节 + IMU + GPS `odometer`（世界系位置、差分速度）；无 foot_force/
   相机/激光；无位置/速度/力矩的 Webots PID 直接映射（全用 torque PD）；`kp/kd` 是自定义 command interface。
 - **物理参数仍未校准**：`Go2.proto` 来自 URDF，calf `maxTorque 35.55` 与训练配置 45.43 不一致；
-  摩擦/接触、质量分布未与 MuJoCo/真机对齐；初始 kp=40/kd=2 是经验保持值。
+  摩擦/接触、质量分布未与 MuJoCo/真机对齐；初始 kp=40/kd=2 是经验保持值。**当前 v11 步态**
+  在 Webots `run_webots_smoke.sh` FAIL（body_x 0.070 m/3 s），提高 calf torque 到 45.43 或把
+  inference_rate 降到 40 Hz 的临时试验也没有通过（均已还原）；需要后续专门调参。
 - **控制性能**：2 ms 步长 + 500 Hz 控制，本机实测约 390–422 updates/s（低于 500），CPU 占用
   未分析；`mode:=fast`、多实例、长期 GUI 渲染未测（`gui:=true` 仅验证启动）。
 - **无自动化门禁**：只有静态 contract 测试 + 本次手工 smoke；没有 pytest/gtest/CI 覆盖 Webots 运行；
