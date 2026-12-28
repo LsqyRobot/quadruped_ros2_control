@@ -22,7 +22,7 @@
 | 顺序 | 文件 | 用途 |
 |---|---|---|
 | 1 | [docs/state_machine/README.md](docs/state_machine/README.md) | **当前状态机唯一权威说明**：3 状态、RL 内部 phase、StandUp Action、command 表、门限、时序、已知问题、3 张 Excalidraw 图 |
-| 2 | [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md) | 当前实测：Action、rqt、自动摔倒恢复、随机摔倒演示（§6）、测试计数 |
+| 2 | [docs/validation/v0.0.9/README.md](docs/validation/v0.0.9/README.md) · [v0.0.6](docs/validation/v0.0.6/README.md) | 当前 v0.0.9：Webots + PS5 控制视频/实测；v0.0.6：Action、rqt、自动摔倒恢复、随机摔倒基线 |
 | 3 | [todo.md](todo.md) | 当前未解决 / 未验收问题（先看第 1–3 节） |
 | 4 | [README.md](README.md) · [docs/README.md](docs/README.md) | 根 README 是导航+演示+最短路径；docs/README 是分类文档总索引；细节在 quickstart / architecture / build_test / troubleshooting 等 |
 | 5 | [hardwares/README.md](hardwares/README.md) · [docs/webots.md](docs/webots.md) | **改硬件/接口/通信前必读**：controller_manager 加载 hardware、接口合同、非话题通信、MuJoCo↔真机兼容；Webots R2025a 适配见 docs/webots 与 [webots_quadruped_hardware/README.md](hardwares/webots_quadruped_hardware/README.md) |
@@ -374,7 +374,7 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
    用户/其他 agent 工作区改动。
 2. 读本文件 → [README.md](README.md) / [docs/README.md](docs/README.md) →
    [docs/state_machine/README.md](docs/state_machine/README.md) → [todo.md](todo.md) →
-   [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)；涉及硬件再加
+   [docs/validation/README.md](docs/validation/README.md)；涉及硬件再加
    [hardwares/README.md](hardwares/README.md)，涉及 Webots 加 [docs/webots.md](docs/webots.md)。
 3. `source scripts/env.sh && bash scripts/run_tests.sh -m "not integration"`；确认
    `pgrep -af 'unitree_mujoco|ros2_control_node|rqt_gui'` 无旧测试残留。

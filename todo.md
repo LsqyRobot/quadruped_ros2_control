@@ -266,10 +266,8 @@
   `docs/validation/v0.0.9/`。
 - [ ] **Webots 低命令/长时**：一次连续测试里 vx=0.4/0.3/0.2（各 6 s）body_x=0.151/−0.236/−0.700 m，
   低命令出现后退，未做独立重复；目前只用 vx=0.5 验收/演示。真机、长时耐久、横向/转向闭环未验收；
-  v11 的 MuJoCo 速度（0.153 m/s）低于 IsaacLab 评估（0.43 m/s），未做速度标定。
-
-- [ ] **低命令/行为**：probe 用 `vx=0.5`；更低命令/零速周边的步态与停止行为、摔倒恢复在
-  v11 下未测；v11 在 Webots 的低命令（vx=0.2–0.3）也出现过后退。
+  v11 的 MuJoCo 速度（0.153 m/s）低于 IsaacLab 评估（0.43 m/s），未做速度标定；probe 用
+  `vx=0.5`，更低命令/零速周边与 v11 摔倒恢复未测。
 - [ ] **legacy himloco**：资产未删除，仅供 `rl_inference` 后端/legacy 测试（不作为本次 walk_natural 回退）；默认已不加载。
 - [ ] **replay/probe 自动化**：位移是靠 `sportmode_probe` 手工只读测量，尚未纳入 pytest/probe
   断言；`GO2-Walk-Natural` 的 IsaacLab 训练/评估不在本仓库。
