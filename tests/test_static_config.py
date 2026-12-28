@@ -440,11 +440,11 @@ def test_plugin_descriptions():
     assert 'follow "go2"' in webots_world
     assert 'orientation 0.1 -0.97 -0.22 5.38' not in webots_world
 
-    # The v0.0.9 README embeds the recorded Webots + PS5 control demo (GIF preview -> MP4).
-    v009 = REPO_ROOT / 'docs' / 'validation' / 'v0.0.9'
-    assert (v009 / 'webots_ps5_control_preview.gif').is_file()
-    assert (v009 / 'webots_ps5_control_demo.mp4').is_file()
-    assert 'webots_ps5_control_preview.gif' in (REPO_ROOT / 'README.md').read_text()
+    # The v0.0.10 README embeds the recorded Webots + PS5 control demo (GIF preview -> MP4).
+    v010 = REPO_ROOT / 'docs' / 'validation' / 'v0.0.10'
+    assert (v010 / 'webots_ps5_control_preview.gif').is_file()
+    assert (v010 / 'webots_ps5_control_demo.mp4').is_file()
+    assert 'docs/validation/v0.0.10/webots_ps5_control_preview.gif' in (REPO_ROOT / 'README.md').read_text()
 
 
 G1_JOINT_NAMES = [

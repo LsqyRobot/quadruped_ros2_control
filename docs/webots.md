@@ -1,13 +1,13 @@
 # Webots 仿真接入（R2025a，v0.0.9：base 物理修复 + 行走验证）
 
-> **当前权重提示（2026-12-28 晚）**：`walk_natural` 已整体替换为 **v11**（旧权重不保留）。
-> v11 在 MuJoCo 6 s 前进 0.917 m；在 Webots `run_webots_smoke.sh` **PASS**：StandUp 成功、
-> `vx=0.5` 8 s body_x **0.786 m**、停止后仍 `rl/locomotion`（smoke 已从 3 s 改为 8 s；3 s 只
-> 0.070 m 是 v11 起步慢，不是没加载）。下方 0.546 m 等 Webots 记录是**旧权重**的历史结果；
-> 当前 v11 的 **PS5 控制视频**见 [validation/v0.0.9](validation/v0.0.9/README.md)。低命令
-> （vx=0.2–0.3）一次测试出现后退，未验收；当前用 vx=0.5 验收/演示。
+> **当前权重提示（2026-12-29）**：`walk_natural` 已整体替换为 **v13**（旧权重不保留）。
+> v13 在 MuJoCo 6 s 前进 2.018 m；在 Webots `run_webots_smoke.sh` **PASS**：StandUp 成功、
+> `vx=0.5` 8 s body_x **1.677 m**、停止后仍 `rl/locomotion`。下方 0.546 m 等 Webots 记录是
+> **旧权重**的历史结果；当前 v13 的 **PS5 控制视频**见
+> [validation/v0.0.10](validation/v0.0.10/README.md)。低命令（v13）：vx=0.4 为 0.737 m/6 s、
+> vx=0.3 为 0.125 m/6 s、vx=0.2 为 −0.306 m/6 s（后退）；低命令未验收，当前用 vx=0.5 验收/演示。
 >
-> [![Webots PS5 控制演示](validation/v0.0.9/webots_ps5_control_preview.gif)](validation/v0.0.9/webots_ps5_control_demo.mp4)
+> [![Webots PS5 控制演示](validation/v0.0.10/webots_ps5_control_preview.gif)](validation/v0.0.10/webots_ps5_control_demo.mp4)
 
 > 入口指南。机制细节、实现、参数、验证结果与完整限制在
 > [../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)；
@@ -22,16 +22,16 @@
 `physics` 在 Robot 上，原 `trunk Solid` 外壳已拆掉，IMU/GPS/关节直接成为 Robot 的子节点），
 基座自由；`WebotsGo2System` 还会从 Robot 上的 `GPS { name "odometer" }` 读世界系位姿。
 
-**实测（headless，WSL2 + Webots R2025a，2026-12-28）：**
+**实测（headless，WSL2 + Webots R2025a，2026-12-29）：**
 
 - **旧权重**的 `scripts/run_webots_smoke.sh`：`PASSIVE → StandUp Action SUCCEEDED → RL locomotion`，
   随后用 `/control_input` 发 `vx=0.5` 3 s：body-frame 前进 **0.546 m**，松杆回零后仍在
   `rl/locomotion`；无 Webots/ROS warning。
-- **当前 v11（2026-12-28 晚）**：`run_webots_smoke.sh`（walk 窗口已改为 8 s）**PASS**：StandUp
-  成功；`vx=0.5` 8 s `body_x=0.786 m`、`dist=0.787 m`，松杆后仍 `rl/locomotion`。3 s 窗口只有
-  `body_x=0.070 m`（起步慢）。低命令（vx=0.2–0.3）在一次连续测试中后退，低命令未验收。
-- **PS5 状态相关 L2+X 在 Webots**：当前 v11 的演示视频（StandUp→行走→FIXEDDOWN→再次 StandUp，
-  L2+X / 左摇杆由脚本注入 PS5 node）见 [validation/v0.0.9](validation/v0.0.9/README.md)；
+- **当前 v13（2026-12-29）**：`run_webots_smoke.sh`（walk 窗口已改为 8 s）**PASS**：StandUp
+  成功；`vx=0.5` 8 s `body_x=1.677 m`、`dist=1.677 m`，松杆后仍 `rl/locomotion`。低命令摸索：
+  vx=0.4 为 0.737 m/6 s、vx=0.3 为 0.125 m/6 s、vx=0.2 为 −0.306 m/6 s（后退）；低命令未验收。
+- **PS5 状态相关 L2+X 在 Webots**：当前 v13 的演示视频（StandUp→行走→FIXEDDOWN→再次 StandUp，
+  L2+X / 左摇杆由脚本注入 PS5 node）见 [validation/v0.0.10](validation/v0.0.10/README.md)；
   旧权重还通过完整 L2+X → 起立 → RL locomotion → L2+X → FIXEDDOWN → 再起立 → `L2+O` → PASSIVE。
 - `bash scripts/run_ps5_joystick.sh --webots`（自动起 Webots 栈（默认 GUI 窗口）+ 真实 DualSense
   HID 桥 + WSL node）启动/`Ctrl+C` 清理通过，无残留进程。`--webots` 默认 GUI；无窗口用
@@ -109,8 +109,8 @@ bash scripts/run_webots_smoke.sh          # 日志 build/webots_smoke/
 
 ## 4. 已知边界（详见包 README §7 与 todo.md §8）
 
-- v11 已通过 Webots 的 **StandUp + vx=0.5 前进/停止**（8 s smoke）；旧权重也验证过
-  **PS5 L2+X 站立/趴下**。低命令（vx=0.2–0.3）一次测试出现后退，尚未验收。`vy`、`rz`、
+- v13 已通过 Webots 的 **StandUp + vx=0.5 前进/停止**（8 s smoke）；旧权重也验证过
+  **PS5 L2+X 站立/趴下**。低命令（v13：vx=0.2 后退、vx=0.3 仅 0.125 m/6 s）尚未验收。`vy`、`rz`、
   **摔倒恢复**、随机摔倒演示、cancel/abort、`mode:=fast`、长时稳定性未测。
 - `unitree_guide_controller` 能加载为 active，但未做控制/运动验收。
 - `use_sim_time=false`（没有 `/clock`）；`basicTimeStep=2 ms`、`update_rate=500`；实测

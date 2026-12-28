@@ -2,7 +2,7 @@
 
 > 给第一次接触本仓库的 coding agent：先读本文件，再读状态机设计文档；不要凭目录名猜行为。
 > v0.0.6 的 RL 3 状态 FSM + StandUp Action 已合并到 main 并继续作为 Go2 验证基线；
-> **当前迭代分支 `v0.0.9`**（基于已合并的 v0.0.8）。v0.0.7 已合并：移除 Gazebo、Webots
+> **当前迭代分支 `v0.0.10`**（基于已合并的 v0.0.9）。v0.0.9 已合并：Webots 接入 + PS5 控制视频；v0.0.7 已合并：移除 Gazebo、Webots
 > R2025a 基础适配、关节数配置驱动。**v0.0.8 新增 G1 29-DoF 人形 passive-only 接入**
 > （[g1_description](descriptions/unitree/g1_description/README.md)、`HardwareUnitreeG1`、
 > `passive_only`、`scripts/run_g1_passive.sh`）。Go2 主运动模型由 `himloco` 切到用户自训的
@@ -22,7 +22,7 @@
 | 顺序 | 文件 | 用途 |
 |---|---|---|
 | 1 | [docs/state_machine/README.md](docs/state_machine/README.md) | **当前状态机唯一权威说明**：3 状态、RL 内部 phase、StandUp Action、command 表、门限、时序、已知问题、3 张 Excalidraw 图 |
-| 2 | [docs/validation/v0.0.9/README.md](docs/validation/v0.0.9/README.md) · [v0.0.6](docs/validation/v0.0.6/README.md) | 当前 v0.0.9：Webots + PS5 控制视频/实测；v0.0.6：Action、rqt、自动摔倒恢复、随机摔倒基线 |
+| 2 | [docs/validation/v0.0.10/README.md](docs/validation/v0.0.10/README.md) · [v0.0.9](docs/validation/v0.0.9/README.md) · [v0.0.6](docs/validation/v0.0.6/README.md) | 当前 v0.0.10：Webots + PS5 控制视频/实测（v13）；v0.0.9 / v0.0.6：历史记录 |
 | 3 | [todo.md](todo.md) | 当前未解决 / 未验收问题（先看第 1–3 节） |
 | 4 | [README.md](README.md) · [docs/README.md](docs/README.md) | 根 README 是导航+演示+最短路径；docs/README 是分类文档总索引；细节在 quickstart / architecture / build_test / troubleshooting 等 |
 | 5 | [hardwares/README.md](hardwares/README.md) · [docs/webots.md](docs/webots.md) | **改硬件/接口/通信前必读**：controller_manager 加载 hardware、接口合同、非话题通信、MuJoCo↔真机兼容；Webots R2025a 适配见 docs/webots 与 [webots_quadruped_hardware/README.md](hardwares/webots_quadruped_hardware/README.md) |
@@ -102,9 +102,10 @@ RL 控制器 FSM **只有 `PASSIVE` / `FIXEDDOWN` / `RL`**，没有 `FIXEDSTAND`
   （不要发 `/pull/new`）。
 - 只聚焦 RL 控制器；guide/OCS2 模块保留；OCS2 当前未验证，不要启动。
 - 不要过夸验证：仿真通过 ≠ 真机/任意姿态安全；未验收项记入 [todo.md](todo.md)。
-- **文档/验证/媒体只保留当前版本**（当前分支 v0.0.9）：不要提交旧版本的验证记录、截图、录屏；
+- **文档/验证/媒体只保留当前版本**（当前分支 v0.0.10）：不要提交旧版本的验证记录、截图、录屏；
   发新版时删除上一版整个验证目录/媒体（git 历史会保留）。验证媒体在
-  `docs/validation/v0.0.6/`（FSM/随机摔倒基线）与 `docs/validation/v0.0.9/`（Webots 视频）；
+  `docs/validation/v0.0.6/`（FSM/随机摔倒基线）、`docs/validation/v0.0.9/` 与
+  `docs/validation/v0.0.10/`（Webots 视频）；
   当前 FSM 图在 `docs/state_machine/diagrams/`；功能资产（`.images/` 机器人图、模型纹理、
   description 文档图）保留。
 - 用户会逐项看设计文档与图；图保持 Excalidraw 风格、可编辑（`.excalidraw` + PNG + builder），
@@ -189,14 +190,14 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   的 `network_interface`。`run_g1_passive.sh` 自动选接口并导出 `G1_DDS_INTERFACE`；Go2 仍用
   `lo`。`passive_only: true` 时 RL 控制器不加载 `policy_models`、忽略 `/control_input` 与
   StandUp，`fsm_state` 恒为 passive；G1 会倒地（预期），没有 G1 站立/行走策略。
-- **Go2 walk_natural 的坑（v0.0.8 接入；当前权重 v11，2026-12-28 整体替换，旧权重不保留）**：默认 `rl=walk_natural`；它的训练侧关节顺序是 per-leg
+- **Go2 walk_natural 的坑（v0.0.8 接入；当前权重 v13，2026-12-29 整体替换，旧权重不保留）**：默认 `rl=walk_natural`；它的训练侧关节顺序是 per-leg
   FL,FR,RL,RR，**不是** `stand_up` 的 joint-type-major（getup 强制 physx 顺序；walk 用 Newton
   默认顺序）。若照抄 stand_up 的 `joint_order`，机器人会立刻塌掉/倒退。换模型先核对训练日志的
   `Resolved joint names for the action term JointPositionAction`；`vx=0.15` 几乎不动是策略在
-  小命令下步幅小，用 `vx=0.5` 验收。**当前 v11**：MuJoCo 6 s body_x=0.917 m（~0.153 m/s）；
-  **Webots 8 s smoke PASS**（body_x 0.786 m；3 s 只有 0.070 m 是起步慢，smoke 已改 8 s）；
-  低命令 vx=0.2–0.3 一次测试后退、未验收；PS5 控制视频见
-  [docs/validation/v0.0.9](docs/validation/v0.0.9/README.md)；详见
+  小命令下步幅小，用 `vx=0.5` 验收。**当前 v13**：MuJoCo 6 s body_x=2.018 m（~0.336 m/s）；
+  **Webots 8 s smoke PASS**（body_x 1.677 m）；低命令（v13）vx=0.4 0.737 m/6 s、
+  vx=0.3 0.125 m/6 s、vx=0.2 后退，未验收；PS5 控制视频见
+  [docs/validation/v0.0.10](docs/validation/v0.0.10/README.md)；详见
   [walk_natural README](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 - **Webots 接入（v0.0.9）**：本机 Webots 是 WSL 内 Linux R2025a（`/usr/local/webots/webots`），
   用 `webots-controller --protocol=ipc`（`webots_ros2_driver` 默认 WSL 逻辑假设 Windows TCP，
@@ -209,8 +210,8 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   GPS `odometer` 给世界系 position/velocity；速度用位置差分；力矩按 `wb_motor_get_max_torque`
   钳位；`use_sim_time=false`、2 ms 步长、无 `/clock`；不能与 MuJoCo 栈并行；spawner 给
   `--service-call-timeout 60` 等较长超时（WSL2 FastDDS 慢发现）。**旧权重**验证过 RL StandUp、
-  `vx` 0.546 m/3 s + 停、PS5 L2+X 起立/趴下；**当前 v11 MuJoCo 6 s 0.917 m、Webots 8 s smoke
-  PASS 0.786 m**（3 s 0.070 m 是起步慢；低命令 0.2–0.3 一次测试后退，未验收）。GUI 启动、guide 加载通过；
+  `vx` 0.546 m/3 s + 停、PS5 L2+X 起立/趴下；**当前 v13 MuJoCo 6 s 2.018 m、Webots 8 s smoke
+  PASS 1.677 m**（低命令 v13：vx=0.2 后退、vx=0.3 仅 0.125 m/6 s，未验收）。GUI 启动、guide 加载通过；
   `run_ps5_joystick.sh --webots` 默认开 GUI，
   `--webots-headless` 无窗口；GUI 还需 Viewpoint 朝向 Go2（旧版背对原点只显示天空）+
   `follow "go2"`，已截图确认可见；`vy`/`rz`、fall recovery、随机演示、`mode:=fast`
@@ -249,10 +250,10 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `scripts/tools/gen_fallen_pose_scene.py` | 随机摔倒姿态生成（keyframe 0；seed 20261227+101·i；--lift） |
 | `scripts/tools/random_pose_standup_demo.py` | 单姿态 runner：normal→RL loco→换随机 scene→Load key→StandUp Action→hold/检查复倒 |
 | `scripts/run_random_pose_demo.sh` | 一键生成 3 个场景并逐个跑演示 |
-| `scripts/run_webots_smoke.sh` | Webots R2025a headless smoke：启动 → StandUp → `vx=0.5` 8 s 位移检查（旧权重 3 s PASS 0.546 m；当前 v11 8 s PASS 0.786 m） |
+| `scripts/run_webots_smoke.sh` | Webots R2025a headless smoke：启动 → StandUp → `vx=0.5` 8 s 位移检查（旧权重 3 s PASS 0.546 m；当前 v13 8 s PASS 1.677 m） |
 | `scripts/run_webots.sh` · `scripts/tools/webots_control_probe.py` | Webots 一键启动（默认 GUI/`--headless`）；smoke 的 `/control_input`+IMU yaw+odometer 行走探针 |
 | `docs/state_machine/` | 当前状态机 README + 3 套 Excalidraw/PNG + builder |
-| `docs/validation/v0.0.6/` · `docs/validation/v0.0.9/` | 历史基线（rqt/随机摔倒）；v0.0.9 Webots + PS5 控制视频/GIF/验证说明 |
+| `docs/validation/v0.0.6/` · `docs/validation/v0.0.9/` · `docs/validation/v0.0.10/` | 历史基线；v0.0.9/10 Webots + PS5 控制视频/GIF/验证说明（当前 v13 在 v0.0.10） |
 | `todo.md`, `version.txt` | 当前未解决问题 / 当前版本说明 |
 
 头文件放各包 `include/<pkg>/...`，`src/` 只放 `.cpp`（静态测试会断言 RL `src/` 下无 `.h/.hpp`）。
@@ -272,7 +273,7 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   - `down` 可选；未配置时 FIXEDDOWN 用 PD 轨迹。`inference_backend` 默认 `onnx`（可 per-slot/
     manifest 覆盖 pytorch/mnn），启动时 eager-load 全部 `policy_models.*`，运行时不切换。
   - 额外槽位只会被加载，FSM 只消费 `rl`/`stand`/`down`；多技能 FSM 是 todo 开放项。
-- **`walk_natural`（v0.0.8 接入、当前权重 v11；旧权重不保留）**：来自用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`；
+- **`walk_natural`（v0.0.8 接入、当前权重 v13；旧权重不保留）**：来自用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`；
   5 帧 × 45 维 = 225，`history_order: "term"`、`observations_history: [4,3,2,1,0]`，观测顺序
   `["ang_vel","gravity_vec","commands","dof_pos","dof_vel","actions"]`；`action_scale=0.25`，
   `rl_kp=25`/`rl_kd=0.5`，无 action clip、无 EMA，原始 commands（scale 1.0），
@@ -280,9 +281,9 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   **关节顺序是 per-leg FL,FR,RL,RR（与 controller `joints` 相同），不是 `stand_up` 的
   joint-type-major**（walk 任务 `joint_ordering: null` → Newton 默认；训练日志的
   `Resolved joint names ... JointPositionAction` 是 per-leg）。`stand_up` 仍是 type-major。
-  `run_rl_pipeline_probe.sh` 前进命令为 `vx=0.5`；当前 v11 实测 MuJoCo 6 s body_x=0.917 m
-  （~0.153 m/s）、无跌倒；**Webots 8 s smoke PASS 0.786 m**（3 s 0.070 m 起步慢；低命令
-  0.2–0.3 一次测试后退，未验收）。`himloco` 是独立 legacy/后端测试资产，不再默认加载。
+  `run_rl_pipeline_probe.sh` 前进命令为 `vx=0.5`；当前 v13 实测 MuJoCo 6 s body_x=2.018 m
+  （~0.336 m/s）、无跌倒；**Webots 8 s smoke PASS 1.677 m**（低命令 v13：vx=0.2 后退、
+  vx=0.3 仅 0.125 m/6 s，未验收）。`himloco` 是独立 legacy/后端测试资产，不再默认加载。
 - **PS5 DualSense 手柄（v0.0.8）**：Windows 有 DualSense（USB VID_054C/PID_0CE6）；WSL2 无
   `/dev/input`、无 usbipd，因此用 `scripts/ps5_bridge_windows.py`（Windows 纯 ctypes HID report
   0x01）→ UDP 39876 → `scripts/tools/ps5_control_node.py`（WSL rclpy；`scripts/run_ps5_control.sh`）。
@@ -329,8 +330,8 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   [docs/README.md](docs/README.md) 登记。硬件/接口/通信细节写
   [hardwares/README.md](hardwares/README.md)（并同步包 README、静态契约与 todo）；
   quickstart/architecture/build_test/troubleshooting 各自维护，不在根 README 堆叠。
-- 验证记录格式：`docs/validation/v0.0.6/README.md`（FSM 基线）与 `docs/validation/v0.0.9/README.md`
-  （Webots + PS5 控制视频、环境、实测、限制）；历史版本资料只在 git 历史，不在工作树。
+- 验证记录格式：`docs/validation/v0.0.10/README.md`（当前 Webots + PS5 控制视频、环境、实测、
+  限制）；v0.0.9、v0.0.6 为历史记录；更早版本只在 git 历史。
 - 改完检查：`git diff --check`、`python3 /tmp/check_all_md_links.py`（若在）、静态测试。
 - 当前基线：12 packages（v0.0.6 为 10，v0.0.7 加 Webots，v0.0.8 加 G1 description）/ 45 colcon /
   38 gtest / 静态 20 / pytest 32 items。
@@ -360,9 +361,9 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   PASSIVE 下会倒；无自动弹力带；`LowState` CRC 未校验。
 - **Webots（v0.0.9）**：base 物理接入已修复（Robot 自身 Physics + GPS odometer）；**旧权重**
   验证过 RL StandUp、`vx=0.5` 3 s 0.546 m + 停、PS5 L2+X 起立/趴下，`gui:=true` 启动/Go2 可见、guide
-  可 active。**当前 walk_natural v11**：MuJoCo 6 s 0.917 m；Webots 8 s smoke PASS 0.786 m（3 s 只有
-  0.070 m，smoke 已改 8 s；低命令 0.2–0.3 一次测试后退，未验收）；PS5 控制视频见
-  `docs/validation/v0.0.9/`。**未测** `vy`/`rz`、低命令、fall recovery、随机摔倒、cancel、`mode:=fast`、
+  可 active。**当前 walk_natural v13**：MuJoCo 6 s 2.018 m；Webots 8 s smoke PASS 1.677 m
+  （低命令：vx=0.2 后退、vx=0.3 仅 0.125 m/6 s，未验收）；PS5 控制视频见
+  `docs/validation/v0.0.10/`。**未测** `vy`/`rz`、低命令、fall recovery、随机摔倒、cancel、`mode:=fast`、
   长时稳定性、
   guide 运动、GUI 内逐项操作、与 MuJoCo 数值一致；无 `/clock`（wall vs sim time 可能偏离）；
   只有 12 关节 + IMU + GPS（无 foot_force/相机）；torque PD + 有限差分速度；calf maxTorque

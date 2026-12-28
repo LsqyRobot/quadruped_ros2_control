@@ -1,11 +1,11 @@
-# Go2 natural diagonal-trot policy — main `rl` slot deployment (v0.0.8; weights v11, 2026-12-28).
+# Go2 natural diagonal-trot policy — main `rl` slot deployment (v0.0.8; weights v13, 2026-12-29).
 #
 # Source: IsaacLab 3.1.0 task Go2-Walk-Natural-Proprio
 #   checkpoint: artifacts/checkpoints/walk_natural_proprio/go2_walk_natural_final.pt
 #   deployment: exported/policy.pt (TorchScript) -> walk_natural.onnx (opset 17)
-#   training run: logs/.../2026-12-28_22-29-40_walk_natural_v11_s1 (iter 11195)
-#   checkpoint sha256: 69eb37ebcfd10ae34a8624ed413da725de0e7a82c9954153b10f0c8659a093d9
-#   this is the v11 replacement; previous walk_natural weights are not kept in the repo
+#   training run: logs/.../2026-12-28_23-04-28_walk_natural_v13_s1 (iter 11743)
+#   checkpoint sha256: 23108644ae8da33b79b5bfe3426682d34439164153fba3216e6dbac37142afb1
+#   this is the v13 replacement; previous walk_natural weights are not kept in the repo
 # The final `.pt` is an RSL-RL training checkpoint (actor/critic/optimizer), not
 # directly loadable; deployment uses the exported TorchScript actor.
 #

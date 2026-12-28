@@ -5,7 +5,7 @@ Unitree Go2 的 RL 控制器插件（`rl_quadruped_controller/LeggedGymControlle
 `FIXEDSTAND`）+ `RL` 内部 `stand_up → locomotion` 两个 phase + StandUp Action。**
 
 - `robot_control.yaml` 的 `policy_models.<slot>` 声明策略：
-  `rl=walk_natural`（**主运动模型**，v0.0.8 接入、当前权重 v11（2026-12-28 整体替换）；之后可换 folder，
+  `rl=walk_natural`（**主运动模型**，v0.0.8 接入、当前权重 v13（2026-12-29 整体替换）；之后可换 folder，
   FSM 不变）、`stand=stand_up`（模型站立 getup，仅用于 RL 的 `stand_up` phase）、`down` 未配置
   （FIXEDDOWN 用 PD 轨迹）。
 - Controller 初始化时一次性加载所有配置的模型（Torch/ONNX/MNN 都通过统一的
@@ -296,13 +296,13 @@ rl_quadruped_controller:
   # walk_natural：obs-dim 225（5 × 45），input-name observations，output-name actions
   ```
 
-### 当前主运动模型 `walk_natural`（v0.0.8 接入；当前权重 v11，2026-12-28）
+### 当前主运动模型 `walk_natural`（v0.0.8 接入；当前权重 v13，2026-12-28）
 
-用户自训的 IsaacLab 3.1.0 任务 `Go2-Walk-Natural-Proprio`。**当前权重为 v11（iter 11195）**：
+用户自训的 IsaacLab 3.1.0 任务 `Go2-Walk-Natural-Proprio`。**当前权重为 v13（iter 11743）**：
 `go2_walk_natural_final.pt` 的 actor 权重与 `exported/policy.pt` 完全一致（maxdiff 0）；
 部署用 `exported/policy.pt` → `config/onnx/walk_natural/walk_natural.onnx`（单文件 opset 17），
 `config/pytorch/walk_natural/walk_natural.pt` 保留同源 TorchScript。旧版 walk_natural 权重已
-覆盖、**不保留**；SHA-256、ONNX 转换与 v11 变更见
+覆盖、**不保留**；SHA-256、ONNX 转换与 v13 变更见
 [walk_natural README](../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 
 - 观测 5 帧 × 45 = 225，`history_order: term`，顺序
@@ -315,12 +315,12 @@ rl_quadruped_controller:
 - `action_scale=0.25`、`rl_kp=25`、`rl_kd=0.5`、无 action clip、无 EMA；
   `default_dof_pos=[0.1,0.8,-1.5, -0.1,0.8,-1.5, 0.1,0.8,-1.5, -0.1,0.8,-1.5]`。
 - `stand_up` 仍是 type-major；两块模型的顺序由各自 manifest 映射，互不影响。
-- MuJoCo probe（v11，`vx=0.5`、`vy=0`、`rz=0`、6 s，统一 Header+Twist 消息）：base x 位移
-  **+0.917 m**（~0.153 m/s）、y +0.131 m、z 0.381→0.389 m，未跌倒；RL `commands` 观测就是
+- MuJoCo probe（v13，`vx=0.5`、`vy=0`、`rz=0`、6 s，统一 Header+Twist 消息）：base x 位移
+  **+2.018 m**（~0.336 m/s）、y +0.193 m、z 0.400→0.399 m，未跌倒；RL `commands` 观测就是
   `[twist.linear.x, twist.linear.y, twist.angular.z]`（vx/vy/rz），不再有轴翻转。
-  **Webots v11 smoke（8 s）PASS**（StandUp 成功，`vx=0.5` 8 s body_x 0.786 m；3 s 只 0.070 m
-  是起步慢；低命令 vx=0.2–0.3 一次测试后退，未验收）；PS5 控制视频见
-  [validation/v0.0.9](../../docs/validation/v0.0.9/README.md)。
+  **Webots v13 smoke（8 s）PASS**（StandUp 成功，`vx=0.5` 8 s body_x 1.677 m；低命令 v13：
+  vx=0.4 0.737 m/6 s、vx=0.3 0.125 m/6 s、vx=0.2 后退，未验收）；PS5 控制视频见
+  [validation/v0.0.10](../../docs/validation/v0.0.10/README.md)。
 - 来源、SHA-256、完整契约与限制见
   [../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md](../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 - 回退：把 `policy_models.rl.folder` 改回 `"himloco"`；himloco 资产仍在（legacy/backend tests）。
@@ -446,9 +446,9 @@ vx/vy/rz）见 [../../docs/joystick/ps5_joystick_contol.md](../../docs/joystick/
 默认 probe（v0.0.8：`configured slots: [rl=walk_natural, stand=stand_up]`，ONNX）：
 `passive → fixed down → StandUp Action → RL stand_up → RL locomotion`（无 `fixed stand`）；
 RL 阶段 500 Hz updates / 50 Hz inference / 300 次推理；stand_up→locomotion 实测 **1.80 s**；
-walk_natural 当前 v11 前向 0.5 m/s 6 s：base x +0.917 m（~0.153 m/s）、z 0.381→0.389 m、
-无跌倒（`rt/sportmodestate` 只读实测）；Webots v11 smoke 8 s PASS（body_x 0.786 m；3 s 只
-0.070 m）；PS5 控制视频见 [validation/v0.0.9](../../docs/validation/v0.0.9/README.md)；
+walk_natural 当前 v13 前向 0.5 m/s 6 s：base x +2.018 m（~0.336 m/s）、z 0.400→0.399 m、
+无跌倒（`rt/sportmodestate` 只读实测）；Webots v13 smoke 8 s PASS（body_x 1.677 m）；
+PS5 控制视频见 [validation/v0.0.10](../../docs/validation/v0.0.10/README.md)；
 下面 v0.0.6 的 himloco/probe 历史结果保留作回归基线；
 Action from FIXEDDOWN 1.8 s、from PASSIVE（安全路线 FIXEDDOWN→dwell→stand_up）约 3.7 s、
 from RL locomotion 先 0.6 s damping；cancel 回 PASSIVE 并返回 canceled；强制阈值 −1.5 的

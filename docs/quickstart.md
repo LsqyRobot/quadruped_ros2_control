@@ -174,9 +174,10 @@ v0.0.9 修复了旧 `Go2.proto` 把 `Physics` 放在 `trunk` 子 Solid、顶层 
 RL locomotion；`vx=0.5` 3 s body-frame 前进 0.546 m，
 零指令后仍在 `rl/locomotion`；PS5 L2+X 状态切换（起立→趴下→再起立）在 Webots 通过；
 `gui:=true` 启动通过、`unitree_guide_controller` 可加载 active。**以上 0.546 m / PS5 是旧权重
-（已被 v11 替换）的结果**；当前 v11 在 Webots smoke 改为 8 s 后 **PASS**（`body_x=0.786 m`；
-3 s 只 0.070 m 是起步慢），MuJoCo 复测通过（6 s 0.917 m）；PS5 控制视频见
-[validation/v0.0.9](validation/v0.0.9/README.md)。低命令（vx=0.2–0.3）一次测试出现后退，未验收。
+（已被 v13 替换）的结果**；当前 v13 在 Webots 8 s smoke **PASS**（`body_x=1.677 m`），
+MuJoCo 复测通过（6 s 2.018 m）；PS5 控制视频见
+[validation/v0.0.10](validation/v0.0.10/README.md)。低命令（v13：vx=0.2 后退、vx=0.3 仅
+0.125 m/6 s）未验收。
 **仍未验证**：`vy`/`rz`、摔倒
 恢复、随机演示、cancel、`mode:=fast`、长时稳定、guide 运动、GUI 内逐项操作。完整参数、架构与
 限制：[../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)
