@@ -21,7 +21,7 @@ StandUp Action 的 v0.0.6 验证见 [v0.0.6 验证记录](docs/validation/v0.0.6
 | 理解硬件接口/通信 | **[硬件层说明](hardwares/README.md)** | `ros2_control` 如何加载 `HardwareUnitree`、接口合同、为什么不用 ROS 话题也能兼容 MuJoCo/真机、新增插件清单 |
 | 看 Go2 硬件插件细节 | [hardware_unitree_sdk2](hardwares/hardware_unitree_sdk2/README.md) | DDS 通道、接口/顺序映射、xacro 参数、构建与限制 |
 | 看 Go2 主运动模型（v0.0.8） | [walk_natural](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md) | 自训 Go2 行走策略：训练来源、225 维观测/动作契约、per-leg 关节顺序、实测与限制 |
-| **Webots 仿真（v0.0.7）** | [Webots 适配指南](docs/webots.md) | Webots R2025a：启动、机制摘要、已验证的 RL stand-up smoke、限制与待办（实现细节见 [包 README](hardwares/webots_quadruped_hardware/README.md)） |
+| **Webots 仿真（v0.0.9）** | [Webots 适配指南](docs/webots.md) | Webots R2025a：物理接入修复（Robot base 自由）、GUI/headless 一键启动、StandUp + vx 行走/停止 + PS5 L2+X 验证、odometer、限制（实现细节见 [包 README](hardwares/webots_quadruped_hardware/README.md)） |
 | **G1 人形（v0.0.8 passive-only）** | [g1_description](descriptions/unitree/g1_description/README.md) | G1 29-DoF：unitree_hg 硬件插件、PASSIVE 启动、eth4 接口说明、已验证的 passive smoke 与限制 |
 | **PS5 手柄控制 Go2（v0.0.8）** | [PS5 手柄控制](docs/joystick/ps5_joystick_contol.md) | Windows DualSense HID 桥 → WSL UDP → ROS2：L2+X 状态相关站立/趴下，摇杆 vx/vy/rz，完整启动/排错 |
 | 理解 RL 状态机 | [RL 状态机](docs/state_machine/README.md) | 3 状态、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
@@ -107,7 +107,8 @@ Webots R2025a 路径（与 MuJoCo 独立，已做 RL stand-up smoke）：
 
 ```bash
 source scripts/env.sh
-bash scripts/run_webots_smoke.sh      # 自动 headless smoke（也可 ros2 launch ... gui:=false）
+bash scripts/run_webots.sh            # 一键起 Webots RL 栈（默认 GUI；--headless 可用）
+bash scripts/run_webots_smoke.sh      # 自动 headless smoke：StandUp + vx 前进/停止
 # 交互式：另开终端，rqt / StandUp Action 用法同 MuJoCo
 ```
 
@@ -132,9 +133,14 @@ bash scripts/run_g1_passive.sh
   locomotion 后才 success；cancel 回 PASSIVE；无 timeout/retry（已知限制）。
 - **自动摔倒恢复**：`RL locomotion` 重力检测 → 阻尼 → `RL stand_up` → 自动 locomotion。
 - **rqt Action 页面** 与 **随机摔倒演示**（见上）。
-- **Webots R2025a 基础适配（v0.0.7）**：`webots_quadruped_hardware/WebotsGo2System` + launch；
-  headless 下 3 控制器 active，PASSIVE → StandUp → RL locomotion 成功（gz −1.0、err≈0.174 rad）。
-  只做了这一步 smoke；guide/速度/摔倒恢复/随机演示/GUI 未在 Webots 验证。Gazebo 已移除。
+- **Webots R2025a 真接入（v0.0.9）**：修复 `Go2.proto` 把 `Physics` 放在 `trunk` 子 Solid、
+  顶层 `Robot` 无 Physics 导致 base 被 Webots 固定在静态环境的问题（旧版只动腿、不倒地/不前进）。
+  现在 Robot 自身是 6.921 kg 物理体，加 GPS odometer；`bash scripts/run_webots.sh` 一键起
+  Webots RL 栈（默认 GUI，`--headless`），`bash scripts/run_ps5_joystick.sh --webots` 可接 PS5。
+  实测 smoke：PASSIVE→StandUp→RL locomotion，`vx=0.5` 3 s 前进 0.546 m、零指令停；PS5
+  L2+X 站立/趴下在 Webots 也通过；`gui:=true` 启动通过、guide 可 active（均未做完整运动验收）。
+  `vy`/`rz`、摔倒恢复、随机演示、`mode:=fast`、长时稳定性仍未验证；详见 [docs/webots.md](docs/webots.md)。
+  Gazebo 已移除。
 - **配置驱动关节数（v0.0.7）**：RL 控制器的 `joints` 是关节数唯一来源，manifest
   `num_of_dofs` 必须等于 `joints.size()`；观测/动作/命令与共享 fixed 状态按 N 动态分配，
   不再写死 12（Go2 仍为 N=12，MuJoCo probe/Webots smoke 回归通过；4-DOF manifest 单测）。

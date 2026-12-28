@@ -100,7 +100,7 @@ bash scripts/run_tests.sh -k "test_09 or test_08" -vv
   契约检查）；OCS2 未运行（optional 未验收模块）。
 - **RL 当前端到端**不在 pytest 内：由 `scripts/run_rl_pipeline_probe.sh`（Action 流程，500/50 Hz）
   与 `docs/validation/v0.0.6/` 记录；随机摔倒演示由 `scripts/run_random_pose_demo.sh`；
-  Webots R2025a 的 RL stand-up smoke 由 `scripts/run_webots_smoke.sh` 手工验证（v0.0.7，非 pytest）。
+  Webots R2025a 的 smoke（v0.0.9：StandUp + `vx` 前进/停止）由 `scripts/run_webots_smoke.sh` 手工验证（非 pytest）。
 
 ## C++ 单元测试（gtest，不在 pytest 内）
 
@@ -128,11 +128,14 @@ colcon test-result --verbose
 ## Webots 适配的静态契约
 
 `test_plugin_descriptions` 还检查 `webots_quadruped_hardware/WebotsGo2System` pluginlib 声明
-（base `webots_ros2_control::Ros2ControlSystemInterface`），以及 `robot.xacro WEBOTS:=true` 展开后
-的 `<ros2_control>`/`<webots>`、12 关节 command/state 接口名与 `imu_sensor` 接口名（与 MuJoCo 路径
-一致）。Webots **运行** smoke（R2025a headless + 3 controllers + StandUp Action）不在 pytest 内，
-由 `scripts/run_webots_smoke.sh` 手工运行（非 CI 门禁）；步骤和结果见
-[../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md) §6。
+（base `webots_ros2_control::Ros2ControlSystemInterface`）、`robot.xacro WEBOTS:=true` 展开后的
+`<ros2_control>`/`<webots>`、12 关节 command/state 接口名、`imu_sensor` 与 **`odometer`**
+（6 个 GPS state interface，与 MuJoCo 同名），并断言 **`Go2.proto.template` 的 `Physics` 在顶层
+Robot 上（不再有 `DEF trunk Solid` 外壳）**、GPS/IMU 设备在物理 Robot 下、launch 的 spawner
+超时与 `odometer_log`、smoke 的 `vx` 行走检查存在——防止再次出现“base 被钉住/只动腿”的回归。
+Webots **运行** smoke（R2025a headless + 3 controllers + StandUp Action + `vx=0.5` 前进/停止 +
+PS5 L2+X 状态切换）不在 pytest 内，由 `scripts/run_webots_smoke.sh` / 手工脚本运行（非 CI 门禁）；
+步骤和结果见 [../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md) §6。
 
 ## G1 适配的静态契约
 

@@ -189,35 +189,43 @@
   GitHub Release；无硬件接口/控制器单元测试；代码变化后需重跑并更新
   `docs/validation/v0.0.6/`（当前无自动报告生成）。
 
-## 8. Webots 适配（v0.0.7 基础 smoke；详细限制见 `hardwares/webots_quadruped_hardware/README.md` §7）
+## 8. Webots 接入（v0.0.9：base 物理修复 + 行走/PS5 验证；详细见 `hardwares/webots_quadruped_hardware/README.md`）
 
-- [x] **最小适配**：新增 `webots_quadruped_hardware`（`WebotsGo2System`，继承
+- [x] v0.0.7 最小适配：`webots_quadruped_hardware`（`WebotsGo2System`，继承
   `webots_ros2_control::Ros2ControlSystemInterface`）、`xacro/webots_control.xacro`（`WEBOTS=true`）、
-  `Go2.proto` 模板 + 最小 world + launch；`setup_env.sh` 安装 ROS webots 包；`build.sh` 现为 12 包。
-  2026-12-27 headless smoke：3 控制器 active，PASSIVE → StandUp Action → `RL locomotion`
-  （`success=true`、gz −1.0、joint_error≈0.174 rad、updates≈422 Hz、inference 50 Hz、无 warning）。
-- [ ] **只做了 RL stand-up**：`unitree_guide_controller` 尚未在 Webots 跑通；`/control_input` 速度
-  指令、自动摔倒恢复、随机摔倒演示、StandUp cancel/abort、FIXEDDOWN 按钮等未在 Webots 验证。
-- [ ] **GUI / 模式 / 时序**：只验证 `gui:=false`（headless）；`gui:=true`（WSLg 窗口）、
-  `mode:=fast`、长时间运行未测。没有 `/clock`，`use_sim_time=false`（wall clock）；Webots
-  realtime 下 updates 约 400–422 Hz（低于 500），wall 与仿真时间可能偏离；需要时接
-  `Ros2Supervisor`/`/clock` 或改时间基准。
-- [ ] **模型/物理未调参**：`Go2.proto` 由 URDF 转换（CAD mesh、简化碰撞、maxTorque 来自 URDF）；
-  初始姿态/高度、地面摩擦、接触参数未与 MuJoCo/真机对比。控制器输出用 torque PD
-  `tau = effort + kp*(q_des−q) + kd*(dq_des−dq)`，按 `wb_motor_get_max_torque` 钳位，不是
-  Unitree 电机模型；速度用位置差分（2 ms 噪声未评估）；初始化保持 kp=40/kd=2 是经验值。
-- [ ] **接口子集**：只有 12 关节 command/state + `imu_sensor`（InertialUnit+Gyro+Accelerometer 合成）；
-  没有 foot_force/odometer/相机/激光；无通信超时/健康判定、无 `on_error` 安全停止。
-- [ ] **工具化/依赖**：Webots R2025a 本体需单独安装（不在 ROS apt 源）；`webots_ros2_control`/
-  `driver` 2025.0.0 与 Webots 版本未锁；Windows 侧 Webots/TCP 未适配；有
-  `scripts/run_webots_smoke.sh`（手工运行的 headless smoke，非 pytest/CI 门禁）+ 静态契约；
-  清理/单实例（runtime_dir、port 1234、ROS domain 0）需注意，不能与 MuJoCo 栈并行。
-- [ ] **世界与场景**：仅一个平坦地面 world + Go2；无楼梯/高台/障碍/随机姿态/推倒、无视觉/雷达、
-  无 Webots 录制/分镜媒体。
-- [ ] **文档/验证**：`docs/webots.md`、包 README、hardwares §3.5、quickstart §8、troubleshooting
-  Webots 小节、AGENTS 已更新；未改 `docs/validation/v0.0.6`（v0.0.6 是 MuJoCo 发布验证）；
-  Webots 尚无独立版本化 validation 记录。
-
+  Go2.proto 模板 + 最小 world + launch；`setup_env.sh` 装 ROS webots 包；`build.sh` 12 包。
+- [x] **v0.0.9 base 物理接入修复（关键）**：旧 proto 的 Physics 在 `trunk` 子 Solid、顶层 Robot 无
+  Physics → Webots 把 base 固定在静态环境（腿动、odometer z 恒 0.350、`vx` 无位移）。现在
+  Robot 自身带 boundingObject+Physics（6.921 kg），拆掉 trunk Solid 外壳，IMU/GPS/关节直接挂在
+  Robot 下；旧“仅 smoke”其实只是原地动腿。修复后 PASSIVE 倒地 z≈0.047–0.058，StandUp 恢复，
+  `vx=0.5` 3 s body-frame 前进 0.546 m、停止后仍 rl/locomotion、无 warning。
+- [x] **odometer**：Robot 上 `GPS { name "odometer" }` → `WebotsGo2System` 导出 `position.x/y/z`、
+  `velocity.x/y/z`（世界系位置/差分速度，与 MuJoCo 同名）；xacro 同步；`odometer_log:=true`
+  （launch 参数）1 Hz DEBUG 打印；smoke 用它检查位移。`imu_link` 改成非物理子节点（避免游离质量）。
+- [x] **smoke 扩展**：`scripts/run_webots_smoke.sh` + `scripts/tools/webots_control_probe.py`：
+  StandUp → 等 rl/locomotion → `vx=0.5` 3 s → 零指令 1.5 s → IMU yaw 投影 odometer 检查 body +x
+  位移（>0.15 m）→ 状态仍 rl/locomotion；`odometer_log:=true`；`build/webots_smoke/{webots_launch,
+  standup_action,walk_probe}.log`。实测 PASS（0.546 m）。
+- [x] **PS5 on Webots**：`run_ps5_joystick.sh --webots [--webots-gui]` 自动检测/启动 Webots 栈 +
+  Windows HID bridge + WSL node；合成 UDP 实测 L2+X 状态切换完整通过（PASSIVE→StandUp→RL→
+  FIXEDDOWN→StandUp→RL→L2+O→PASSIVE）；`--webots` 启动/`Ctrl+C` 清理无残留。
+- [x] **启动可靠性**：spawner `--controller-manager-timeout 120 --service-call-timeout 60
+  --switch-timeout 30`，smoke 等 Action 180 s；`run_webots.sh`（默认 GUI，`--headless`,
+  `--odometer-log`）；`gui:=true` 启动通过（3 controllers active / Action ready，未点测 GUI 行走）；
+  `unitree_guide_controller` 可 `Configured and activated`（未做运动验收）。
+- [ ] **未验证的控制**：`vy`/`rz`、自动摔倒恢复、随机摔倒演示、StandUp cancel/abort、
+  `mode:=fast`、长时稳定性/不同地面摩擦、与 MuJoCo 数值等价性。
+- [ ] **模型/物理未调参**：Go2.proto 来自 URDF（calf `maxTorque 35.55` vs 训练 45.43 不一致）；
+  初始姿态/高度、摩擦/接触、torque PD `tau = effort + kp(q_des−q)+kd(dq_des−dq)` 未对齐 MuJoCo/真机；
+  速度用位置差分（2 ms，噪声未评估）；初始保持 kp=40/kd=2 是经验值。
+- [ ] **接口子集**：12 关节 + IMU + GPS odometer；无 foot_force/相机/激光；无通信超时/健康检查/
+  `on_error` 安全停止。
+- [ ] **工具化/依赖**：Webots R2025a 本体需单独安装、版本未锁；Windows 侧 Webots/TCP 未适配；
+  `scripts/run_webots_smoke.sh` 为手工 headless smoke（非 pytest/CI 门禁）；运行时占端口 1234/
+  `/tmp/quadruped_webots_go2`、默认 ROS domain 0，不能与 MuJoCo 栈并行。
+- [ ] **世界与场景**：仅平地 world + Go2；无楼梯/高台/障碍/随机姿态/推倒、无视觉/雷达、无媒体。
+- [ ] **文档/验证**：`docs/webots.md`、包 README、hardwares §3.5、quickstart §8、troubleshooting、
+  AGENTS、build_test、tests README 已更新；尚无独立版本化 validation 记录/录屏。
 
 ## 9. G1 29-DoF 人形（v0.0.8 passive-only；详细见 `descriptions/unitree/g1_description/README.md`）
 

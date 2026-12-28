@@ -6,6 +6,8 @@
 # Default behaviour:
 #   1. If no Go2 RL stack is detected, start MuJoCo + rl_quadruped_controller
 #      (go2_description, walk_natural, headless) and wait for the StandUp Action.
+#      With --webots, start the Webots R2025a stack instead (same controller,
+#      same /control_input and fsm_state topics; --webots-gui shows the Webots window).
 #   2. Start the Windows-side DualSense HID bridge automatically via WSL interop
 #      (PowerShell -> Windows Python -> ps5_bridge_windows.py -> UDP 39876).
 #   3. Run the WSL PS5 node in the foreground; its logs are shown and saved to
@@ -15,7 +17,9 @@
 # Options:
 #   --no-stack     Do not check/start the Go2 RL stack (assume it is already running).
 #   --no-bridge    Do not launch the Windows bridge (run run_ps5_bridge_windows.cmd manually).
-#   --rviz         Start the RL stack with RViz (default: headless).
+#   --rviz         Start the MuJoCo RL stack with RViz (default: headless).
+#   --webots       Start the Webots R2025a RL stack instead of MuJoCo (headless).
+#   --webots-gui   Start Webots with its GUI window (implies --webots).
 #   --port N       UDP port for node + bridge (default 39876).
 #   --help         Show this help.
 # Any other argument is forwarded to scripts/run_ps5_control.sh
@@ -34,6 +38,8 @@ source "${SCRIPT_DIR}/env.sh"
 NO_STACK=0
 NO_BRIDGE=0
 USE_RVIZ=0
+SIM="mujoco"
+WEBOTS_GUI=0
 PORT=39876
 NODE_ARGS=()
 
@@ -46,6 +52,8 @@ while [ "$#" -gt 0 ]; do
     --no-stack) NO_STACK=1; shift ;;
     --no-bridge) NO_BRIDGE=1; shift ;;
     --rviz) USE_RVIZ=1; shift ;;
+    --webots) SIM="webots"; shift ;;
+    --webots-gui) SIM="webots"; WEBOTS_GUI=1; shift ;;
     --port)
       if [ "$#" -lt 2 ]; then echo "ERROR: --port needs a value" >&2; exit 2; fi
       PORT="$2"
@@ -106,9 +114,17 @@ cleanup() {
     wait "${STACK_PID}" 2>/dev/null || true
   fi
   if [ "${STACK_STARTED:-0}" -eq 1 ]; then
-    # ros2 launch cleanup can leave unitree_mujoco alive on WSL; stop what we started.
-    pkill -x unitree_mujoco 2>/dev/null || true
-    pkill -f 'ros2_control_node' 2>/dev/null || true
+    if [ "${SIM}" = "webots" ]; then
+      # ros2 launch cleanup can leave Webots/driver children alive; stop what we started.
+      pkill -f 'webots-controller --robot-name=go2' 2>/dev/null || true
+      pkill -f '/opt/ros/humble/lib/webots_ros2_driver/driver' 2>/dev/null || true
+      pkill -f '/usr/local/webots/bin/webots-bin' 2>/dev/null || true
+      pkill -f 'webots_quadruped_hardware webots.launch.py' 2>/dev/null || true
+    else
+      # ros2 launch cleanup can leave unitree_mujoco alive on WSL; stop what we started.
+      pkill -x unitree_mujoco 2>/dev/null || true
+      pkill -f 'ros2_control_node' 2>/dev/null || true
+    fi
   fi
 }
 trap cleanup EXIT INT TERM
@@ -119,19 +135,48 @@ echo "    logs: ${OUT}/{stack,node,bridge}.log"
 # ---------------------------------------------------------------- 1) RL stack
 STACK_STARTED=0
 if [ "${NO_STACK}" -eq 0 ]; then
-  if pgrep -f 'rl_quadruped_controller.*mujoco.launch.py' >/dev/null 2>&1 || \
-     { timeout 3 ros2 action list 2>/dev/null | grep -q '/rl_quadruped_controller/stand_up'; }; then
+  WEBOTS_STACK_RUNNING=0
+  MUJOCO_STACK_RUNNING=0
+  pgrep -f 'webots_quadruped_hardware.*webots.launch.py' >/dev/null 2>&1 && WEBOTS_STACK_RUNNING=1
+  pgrep -f 'rl_quadruped_controller.*mujoco.launch.py' >/dev/null 2>&1 && MUJOCO_STACK_RUNNING=1
+  if [ "${SIM}" = "mujoco" ] && [ "${WEBOTS_STACK_RUNNING}" -eq 1 ] && [ "${MUJOCO_STACK_RUNNING}" -eq 0 ]; then
+    echo "==> Detected a running Webots stack; using it (pass --webots to select it explicitly)"
+    SIM="webots"
+  fi
+  if [ "${SIM}" = "webots" ] && [ "${MUJOCO_STACK_RUNNING}" -eq 1 ] && [ "${WEBOTS_STACK_RUNNING}" -eq 0 ]; then
+    echo "ERROR: a MuJoCo Go2 RL stack is already running; stop it or omit --webots." >&2
+    exit 1
+  fi
+  if [ "${SIM}" = "webots" ] && [ "${WEBOTS_STACK_RUNNING}" -eq 1 ]; then
+    echo "==> Reusing the already-running Webots Go2 RL stack / StandUp action server"
+  elif [ "${SIM}" = "mujoco" ] && [ "${MUJOCO_STACK_RUNNING}" -eq 1 ]; then
+    echo "==> Reusing the already-running MuJoCo Go2 RL stack / StandUp action server"
+  elif timeout 3 ros2 action list 2>/dev/null | grep -q '/rl_quadruped_controller/stand_up'; then
     echo "==> Reusing the already-running Go2 RL stack / StandUp action server"
   else
-    RVIZ_ARG="use_rviz:=false"
-    [ "${USE_RVIZ}" -eq 1 ] && RVIZ_ARG="use_rviz:=true"
-    echo "==> Starting Go2 RL stack: go2_description + walk_natural + stand_up (${RVIZ_ARG})"
-    ros2 launch rl_quadruped_controller mujoco.launch.py \
-      pkg_description:=go2_description "${RVIZ_ARG}" > "${STACK_LOG}" 2>&1 &
-    STACK_PID=$!
-    STACK_STARTED=1
+    if [ "${SIM}" = "webots" ]; then
+      if [ "${USE_RVIZ}" -eq 1 ]; then
+        echo "WARN: --rviz is ignored for Webots (see --webots-gui)" >&2
+      fi
+      WEBOTS_GUI_ARG="gui:=false"
+      [ "${WEBOTS_GUI}" -eq 1 ] && WEBOTS_GUI_ARG="gui:=true"
+      echo "==> Starting Webots Go2 RL stack: go2_description + walk_natural + stand_up (${WEBOTS_GUI_ARG})"
+      ros2 launch webots_quadruped_hardware webots.launch.py "${WEBOTS_GUI_ARG}" > "${STACK_LOG}" 2>&1 &
+      STACK_PID=$!
+      STACK_STARTED=1
+      WAIT_ITERS=1800
+    else
+      RVIZ_ARG="use_rviz:=false"
+      [ "${USE_RVIZ}" -eq 1 ] && RVIZ_ARG="use_rviz:=true"
+      echo "==> Starting MuJoCo Go2 RL stack: go2_description + walk_natural + stand_up (${RVIZ_ARG})"
+      ros2 launch rl_quadruped_controller mujoco.launch.py \
+        pkg_description:=go2_description "${RVIZ_ARG}" > "${STACK_LOG}" 2>&1 &
+      STACK_PID=$!
+      STACK_STARTED=1
+      WAIT_ITERS=900
+    fi
     READY=0
-    for _ in $(seq 1 900); do
+    for _ in $(seq 1 "${WAIT_ITERS}"); do
       if grep -q 'StandUp action server ready' "${STACK_LOG}" 2>/dev/null; then READY=1; break; fi
       if ! kill -0 "${STACK_PID}" 2>/dev/null; then break; fi
       sleep 0.1

@@ -50,8 +50,10 @@ class WebotsGo2System final : public webots_ros2_control::Ros2ControlSystemInter
     };
 
     static int imuFieldIndex(const std::string& interface_name);
+    static int odometerFieldIndex(const std::string& interface_name);
     int imuStateCount() const;
     void updateImuStates();
+    void updateOdometerStates(double dt);
 
     std::vector<Joint> joints_;
     std::vector<double> previous_positions_;
@@ -66,6 +68,16 @@ class WebotsGo2System final : public webots_ros2_control::Ros2ControlSystemInter
     std::string imu_sensor_name_ = "imu_sensor";
     std::array<double, 10> imu_states_{};
     int basic_time_step_ms_ = 16;
+
+    // Base odometry from a Webots GPS device on the trunk (position.x/y/z and
+    // velocity.x/y/z state interfaces, same names as the MuJoCo odometer).
+    std::unordered_map<std::string, int> odometer_interface_to_index_;
+    WbDeviceTag gps_ = 0;
+    bool has_odometer_ = false;
+    std::string odometer_sensor_name_ = "odometer";
+    std::array<double, 6> odometer_states_{};
+    std::array<double, 3> previous_odometer_position_{};
+    double last_odometer_log_time_ = -1.0;
 };
 
 }  // namespace webots_quadruped_hardware

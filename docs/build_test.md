@@ -185,6 +185,30 @@ python3 scripts/cpu_monitor.py --duration 30
   PASSIVE。物理按键 L2+X 未由自动测试实际按压（桥会打印 `buttons=L2,Cross(X)` 供确认）；
   蓝牙/真机/其它按键未测。静态 20 / pytest 32（新增 `test_ps5_control_contract`）。
 
+## 3.7 v0.0.9 追加：Webots 物理接入修复（base 自由）+ 行走/PS5 验证
+
+- **根因**：旧 `Go2.proto` 的 `Physics` 在 `trunk` 子 Solid、顶层 Robot 无 Physics → Webots 把 base
+  固定在静态环境（ODE fixed joint）：PASSIVE 不倒地（odometer z 恒 0.350）、`vx` 无位移，但关节会动。
+- **修复**：把 `boundingObject`/`physics` 移到顶层 Robot（6.921 kg）；拆掉 `trunk Solid` 外壳，
+  IMU/Gyro/Accelerometer/GPS 与 12 关节直接挂在 Robot 下（否则报 “parent Solid has no Physics”）。
+  新增 `GPS { name "odometer" }` → `WebotsGo2System` 导出 `odometer`（position/velocity x/y/z），
+  xacro 同步；`odometer_log:=true` 可 1 Hz 打印。`imu_link` 改为非物理子节点。
+- **验证**：`bash scripts/run_webots_smoke.sh`（headless，`odometer_log:=true`）→ PASS：
+  PASSIVE 倒地 z≈0.047–0.058；StandUp success，`gravity_z≈−0.999`、`joint_error≈0.09`；
+  `vx=0.5` 3 s body-frame 前进 **0.546 m**（IMU yaw 投影 odometer），零指令后仍 `rl/locomotion`；
+  无 Webots/ROS warning。PS5 L2+X（Webots，合成 UDP）：PASSIVE→StandUp→RL→FIXEDDOWN→
+  StandUp→RL→L2+O→PASSIVE 全通过。`run_ps5_joystick.sh --webots` 启动/清理无残留；
+  `gui:=true` 启动（3 controllers active / Action ready）通过；guide controller 可 active（未运动验收）。
+- **启动可靠性**：spawner `--controller-manager-timeout 120 --service-call-timeout 60
+  --switch-timeout 30`，smoke 等 Action 180 s（曾复现 WSL2 FastDDS 慢发现导致 default 10 s 超时失败）。
+- **工具**：`scripts/run_webots.sh`（默认 GUI；`--headless`/`--odometer-log`）、
+  `scripts/tools/webots_control_probe.py`、`run_ps5_joystick.sh --webots [--webots-gui]`。
+- 静态契约（`test_plugin_descriptions` / `test_ps5_control_contract`）加：proto Physics 位于 Robot、
+  odometer 接口、launch 超时/odometer_log、smoke/walk probe、PS5 --webots；仍 **20 passed**。
+- **未验证**：`vy`/`rz`、摔倒恢复、随机摔倒演示、cancel、`mode:=fast`、长时/不同地面、guide 运动、
+  GUI 内逐项操作、与 MuJoCo 数值等价性。详见 [../docs/webots.md](../docs/webots.md) 与
+  [../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md) §7。
+
 ## 4. 维护约定
 
 - 改 FSM/Action/模型/硬件接口后：先跑静态 20 → 至少 build + 相关 probe/集成；再更新

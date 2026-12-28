@@ -2,6 +2,7 @@
 
 #include <webots/accelerometer.h>
 #include <webots/device.h>
+#include <webots/gps.h>
 #include <webots/gyro.h>
 #include <webots/inertial_unit.h>
 #include <webots/motor.h>
@@ -29,6 +30,14 @@ WbDeviceTag requireDevice(const std::string& name, WbNodeType expected_type, con
 }
 }  // namespace
 
+int WebotsGo2System::odometerFieldIndex(const std::string& interface_name) {
+    static const std::unordered_map<std::string, int> kFields = {
+        {"position.x", 0}, {"position.y", 1}, {"position.z", 2}, {"velocity.x", 3}, {"velocity.y", 4}, {"velocity.z", 5},
+    };
+    const auto it = kFields.find(interface_name);
+    return it == kFields.end() ? -1 : it->second;
+}
+
 int WebotsGo2System::imuFieldIndex(const std::string& interface_name) {
     static const std::unordered_map<std::string, int> kFields = {
         {"orientation.w", 0},      {"orientation.x", 1},      {"orientation.y", 2},         {"orientation.z", 3},         {"angular_velocity.x", 4},
@@ -42,6 +51,10 @@ void WebotsGo2System::init(webots_ros2_driver::WebotsNode* /*node*/, const hardw
     joints_.clear();
     previous_positions_.clear();
     sensor_interface_to_index_.clear();
+    odometer_interface_to_index_.clear();
+    gps_ = 0;
+    has_odometer_ = false;
+    last_odometer_log_time_ = -1.0;
     has_previous_read_ = false;
     basic_time_step_ms_ = static_cast<int>(wb_robot_get_basic_time_step());
     if (basic_time_step_ms_ <= 0) {
@@ -98,12 +111,36 @@ void WebotsGo2System::init(webots_ros2_driver::WebotsNode* /*node*/, const hardw
     }
 
     // IMU: Webots has no single IMU device; compose InertialUnit + Gyro + Accelerometer.
+    // Odometer: a Webots GPS device on the trunk provides world-frame base position;
+    // velocity is derived by finite differences (same contract as the MuJoCo odometer).
     for (const auto& sensor_info : info.sensors) {
         bool is_imu = sensor_info.name == "imu_sensor";
+        bool is_odometer = sensor_info.name == "odometer";
         for (const auto& interface_info : sensor_info.state_interfaces) {
             if (!is_imu && imuFieldIndex(interface_info.name) >= 0) {
                 is_imu = true;
             }
+            if (!is_odometer && odometerFieldIndex(interface_info.name) >= 0) {
+                is_odometer = true;
+            }
+        }
+        if (is_odometer) {
+            odometer_sensor_name_ = sensor_info.name;
+            odometer_interface_to_index_.clear();
+            for (const auto& interface_info : sensor_info.state_interfaces) {
+                const int index = odometerFieldIndex(interface_info.name);
+                if (index < 0) {
+                    throw std::runtime_error("WebotsGo2System: unsupported odometer interface '" + sensor_info.name + "/" + interface_info.name + "'");
+                }
+                odometer_interface_to_index_[interface_info.name] = index;
+            }
+            if (!odometer_interface_to_index_.empty()) {
+                gps_ = requireDevice("odometer", WB_NODE_GPS, "GPS");
+                wb_gps_enable(gps_, basic_time_step_ms_);
+                has_odometer_ = true;
+                updateOdometerStates(0.0);
+            }
+            continue;
         }
         if (!is_imu) {
             continue;
@@ -127,10 +164,32 @@ void WebotsGo2System::init(webots_ros2_driver::WebotsNode* /*node*/, const hardw
             has_imu_ = true;
             updateImuStates();
         }
-        break;
     }
 
-    RCLCPP_INFO(rclcpp::get_logger("webots_quadruped_hardware"), "WebotsGo2System initialized: %zu joints, imu=%s, basicTimeStep=%d ms", joints_.size(), has_imu_ ? "yes" : "no", basic_time_step_ms_);
+    RCLCPP_INFO(rclcpp::get_logger("webots_quadruped_hardware"), "WebotsGo2System initialized: %zu joints, imu=%s, odometer=%s, basicTimeStep=%d ms", joints_.size(), has_imu_ ? "yes" : "no",
+                has_odometer_ ? "yes" : "no", basic_time_step_ms_);
+}
+
+void WebotsGo2System::updateOdometerStates(const double dt) {
+    if (!has_odometer_) {
+        return;
+    }
+    const double* position = wb_gps_get_values(gps_);  // world frame, metres
+    for (int i = 0; i < 3; ++i) {
+        if (std::isfinite(position[i])) {
+            odometer_states_[i] = position[i];
+        }
+        odometer_states_[3 + i] = dt > 1e-9 ? (odometer_states_[i] - previous_odometer_position_[i]) / dt : 0.0;
+        previous_odometer_position_[i] = odometer_states_[i];
+    }
+    // Optional debug trace (launch with odometer_log:=true -> --log-level ...:=debug)
+    // so motion can be checked without adding a dedicated odometry broadcaster.
+    const double now = wb_robot_get_time();
+    if (now - last_odometer_log_time_ >= 1.0) {
+        last_odometer_log_time_ = now;
+        RCLCPP_DEBUG(rclcpp::get_logger("webots_quadruped_hardware"), "odometer: position=(%.3f, %.3f, %.3f) velocity=(%.3f, %.3f, %.3f)", odometer_states_[0], odometer_states_[1],
+                     odometer_states_[2], odometer_states_[3], odometer_states_[4], odometer_states_[5]);
+    }
 }
 
 void WebotsGo2System::updateImuStates() {
@@ -180,6 +239,9 @@ std::vector<hardware_interface::StateInterface> WebotsGo2System::export_state_in
     for (const auto& [interface_name, index] : sensor_interface_to_index_) {
         interfaces.emplace_back(imu_sensor_name_, interface_name, &imu_states_[index]);
     }
+    for (const auto& [interface_name, index] : odometer_interface_to_index_) {
+        interfaces.emplace_back(odometer_sensor_name_, interface_name, &odometer_states_[index]);
+    }
     return interfaces;
 }
 
@@ -220,6 +282,9 @@ hardware_interface::return_type WebotsGo2System::read(const rclcpp::Time& /*time
 
     if (has_imu_) {
         updateImuStates();
+    }
+    if (has_odometer_) {
+        updateOdometerStates(dt);
     }
     return hardware_interface::return_type::OK;
 }

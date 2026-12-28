@@ -2,13 +2,16 @@
 
 > 给第一次接触本仓库的 coding agent：先读本文件，再读状态机设计文档；不要凭目录名猜行为。
 > v0.0.6 的 RL 3 状态 FSM + StandUp Action 已合并到 main 并继续作为 Go2 验证基线；
-> **当前迭代分支 `v0.0.8`**（基于已合并的 v0.0.7）。v0.0.7 已合并：移除 Gazebo、Webots
+> **当前迭代分支 `v0.0.9`**（基于已合并的 v0.0.8）。v0.0.7 已合并：移除 Gazebo、Webots
 > R2025a 基础适配、关节数配置驱动。**v0.0.8 新增 G1 29-DoF 人形 passive-only 接入**
 > （[g1_description](descriptions/unitree/g1_description/README.md)、`HardwareUnitreeG1`、
 > `passive_only`、`scripts/run_g1_passive.sh`）。Go2 主运动模型由 `himloco` 切到用户自训的
 > `walk_natural`（`rl` 槽，225 维/5 帧 term-major 观测，per-leg FL,FR,RL,RR 关节顺序，
 > `action_scale=0.25`，kp=25/kd=0.5；见
 > [walk_natural README](descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)）。
+> **v0.0.9 重点修复 Webots 接入**：`Go2.proto` 的 Physics 移到顶层 Robot（旧版在 trunk 子 Solid，
+> base 被钉死、只动腿），加 GPS odometer、smoke 扩展为 StandUp + vx 行走/停止，PS5 `--webots`
+> 与 `run_webots.sh` 已接入；见 [docs/webots.md](docs/webots.md)。
 > 其余限制见 [todo.md](todo.md) §4/§8/§9/§10/§11/§12。
 > 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支 **`main`**。
@@ -125,8 +128,9 @@ bash scripts/run_rl_pipeline_probe.sh           # domain 43；build/rl_pipeline_
 bash scripts/run_random_pose_demo.sh            # 随机摔倒演示；domain 55；WSLg+xdotool
 
 # Webots R2025a（可选；本机 Linux Webots，先见 docs/webots.md 的前置条件）
-bash scripts/run_webots_smoke.sh                # 自动 headless smoke（启动→StandUp→SUCCEEDED→清理）
-ros2 launch webots_quadruped_hardware webots.launch.py gui:=false
+bash scripts/run_webots.sh                     # Webots RL 栈：默认 GUI；--headless / --odometer-log
+bash scripts/run_webots_smoke.sh                # headless smoke：StandUp + vx 前进/停止（非 CI）
+bash scripts/run_ps5_joystick.sh --webots      # PS5 + Webots 一键（--webots-gui 显示窗口）
 
 # G1 29-DoF 人形 passive-only（v0.0.8；自动选 default-route 网卡，本机 eth4）
 bash scripts/run_g1_passive.sh                  # 3 controllers active + fsm_state=passive；会倒地
@@ -155,9 +159,9 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   `tests/test_mujoco_e2e.py` 11/11；keyboard 1/1。改 guide/common 时仍必须重跑全量。
 - 当前基线：12 packages（v0.0.6 验证时 10，v0.0.7 新增 Webots package，v0.0.8 新增
   `g1_description`）/ 45 colcon tests / 38 gtest cases（model_manager 8、observation 6、
-  policy_state 4、rl_inference 20）/ 静态 20 / pytest 32 items。v0.0.7 的 Webots 有
-  `scripts/run_webots_smoke.sh`（headless + RL StandUp → locomotion，手工运行，非 pytest/CI
-  门禁）；静态 20 已含 Webots/G1/统一控制输入/PS5 契约。
+  policy_state 4、rl_inference 20）/ 静态 20 / pytest 32 items。v0.0.9 的 Webots 有
+  `scripts/run_webots.sh`、`run_webots_smoke.sh`（StandUp + vx 前进/停止，手工运行，非
+  pytest/CI 门禁）；静态 20 已含 Webots（physics/odometer）/G1/统一控制输入/PS5 契约。
 
 ### WSL / 本机小贴士
 
@@ -189,17 +193,20 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   默认顺序）。若照抄 stand_up 的 `joint_order`，机器人会立刻塌掉/倒退。换模型先核对训练日志的
   `Resolved joint names for the action term JointPositionAction`；`vx=0.15` 几乎不动是策略在
   小命令下步幅小，用 `vx=0.5` 验收（6 s ~1.3 m，~0.22 m/s）。
-- **Webots 适配的坑（v0.0.7）**：本机 Webots 是 WSL 内 Linux R2025a（`/usr/local/webots/webots`），
-  必须用 `webots-controller --protocol=ipc`（`webots_ros2_driver` 的默认 WSL 逻辑假设 Windows
-  Webots/TCP，不能直接用）；`webots_ros2_control::Ros2Control` 内嵌 controller_manager，
-  需配 `<webots><plugin type="webots_ros2_control::Ros2Control"/></webots>` +
-  `xacro/webots_control.xacro`（`WEBOTS=true`）；`WebotsGo2System` 继承
-  `webots_ros2_control::Ros2ControlSystemInterface`（不是直接 SystemInterface）。IMU 由
-  InertialUnit+Gyro+Accelerometer 合成，三设备必须放在带 physics 的 `trunk` Solid 里（否则
-  warning/全 0）；速度用位置差分（`wb_motor_get_velocity` 是目标速度）；力矩要按
-  `wb_motor_get_max_torque` 钳位；`use_sim_time=false`、固定 2 ms 步长（无 `/clock`）；不要与
-  MuJoCo 栈同时跑。当前只验证 RL stand-up smoke，guide/速度/fall recovery/GUI 等未测。
-  清理：`pkill -f 'webots_quadruped_hardware webots.launch.py'`、`pkill -f webots_ros2_driver/driver`、
+- **Webots 接入（v0.0.9）**：本机 Webots 是 WSL 内 Linux R2025a（`/usr/local/webots/webots`），
+  用 `webots-controller --protocol=ipc`（`webots_ros2_driver` 默认 WSL 逻辑假设 Windows TCP，
+  不能直接用）；`webots_ros2_control::Ros2Control` 内嵌 controller_manager，配
+  `<webots><plugin type="webots_ros2_control::Ros2Control"/></webots>` + `xacro/webots_control.xacro`
+  （`WEBOTS=true`）；`WebotsGo2System` 继承 `Ros2ControlSystemInterface`。**最重要的坑**：
+  Go2.proto 顶层 Robot 必须有 Physics 且 IMU/GPS/关节直接挂在 Robot 下；旧版 Physics 在 `trunk`
+  子 Solid 会让 Webots 把 base 钉在静态环境（PASSIVE 不倒地、odometer z 恒 .35、`vx` 不前进，
+  只是腿在动）。设备/电机父 Solid 必须有 Physics，否则 warning/IMU 全 0/torque feedback 失败。
+  GPS `odometer` 给世界系 position/velocity；速度用位置差分；力矩按 `wb_motor_get_max_torque`
+  钳位；`use_sim_time=false`、2 ms 步长、无 `/clock`；不能与 MuJoCo 栈并行；spawner 给
+  `--service-call-timeout 60` 等较长超时（WSL2 FastDDS 慢发现）。已验证 RL StandUp、`vx` 0.55 m/3 s
+  + 停、PS5 L2+X 起立/趴下、GUI 启动、guide 加载；`vy`/`rz`、fall recovery、随机演示、`mode:=fast`
+  未测。用 `scripts/run_webots.sh` / `run_ps5_joystick.sh --webots` / `run_webots_smoke.sh`；
+  清理 `pkill -f 'webots_quadruped_hardware webots.launch.py'`、`pkill -f webots_ros2_driver/driver`、
   `pkill -f '/usr/local/webots/bin/webots-bin'`。
 
 ## 5. 代码地图
@@ -214,13 +221,13 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `test/test_policy_state.cpp`, `test_model_manager.cpp`, `test_observation_pipeline.cpp` | gtest |
 | `hardwares/README.md` | 硬件层总览：ros2_control 加载链、接口合同、非话题通信、MuJoCo/真机兼容、新增硬件清单 |
 | `hardwares/hardware_unitree_sdk2/` | Go2 `SystemInterface` 插件（`HardwareUnitree`）：DDS 通道、read/write、接口映射、xacro plugin |
-| `hardwares/webots_quadruped_hardware/` | Webots R2025a Go2 硬件插件（`WebotsGo2System`，Webots C API）+ launch/proto/world；只跑通 RL stand-up smoke（`docs/webots.md`） |
+| `hardwares/webots_quadruped_hardware/` | Webots R2025a Go2 硬件插件（`WebotsGo2System`，Webots C API）+ launch/proto/world；v0.0.9 修 base Physics 钉死 + GPS odometer + StandUp/vx 行走（`docs/webots.md`） |
 | `descriptions/unitree/g1_description/` | G1 29-DoF 人形 xacro/URDF+网格、passive-only `robot_control.yaml`（`passive_only: true`）；README 有 eth4 说明与限制 |
 | `hardwares/hardware_unitree_sdk2/{include/.../HardwareUnitreeG1.h,src/HardwareUnitreeG1.cpp}` | G1 `HardwareUnitreeG1`：`unitree_hg` 29 关节+IMU、PASSIVE 默认 kd=1、CRC、按名映射 |
 | `scripts/run_g1_passive.sh` | G1 passive 一键启动（自动选 default-route 网卡并导出 `G1_DDS_INTERFACE`） |
 | `scripts/ps5_bridge_windows.py` · `scripts/run_ps5_bridge_windows.cmd` | Windows 侧 PS5 DualSense HID → UDP 桥（纯 ctypes，无第三方包） |
 | `scripts/tools/ps5_control_node.py` · `scripts/run_ps5_control.sh` | WSL 侧 UDP → 统一 `/control_input` + StandUp Action；L2+X 状态相关站立/趴下（订阅 `fsm_state`/`rl_phase`）；`docs/joystick/ps5_joystick_contol.md` |
-| `scripts/run_ps5_joystick.sh` | **PS5 一键启动**：自动检测/起 Go2 RL 栈 → Windows HID bridge（WSL interop）→ WSL node；Ctrl+C 清理；`--no-stack/--no-bridge/--rviz/--port` |
+| `scripts/run_ps5_joystick.sh` | **PS5 一键启动**：自动检测/起 Go2 RL 栈（MuJoCo 或 `--webots`）→ Windows HID bridge（WSL interop）→ WSL node；Ctrl+C 清理；`--no-stack/--no-bridge/--rviz/--webots/--webots-gui/--port` |
 | `commands/README.md` | 输入/状态话题总览；`commands/control_input_msgs/` = `msg/Inputs.msg` + `action/StandUp.action` |
 | `docs/README.md` | 分类文档总索引；`docs/{quickstart,architecture,build_test,troubleshooting,webots}.md` 为对应主题详情 |
 | `commands/rqt_rl_fsm_control/` | rqt Action 页面（Python 插件：`rqt_rl_fsm_control/fsm_control.py`） |
@@ -233,7 +240,8 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `scripts/tools/gen_fallen_pose_scene.py` | 随机摔倒姿态生成（keyframe 0；seed 20261227+101·i；--lift） |
 | `scripts/tools/random_pose_standup_demo.py` | 单姿态 runner：normal→RL loco→换随机 scene→Load key→StandUp Action→hold/检查复倒 |
 | `scripts/run_random_pose_demo.sh` | 一键生成 3 个场景并逐个跑演示 |
-| `scripts/run_webots_smoke.sh` | Webots R2025a headless smoke：启动 → StandUp Action → 检查 SUCCEEDED → 清理 |
+| `scripts/run_webots_smoke.sh` | Webots R2025a headless smoke：启动 → StandUp → `vx=0.5` 前进 0.55 m → 停止 → 清理 |
+| `scripts/run_webots.sh` · `scripts/tools/webots_control_probe.py` | Webots 一键启动（默认 GUI/`--headless`）；smoke 的 `/control_input`+IMU yaw+odometer 行走探针 |
 | `docs/state_machine/` | 当前状态机 README + 3 套 Excalidraw/PNG + builder |
 | `docs/validation/v0.0.6/` | 当前实测记录 + rqt 截图 + 随机摔倒 media/metrics |
 | `todo.md`, `version.txt` | 当前未解决问题 / 当前版本说明 |
@@ -340,11 +348,12 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
 - **G1（v0.0.8 passive-only）**：只有 PASSIVE；无 G1 策略/站立/行走、无 fall recovery、无 StandUp；
   只支持 29-DoF（无 23-DoF/带手），只验证 MuJoCo + `unitree_hg`（eth4），Webots/真机未测；
   PASSIVE 下会倒；无自动弹力带；`LowState` CRC 未校验。
-- **Webots（v0.0.7 基础）**：只验证 RL stand-up smoke；guide、速度指令、fall recovery、随机摔倒、
-  cancel、`gui:=true`/`mode:=fast`、长时稳定性未测；无 `/clock`（`use_sim_time=false`，wall 与
-  仿真时间可能偏离）；只有 12 关节 + IMU（无 foot_force/odometer/相机）；torque PD 近似 + 有限
-  差分速度；有 `scripts/run_webots_smoke.sh`（手工运行、headless）但无 pytest/CI 门禁；Webots
-  本体需单独安装；Windows Webots/TCP 未适配。只做了 headless，WSLg GUI 未验证。
+- **Webots（v0.0.9）**：base 物理接入已修复（Robot 自身 Physics + GPS odometer），验证 RL
+  StandUp、`vx=0.5` 3 s 前进 0.546 m + 停止、PS5 L2+X 起立/趴下；`gui:=true` 启动通过、guide
+  可 active。**未测** `vy`/`rz`、fall recovery、随机摔倒、cancel、`mode:=fast`、长时稳定性、
+  guide 运动、GUI 内逐项操作、与 MuJoCo 数值一致；无 `/clock`（wall vs sim time 可能偏离）；
+  只有 12 关节 + IMU + GPS（无 foot_force/相机）；torque PD + 有限差分速度；calf maxTorque
+  35.55 vs 训练 45.43 未调；无 pytest/CI 门禁；Webots 本体单独安装；Windows TCP 未适配。
 
 ## 9. 接手检查清单
 
