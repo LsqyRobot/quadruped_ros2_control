@@ -232,6 +232,12 @@
 - [ ] **仿真时间待验证**：`mode:=fast`、自动摔倒恢复、StandUp cancel、`unitree_guide_controller`
   在 sim time 下未复测；低命令 vx=0.4/0.3/0.2 数值是切换前 wall 测得；PS5 node 的 UDP 超时、
   smoke/probe 的等待/按键窗口仍墙钟；Isaac Sim 本仓库未接入（接入约定默认 `use_sim_time:=true`）。
+- [ ] **仿真时间集成边界（合并前已知，不阻塞）**：PS5 wrapper 墙钟回退（`WEBOTS_USE_SIM_TIME=false`）
+  未单测（smoke 墙钟回退已 PASS）；MuJoCo `use_sim_time:=true` 未测（launch 仅透传，需外部
+  `/clock`）；`PolicyState` 同步推理 `use_rl_thread=false` 路径未复测；rqt 在 sim time 下的
+  Action/feedback 时间显示未复测；PS5 node/probe 的 `header.stamp` 仍墙钟（controller 目前不消费
+  stamp、无 stale timeout）；演示视频为切换前 wall 模式 v13、未重录；smoke 的 8 s 命令窗仍是
+  墙钟秒（sim time 下约 6 s 仿真时间）。
 - [ ] **未验证的控制**：`vy`/`rz`、自动摔倒恢复、随机摔倒演示、StandUp cancel/abort、
   `mode:=fast`、长时稳定性/不同地面摩擦、与 MuJoCo 数值等价性。
 - [ ] **模型/物理未调参**：Go2.proto 来自 URDF（calf `maxTorque 35.55` vs 训练 45.43 不一致）；
