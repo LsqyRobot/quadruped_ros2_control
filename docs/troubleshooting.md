@@ -120,7 +120,10 @@ WSL2 上 FastDDS 发现偶发很慢（曾出现 controller_manager 30 s 后才�
 Ctrl+C；`bash scripts/run_ps5_joystick.sh --webots` 的 cleanup 会一并清 Webots 子进程。若脚本
 异常退出，用 `pkill -f 'webots_quadruped_hardware webots.launch.py'`、
 `pkill -f webots_ros2_driver/driver`、`pkill -f '/usr/local/webots/bin/webots-bin'` 清理。
-`use_sim_time=false`、没有 `/clock`；`mode:=fast` / 长时间运行时序语义未验证。
+**时间源（v0.0.10）**：Webots 默认 `use_sim_time:=true`，launch 追加 `Ros2Supervisor` 并启动
+`ros2_supervisor.py` 发 `/clock`；失败时看是否出现 `Ros2Supervisor` / `ipc://1234/Ros2Supervisor`
+连上 Webots 的日志，确认 `use_sim_time:=false` 时可回退墙钟（`WEBOTS_USE_SIM_TIME=false` 也可让
+smoke/PS5 wrapper 回退）。`mode:=fast` / 长时间运行时序语义仍未验证；MuJoCo 默认墙钟（无 `/clock`）。
 
 **想切多线程 executor / CPU 对比**
 `bash scripts/run_control.sh control_executor:=multi`（或 `CONTROL_EXECUTOR=multi`）；

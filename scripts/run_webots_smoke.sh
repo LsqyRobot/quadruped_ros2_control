@@ -10,6 +10,9 @@ source "${SCRIPT_DIR}/env.sh" >/dev/null 2>&1
 
 OUT_DIR="${REPO_ROOT}/build/webots_smoke"
 mkdir -p "${OUT_DIR}"
+# Webots launch defaults to simulation time (/clock via Ros2Supervisor).
+# Set WEBOTS_USE_SIM_TIME=false to exercise the wall-clock fallback.
+WEBOTS_USE_SIM_TIME="${WEBOTS_USE_SIM_TIME:-true}"
 LOG="${OUT_DIR}/webots_launch.log"
 ACTION_LOG="${OUT_DIR}/standup_action.log"
 
@@ -28,7 +31,7 @@ trap cleanup EXIT
 echo "==> starting headless Webots stack (log: ${LOG})"
 # The spawner waits up to 120 s for controller_manager and 60 s for each
 # service call because WSL2 FastDDS discovery can be slow; leave room for it.
-setsid bash -c "timeout 240s ros2 launch webots_quadruped_hardware webots.launch.py gui:=false odometer_log:=true" \
+setsid bash -c "timeout 240s ros2 launch webots_quadruped_hardware webots.launch.py gui:=false odometer_log:=true use_sim_time:=${WEBOTS_USE_SIM_TIME}" \
   > "${LOG}" 2>&1 < /dev/null &
 
 READY=0

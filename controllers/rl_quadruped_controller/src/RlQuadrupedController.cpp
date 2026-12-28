@@ -132,7 +132,7 @@ bool LeggedGymController::consumeStandupCancelRequest() {
     return cancel;
 }
 
-void LeggedGymController::publishStandupFeedback() {
+void LeggedGymController::publishStandupFeedback(const rclcpp::Time& now) {
     std::shared_ptr<StandUpGoalHandle> goal;
     {
         std::lock_guard<std::mutex> lock(standup_mutex_);
@@ -141,11 +141,10 @@ void LeggedGymController::publishStandupFeedback() {
     if (!goal) {
         return;
     }
-    const auto now = std::chrono::steady_clock::now();
     auto feedback = std::make_shared<StandUpAction::Feedback>();
     feedback->phase = standupStageName();
     feedback->fsm_state = current_state_ ? current_state_->state_name_string : "unknown";
-    feedback->elapsed_sec = std::chrono::duration<double>(now - standup_goal_start_).count();
+    feedback->elapsed_sec = (now - standup_goal_start_).seconds();
     if (current_state_ && current_state_->state_name == FSMStateName::RL && state_rl_) {
         const auto gate = state_rl_->standGateStatus();
         feedback->projected_gravity_z = gate.gravity_z;
@@ -246,9 +245,8 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
 
         // ---- StandUp action: new goal -------------------------------------
         if (action_goal_active && new_action_goal) {
-            const auto now = std::chrono::steady_clock::now();
-            standup_goal_start_ = now;
-            standup_last_feedback_ = now - std::chrono::milliseconds(200);
+            standup_goal_start_ = time;
+            standup_last_feedback_ = time - rclcpp::Duration::from_seconds(0.2);
             standup_stage_ = StandUpStage::NONE;
             RCLCPP_INFO(get_node()->get_logger(), "StandUp action accepted (current fsm_state='%s')", current_state_->state_name_string.c_str());
             if (!state_rl_ || !state_rl_->hasStandUpModel()) {
@@ -436,10 +434,9 @@ controller_interface::return_type LeggedGymController::update(const rclcpp::Time
             goal = standup_goal_;
         }
         if (goal) {
-            const auto now = std::chrono::steady_clock::now();
-            if (now - standup_last_feedback_ >= std::chrono::milliseconds(100)) {
-                publishStandupFeedback();
-                standup_last_feedback_ = now;
+            if ((time - standup_last_feedback_).seconds() >= 0.1) {
+                publishStandupFeedback(time);
+                standup_last_feedback_ = time;
             }
         }
     }
@@ -601,6 +598,10 @@ controller_interface::CallbackReturn LeggedGymController::on_configure(const rcl
         // Unified Inputs message: header(timestamp) + FSM command + body-frame Twist.
         ctrl_interfaces_.control_inputs_ = *msg;
     });
+
+    bool use_sim_time = false;
+    get_node()->get_parameter_or("use_sim_time", use_sim_time, false);
+    RCLCPP_INFO(get_node()->get_logger(), "Time source: %s (controller_manager use_sim_time=%s)", use_sim_time ? "simulation" : "wall", use_sim_time ? "true" : "false");
 
     return CallbackReturn::SUCCESS;
 }

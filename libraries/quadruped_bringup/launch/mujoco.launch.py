@@ -60,6 +60,7 @@ def launch_setup(context, *args, **kwargs):
     use_rviz = context.launch_configurations.get('use_rviz', 'true')
     start_sim = context.launch_configurations.get('start_sim', 'true')
     control_executor = context.launch_configurations.get('control_executor', 'single').strip().lower()
+    use_sim_time = _is_true(context.launch_configurations.get('use_sim_time', 'false'))
     if control_executor not in ('single', 'multi'):
         raise RuntimeError(
             f"control_executor must be 'single' or 'multi', got {control_executor!r}")
@@ -87,6 +88,7 @@ def launch_setup(context, *args, **kwargs):
         name='rviz2',
         output='screen',
         arguments=['-d', rviz_config_file],
+        parameters=[{'use_sim_time': use_sim_time}],
         condition=IfCondition(use_rviz),
     )
 
@@ -100,6 +102,7 @@ def launch_setup(context, *args, **kwargs):
                 'use_tf_static': True,
                 'robot_description': robot_description,
                 'ignore_timestamp': True,
+                'use_sim_time': use_sim_time,
             }
         ],
     )
@@ -111,7 +114,7 @@ def launch_setup(context, *args, **kwargs):
             package='unitree_guide_controller',
             executable='quadruped_control_node',
             arguments=['--executor', control_executor],
-            parameters=[robot_controllers],
+            parameters=[robot_controllers, {'use_sim_time': use_sim_time}],
             remappings=[('~/robot_description', '/robot_description')],
             output='both',
         )
@@ -119,7 +122,7 @@ def launch_setup(context, *args, **kwargs):
         controller_manager = Node(
             package='controller_manager',
             executable='ros2_control_node',
-            parameters=[robot_controllers],
+            parameters=[robot_controllers, {'use_sim_time': use_sim_time}],
             remappings=[('~/robot_description', '/robot_description')],
             output='both',
         )
@@ -248,6 +251,11 @@ def generate_launch_description():
             'start_sim',
             default_value='true',
             description='Start the external unitree_mujoco simulator as part of this launch (false = use an already running simulator)',
+        ),
+        DeclareLaunchArgument(
+            'use_sim_time',
+            default_value='false',
+            description='Use simulated time from /clock instead of wall clock (MuJoCo default: false; Webots launch defaults true)',
         ),
         DeclareLaunchArgument(
             'sim_robot',

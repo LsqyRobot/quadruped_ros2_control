@@ -1,10 +1,13 @@
 //
 // Model-driven policy runner used by the RL state.
 //
-// v0.0.3: 500 Hz proprioceptive observation queue, locked 50 Hz sampler and
-// backend-agnostic 50 Hz inference worker. v0.0.4: each runner binds one
-// `policy_models.<slot>` model at construction (loaded eagerly at controller
-// startup). v0.0.6: the RL controller no longer has a FIXEDSTAND FSM state.
+// v0.0.3: 500 Hz proprioceptive observation queue and backend-agnostic 50 Hz
+// inference worker. v0.0.10: the 50 Hz sampler is driven by the controller
+// update timestamp (simulation time when use_sim_time=true, wall time otherwise)
+// instead of a wall-clock thread; only the inference worker remains a thread.
+// v0.0.4: each runner binds one `policy_models.<slot>` model at construction
+// (loaded eagerly at controller startup). v0.0.6: the RL controller no longer
+// has a FIXEDSTAND FSM state.
 // StateRL owns two runners as internal phases: `stand_up` (slot `stand`,
 // PolicyTransition::STAND_UP) and `locomotion` (slot `rl`, PolicyTransition::RL).
 // FIXEDDOWN can still be model-driven through the optional `down` slot.
@@ -63,8 +66,6 @@ class PolicyState : public FSMState {
     [[nodiscard]] StandGateStatus standGateStatus() const;
 
    protected:
-    using Clock = std::chrono::steady_clock;
-
     struct CommandState {
         std::vector<double> position;
         std::vector<double> velocity;
@@ -83,7 +84,7 @@ class PolicyState : public FSMState {
 
     void configureForModel(const std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel>& model);
 
-    void captureProprioceptiveFrame(ProprioceptiveFrame& frame);
+    void captureProprioceptiveFrame(ProprioceptiveFrame& frame, const rclcpp::Time& now);
     [[nodiscard]] std::vector<float> computeObservation(const ProprioceptiveFrame& frame) const;
     [[nodiscard]] std::vector<float> clampObservation(std::vector<float> observation, double limit) const;
     void inferOnce(const ProprioceptiveFrame& frame);
@@ -92,10 +93,8 @@ class PolicyState : public FSMState {
 
     void startWorkers();
     void stopWorkers();
-    void samplerLoop();
     void inferenceLoop();
-    void runSynchronousInference();
-    void maybeLogStats(Clock::time_point now);
+    void maybeLogStats(const rclcpp::Time& now);
 
     std::shared_ptr<rclcpp_lifecycle::LifecycleNode> node_;
     std::shared_ptr<const rl_quadruped_controller::LoadedPolicyModel> active_model_;
@@ -137,22 +136,24 @@ class PolicyState : public FSMState {
     float last_stand_gravity_z_{-1.0f};
     float last_stand_joint_error_{0.0f};
 
-    // Worker lifecycle
+    // Worker lifecycle. Sampling is scheduled from the controller update
+    // timestamp (500 Hz in both stacks); only inference runs on a worker thread.
+    // With ROS use_sim_time=true this is Webots simulation time; with
+    // use_sim_time=false it is wall time. No wall-clock sleeps drive the policy.
     std::atomic<bool> running_{false};
-    std::thread sampler_thread_;
     std::thread inference_thread_;
     std::mutex worker_mutex_;
     std::condition_variable worker_cv_;
-    Clock::time_point next_sync_tick_{};
-    Clock::time_point next_observation_tick_{};
+    bool schedule_initialized_{false};
+    rclcpp::Time next_observation_time_{};
+    rclcpp::Time next_sample_time_{};
 
     // Diagnostics/rate counters
     std::uint64_t observation_sequence_{0};
     std::atomic<std::uint64_t> observation_updates_{0};
     std::atomic<std::uint64_t> sampled_frames_{0};
     std::atomic<std::uint64_t> inference_runs_{0};
-    Clock::time_point enter_time_{};
-    Clock::time_point stats_time_{};
+    rclcpp::Time stats_time_{};
     std::uint64_t last_stats_updates_{0};
     std::uint64_t last_stats_samples_{0};
     std::uint64_t last_stats_inferences_{0};

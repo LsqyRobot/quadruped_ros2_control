@@ -345,6 +345,13 @@ RL locomotion → Fall detected → Switched rl→passive → 0.6 s
 | Max velocity in rqt | 0.60/0.40/0.60 | rqt 页面 | 只是 UI 默认范围，不是控制器限制 |
 
 - 所有门限/时长都按 500 Hz tick 取整（`std::lround(seconds × frequency)`）。
+- **时间源（v0.0.10）**：这些“500 Hz tick”是 controller update tick——`use_sim_time=true`
+  （Webots launch 默认；`Ros2Supervisor` 发 `/clock`）时跑在仿真时间上，`use_sim_time=false`
+  （MuJoCo 默认）时跑在墙钟上。因此 dwell / gate / fall recovery 的 tick 计数随所选时间源；
+  `PolicyState` 的 50 Hz 观测采样改由 controller 时间戳驱动（不再有墙钟 sampler 线程），
+  StandUp feedback 间隔/`elapsed_sec` 也使用 controller 时间（`rclcpp::Time`）。PS5 node 的
+  UDP 超时、smoke/probe 的等待窗口仍墙钟。详见 [../webots.md](../webots.md) 的“时间源”与
+  [AGENTS.md](../../AGENTS.md) §4。
 - 观测、命令锁存、无运行时模型热切换等性质不变；主模型替换只在初始化时按
   `policy_models.rl` 读取。
 
