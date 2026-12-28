@@ -130,7 +130,7 @@ bash scripts/run_random_pose_demo.sh            # 随机摔倒演示；domain 55
 # Webots R2025a（可选；本机 Linux Webots，先见 docs/webots.md 的前置条件）
 bash scripts/run_webots.sh                     # Webots RL 栈：默认 GUI；--headless / --odometer-log
 bash scripts/run_webots_smoke.sh                # headless smoke：StandUp + vx 前进/停止（非 CI）
-bash scripts/run_ps5_joystick.sh --webots      # PS5 + Webots 一键（--webots-gui 显示窗口）
+bash scripts/run_ps5_joystick.sh --webots      # PS5 + Webots 一键（默认 GUI；--webots-headless 无窗口）
 
 # G1 29-DoF 人形 passive-only（v0.0.8；自动选 default-route 网卡，本机 eth4）
 bash scripts/run_g1_passive.sh                  # 3 controllers active + fsm_state=passive；会倒地
@@ -204,7 +204,8 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
   GPS `odometer` 给世界系 position/velocity；速度用位置差分；力矩按 `wb_motor_get_max_torque`
   钳位；`use_sim_time=false`、2 ms 步长、无 `/clock`；不能与 MuJoCo 栈并行；spawner 给
   `--service-call-timeout 60` 等较长超时（WSL2 FastDDS 慢发现）。已验证 RL StandUp、`vx` 0.55 m/3 s
-  + 停、PS5 L2+X 起立/趴下、GUI 启动、guide 加载；`vy`/`rz`、fall recovery、随机演示、`mode:=fast`
+  + 停、PS5 L2+X 起立/趴下、GUI 启动、guide 加载；`run_ps5_joystick.sh --webots` 默认开 GUI，
+  `--webots-headless` 无窗口；`vy`/`rz`、fall recovery、随机演示、`mode:=fast`
   未测。用 `scripts/run_webots.sh` / `run_ps5_joystick.sh --webots` / `run_webots_smoke.sh`；
   清理 `pkill -f 'webots_quadruped_hardware webots.launch.py'`、`pkill -f webots_ros2_driver/driver`、
   `pkill -f '/usr/local/webots/bin/webots-bin'`。
@@ -227,7 +228,7 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 | `scripts/run_g1_passive.sh` | G1 passive 一键启动（自动选 default-route 网卡并导出 `G1_DDS_INTERFACE`） |
 | `scripts/ps5_bridge_windows.py` · `scripts/run_ps5_bridge_windows.cmd` | Windows 侧 PS5 DualSense HID → UDP 桥（纯 ctypes，无第三方包） |
 | `scripts/tools/ps5_control_node.py` · `scripts/run_ps5_control.sh` | WSL 侧 UDP → 统一 `/control_input` + StandUp Action；L2+X 状态相关站立/趴下（订阅 `fsm_state`/`rl_phase`）；`docs/joystick/ps5_joystick_contol.md` |
-| `scripts/run_ps5_joystick.sh` | **PS5 一键启动**：自动检测/起 Go2 RL 栈（MuJoCo 或 `--webots`）→ Windows HID bridge（WSL interop）→ WSL node；Ctrl+C 清理；`--no-stack/--no-bridge/--rviz/--webots/--webots-gui/--port` |
+| `scripts/run_ps5_joystick.sh` | **PS5 一键启动**：自动检测/起 Go2 RL 栈（MuJoCo 或 `--webots`）→ Windows HID bridge（WSL interop）→ WSL node；Ctrl+C 清理；`--no-stack/--no-bridge/--rviz/--webots/--webots-gui/--webots-headless/--port` |
 | `commands/README.md` | 输入/状态话题总览；`commands/control_input_msgs/` = `msg/Inputs.msg` + `action/StandUp.action` |
 | `docs/README.md` | 分类文档总索引；`docs/{quickstart,architecture,build_test,troubleshooting,webots}.md` 为对应主题详情 |
 | `commands/rqt_rl_fsm_control/` | rqt Action 页面（Python 插件：`rqt_rl_fsm_control/fsm_control.py`） |
@@ -281,7 +282,7 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
   `/rl_quadruped_controller/{fsm_state,rl_phase}`；状态未到会 ignore+warning。L2+Circle=PASSIVE
   (command1)；L2+Square=FIXEDDOWN (command2)；L2+Triangle=cancel StandUp；左摇杆 vx/vy、右摇杆
   X=rz（标准 body 帧；deadzone 0.25；UDP 超时 0.35 s 零 twist）。一键
-  `bash scripts/run_ps5_joystick.sh`（可 `--no-stack`/`--no-bridge`/`--rviz`）；
+  `bash scripts/run_ps5_joystick.sh`（可 `--no-stack`/`--no-bridge`/`--rviz`/`--webots`/`--webots-headless`）；
   详见 [docs/joystick/ps5_joystick_contol.md](docs/joystick/ps5_joystick_contol.md)。未实测物理按键（bridge
   空闲 HID + 合成 UDP 全流程已测）、未测蓝牙/USB 外其它模式。
 - **统一 `/control_input`（v0.0.8）**：`Inputs.msg = std_msgs/Header header + uint8 command +

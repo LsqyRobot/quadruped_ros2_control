@@ -7,7 +7,8 @@
 #   1. If no Go2 RL stack is detected, start MuJoCo + rl_quadruped_controller
 #      (go2_description, walk_natural, headless) and wait for the StandUp Action.
 #      With --webots, start the Webots R2025a stack instead (same controller,
-#      same /control_input and fsm_state topics; --webots-gui shows the Webots window).
+#      same /control_input and fsm_state topics). --webots opens the Webots GUI
+#      window by default; use --webots-headless for --no-rendering (no window).
 #   2. Start the Windows-side DualSense HID bridge automatically via WSL interop
 #      (PowerShell -> Windows Python -> ps5_bridge_windows.py -> UDP 39876).
 #   3. Run the WSL PS5 node in the foreground; its logs are shown and saved to
@@ -18,8 +19,9 @@
 #   --no-stack     Do not check/start the Go2 RL stack (assume it is already running).
 #   --no-bridge    Do not launch the Windows bridge (run run_ps5_bridge_windows.cmd manually).
 #   --rviz         Start the MuJoCo RL stack with RViz (default: headless).
-#   --webots       Start the Webots R2025a RL stack instead of MuJoCo (headless).
-#   --webots-gui   Start Webots with its GUI window (implies --webots).
+#   --webots       Start the Webots R2025a stack instead of MuJoCo (opens Webots UI).
+#   --webots-gui   Alias for --webots (opens Webots UI).
+#   --webots-headless  Start/reuse Webots with --no-rendering (no window; smoke/remote).
 #   --port N       UDP port for node + bridge (default 39876).
 #   --help         Show this help.
 # Any other argument is forwarded to scripts/run_ps5_control.sh
@@ -39,7 +41,8 @@ NO_STACK=0
 NO_BRIDGE=0
 USE_RVIZ=0
 SIM="mujoco"
-WEBOTS_GUI=0
+SIM_EXPLICIT=0
+WEBOTS_GUI=1
 PORT=39876
 NODE_ARGS=()
 
@@ -52,8 +55,9 @@ while [ "$#" -gt 0 ]; do
     --no-stack) NO_STACK=1; shift ;;
     --no-bridge) NO_BRIDGE=1; shift ;;
     --rviz) USE_RVIZ=1; shift ;;
-    --webots) SIM="webots"; shift ;;
-    --webots-gui) SIM="webots"; WEBOTS_GUI=1; shift ;;
+    --webots) SIM="webots"; SIM_EXPLICIT=1; WEBOTS_GUI=1; shift ;;
+    --webots-gui) SIM="webots"; SIM_EXPLICIT=1; WEBOTS_GUI=1; shift ;;
+    --webots-headless) SIM="webots"; SIM_EXPLICIT=1; WEBOTS_GUI=0; shift ;;
     --port)
       if [ "$#" -lt 2 ]; then echo "ERROR: --port needs a value" >&2; exit 2; fi
       PORT="$2"
@@ -147,6 +151,15 @@ if [ "${NO_STACK}" -eq 0 ]; then
     echo "ERROR: a MuJoCo Go2 RL stack is already running; stop it or omit --webots." >&2
     exit 1
   fi
+  # --webots expects a visible window. Do not silently reuse a headless stack:
+  # that was the confusing "nothing appeared" case after the earlier default.
+  if [ "${SIM}" = "webots" ] && [ "${WEBOTS_STACK_RUNNING}" -eq 1 ] && [ "${SIM_EXPLICIT}" -eq 1 ] && [ "${WEBOTS_GUI}" -eq 1 ]; then
+    if ! pgrep -af 'webots_quadruped_hardware.*webots.launch.py' | grep -q 'gui:=true'; then
+      echo "ERROR: a headless Webots stack (gui:=false) is already running, so --webots cannot show a window." >&2
+      echo "       Ctrl+C that run (or stop its launch), then rerun --webots; use --webots-headless to reuse it." >&2
+      exit 1
+    fi
+  fi
   if [ "${SIM}" = "webots" ] && [ "${WEBOTS_STACK_RUNNING}" -eq 1 ]; then
     echo "==> Reusing the already-running Webots Go2 RL stack / StandUp action server"
   elif [ "${SIM}" = "mujoco" ] && [ "${MUJOCO_STACK_RUNNING}" -eq 1 ]; then
@@ -156,7 +169,10 @@ if [ "${NO_STACK}" -eq 0 ]; then
   else
     if [ "${SIM}" = "webots" ]; then
       if [ "${USE_RVIZ}" -eq 1 ]; then
-        echo "WARN: --rviz is ignored for Webots (see --webots-gui)" >&2
+        echo "WARN: --rviz is ignored for Webots (see --webots / --webots-headless)" >&2
+      fi
+      if [ "${WEBOTS_GUI}" -eq 1 ] && [ -z "${DISPLAY:-}" ]; then
+        echo "WARN: DISPLAY is not set; Webots window may fail to open. Use --webots-headless for no window." >&2
       fi
       WEBOTS_GUI_ARG="gui:=false"
       [ "${WEBOTS_GUI}" -eq 1 ] && WEBOTS_GUI_ARG="gui:=true"

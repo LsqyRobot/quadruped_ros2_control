@@ -20,8 +20,10 @@
   `rl/locomotion`；无 Webots/ROS warning。
 - **PS5 状态相关 L2+X 在 Webots 同样通过**（合成 UDP，真 node）：PASSIVE 按 L2+X → 起立 →
   RL locomotion → 再按 L2+X → FIXEDDOWN 趴下 → 再按 L2+X → 再次起立 → `L2+O` → PASSIVE。
-- `bash scripts/run_ps5_joystick.sh --webots`（自动起 Webots 栈 + 真实 DualSense HID 桥 + WSL
-  node，不带 `--webots-gui` 时 headless）启动/`Ctrl+C` 清理均通过，无残留进程。
+- `bash scripts/run_ps5_joystick.sh --webots`（自动起 Webots 栈（默认 GUI 窗口）+ 真实 DualSense
+  HID 桥 + WSL node）启动/`Ctrl+C` 清理通过，无残留进程。`--webots` 默认 GUI；无窗口用
+  `--webots-headless`（旧 `--webots-gui` 仍保留为别名）。注意：如果已有一个 headless Webots 栈在
+  跑，`--webots` 会报错提示先 Ctrl+C，避免再次“无窗口＝什么也没加载”的误解。
 - `gui:=true`（WSLg）启动通过：3 控制器 active、StandUp Action server ready、无报错（**只验证
   启动，没有逐项点测 GUI 行走**）。`controller:=unitree_guide_controller` 在 Webots 可
   `Configured and activated`（**只是加载/active，未做 guide 运动验收**）。
@@ -52,9 +54,9 @@ bash scripts/run_rqt_control.sh
 ros2 action send_goal /rl_quadruped_controller/stand_up \
   control_input_msgs/action/StandUp "{}" --feedback
 
-# PS5 手柄（自动起 Webots 栈 + Windows HID 桥 + WSL node；加 --webots-gui 显示窗口）
+# PS5 手柄：自动起 Webots 栈（默认显示 Webots 窗口）+ Windows HID 桥 + WSL node
 bash scripts/run_ps5_joystick.sh --webots
-bash scripts/run_ps5_joystick.sh --webots --webots-gui
+bash scripts/run_ps5_joystick.sh --webots --webots-headless   # 无窗口（remote/smoke）
 
 # 自动 headless smoke：StandUp → vx=0.5 前进 → 零指令停 → 清理
 bash scripts/run_webots_smoke.sh          # 日志 build/webots_smoke/

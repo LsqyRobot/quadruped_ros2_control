@@ -10,7 +10,7 @@
 #   bash scripts/run_rqt_control.sh
 #   ros2 action send_goal /rl_quadruped_controller/stand_up \
 #     control_input_msgs/action/StandUp "{}" --feedback
-#   # or PS5: bash scripts/run_ps5_joystick.sh --webots [--webots-gui]
+#   # or PS5: bash scripts/run_ps5_joystick.sh --webots   (GUI; add --webots-headless for no window)
 #
 # Under the hood this is:
 #   ros2 launch webots_quadruped_hardware webots.launch.py gui:=true ...

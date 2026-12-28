@@ -96,8 +96,9 @@ bash scripts/run_rqt_control.sh
 ros2 action send_goal /rl_quadruped_controller/stand_up \
   control_input_msgs/action/StandUp "{}" --feedback
 
-# PS5：自动起 Webots + HID 桥 + WSL node；--webots-gui 显示 Webots 窗口
+# PS5：自动起 Webots（默认 GUI 窗口）+ HID 桥 + WSL node；--webots-headless 无窗口
 bash scripts/run_ps5_joystick.sh --webots
+bash scripts/run_ps5_joystick.sh --webots --webots-headless
 bash scripts/run_webots_smoke.sh          # headless StandUp + vx 前进/停止
 ```
 

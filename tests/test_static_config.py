@@ -564,7 +564,7 @@ def test_ps5_control_contract():
     onecmd_path = REPO_ROOT / 'scripts' / 'run_ps5_joystick.sh'
     assert onecmd_path.is_file()
     onecmd = onecmd_path.read_text()
-    for needle in ('--no-stack', '--no-bridge', '--rviz', '--webots', '--webots-gui',
+    for needle in ('--no-stack', '--no-bridge', '--rviz', '--webots', '--webots-gui', '--webots-headless',
                    'mujoco.launch.py', 'webots_quadruped_hardware webots.launch.py',
                    'StandUp action server ready', 'run_ps5_control.sh',
                    'ps5_bridge_windows.py', 'WSL_IP', 'cleanup'):

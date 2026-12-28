@@ -202,7 +202,7 @@ python3 scripts/cpu_monitor.py --duration 30
 - **启动可靠性**：spawner `--controller-manager-timeout 120 --service-call-timeout 60
   --switch-timeout 30`，smoke 等 Action 180 s（曾复现 WSL2 FastDDS 慢发现导致 default 10 s 超时失败）。
 - **工具**：`scripts/run_webots.sh`（默认 GUI；`--headless`/`--odometer-log`）、
-  `scripts/tools/webots_control_probe.py`、`run_ps5_joystick.sh --webots [--webots-gui]`。
+  `scripts/tools/webots_control_probe.py`、`run_ps5_joystick.sh --webots`（默认 GUI；`--webots-headless` 无窗口）。
 - 静态契约（`test_plugin_descriptions` / `test_ps5_control_contract`）加：proto Physics 位于 Robot、
   odometer 接口、launch 超时/odometer_log、smoke/walk probe、PS5 --webots；仍 **20 passed**。
 - **未验证**：`vy`/`rz`、摔倒恢复、随机摔倒演示、cancel、`mode:=fast`、长时/不同地面、guide 运动、
