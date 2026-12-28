@@ -75,6 +75,7 @@ def launch_setup(context, *args, **kwargs):
     webots_bin = context.launch_configurations['webots_bin'].strip()
     mode = context.launch_configurations['mode'].strip()
     gui = context.launch_configurations['gui'].strip().lower() in ('1', 'true', 'yes', 'on')
+    odometer_log = context.launch_configurations['odometer_log'].strip().lower() in ('1', 'true', 'yes', 'on')
     runtime_dir = context.launch_configurations['runtime_dir'].strip()
 
     urdf_path, world_path = _prepare_runtime(pkg_description, runtime_dir)
@@ -119,6 +120,9 @@ def launch_setup(context, *args, **kwargs):
         '-p', 'set_robot_state_publisher:=false',
         '--params-file', robot_control_yaml,
     ]
+    if odometer_log:
+        # Opt-in debug trace from WebotsGo2System (world-frame GPS position/velocity).
+        driver_cmd += ['--log-level', 'webots_quadruped_hardware:=debug']
     driver = ExecuteProcess(
         cmd=driver_cmd,
         output='screen',
@@ -132,7 +136,13 @@ def launch_setup(context, *args, **kwargs):
             arguments=[
                 controller_name,
                 '--controller-manager', '/controller_manager',
-                '--controller-manager-timeout', '60',
+                # The Webots driver hosts controller_manager in-process. On WSL2,
+                # FastDDS discovery can be slow after a stack restart; the default
+                # 10 s service-call timeout made spawner give up before the manager
+                # answered. Wait generously for the service and each switch.
+                '--controller-manager-timeout', '120',
+                '--service-call-timeout', '60',
+                '--switch-timeout', '30',
             ],
             output='screen',
         )
@@ -169,6 +179,9 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'mode', default_value='realtime',
             description='Webots simulation mode: realtime | fast | pause'),
+        DeclareLaunchArgument(
+            'odometer_log', default_value='false',
+            description='Log Webots GPS base odometer at 1 Hz (debug, used by smoke)'),
         DeclareLaunchArgument(
             'webots_bin', default_value=_default_webots_bin(),
             description='Path to the local Webots executable'),

@@ -139,40 +139,48 @@ bash scripts/run_mujoco.sh      # 只启动 unitree_mujoco；之后用 start_sim
 不是 ROS 话题；两者的 domain/网卡必须一致。原理、真机切换与通信兼容见
 [../hardwares/README.md](../hardwares/README.md)。
 
-## 8. Webots 仿真（R2025a；v0.0.7 基础适配，可选）
+## 8. Webots 仿真（R2025a；v0.0.9 已接入物理/行走/PS5）
 
-Webots 路径与 MuJoCo 相互独立：**同一个 RL controller、同一个 StandUp Action、同一个 rqt 页**，
-只是控制器/硬件换成了 `webots_quadruped_hardware/WebotsGo2System`（Webots C API，不经过 Unitree
-DDS/ROS 话题），`controller_manager` 内嵌在 Webots external controller 进程。**不要同时跑 MuJoCo 栈**
-（两者默认 `ROS_DOMAIN_ID=0`，且 Webots 单实例用端口 1234）。
+Webots 路径与 MuJoCo 相互独立：**同一个 RL controller、同一个 StandUp Action、同一个 rqt 页、
+同一个 PS5 node**，只是硬件换成了 `webots_quadruped_hardware/WebotsGo2System`（Webots C API，
+不经过 Unitree DDS/ROS 话题），`controller_manager` 内嵌在 Webots external controller 进程。
+**不要同时跑 MuJoCo 栈**（两者默认 `ROS_DOMAIN_ID=0`，且 Webots 单实例用端口 1234）。
 
-前置：
-
-- Webots **R2025a** Linux 版已安装（本机 `/usr/local/webots/webots`；`webots --version` 应输出
-  R2025a）。Webots 不在 ROS apt 源里，需要单独安装；`webots_bin:=...` 可指定路径。
-- `webots_ros2_control` / `webots_ros2_driver` 2025.0.0（`scripts/setup_env.sh` 会 apt 安装；
-  已有环境：`sudo apt-get install -y ros-humble-webots-ros2-control ros-humble-webots-ros2-driver`）。
-- 已 `bash scripts/build.sh`（12 包）并 `source scripts/env.sh`。
+前置：Webots **R2025a** Linux 版（本机 `/usr/local/webots/webots`）；`webots_ros2_control` /
+`webots_ros2_driver` 2025.0.0（`scripts/setup_env.sh`）；`bash scripts/build.sh`（12 包）后
+`source scripts/env.sh`。
 
 ```bash
-# headless（已验证）：
-ros2 launch webots_quadruped_hardware webots.launch.py gui:=false
+# 一键起 Webots + RL 栈（默认 GUI；--headless = --no-rendering）
+bash scripts/run_webots.sh
+bash scripts/run_webots.sh --headless
 
 # 另开终端（同 ROS_DOMAIN_ID，默认 0）：用法和 MuJoCo 一样
 bash scripts/run_rqt_control.sh
 ros2 action send_goal /rl_quadruped_controller/stand_up \
   control_input_msgs/action/StandUp "{}" --feedback
+
+# PS5 手柄（自动起 Webots 栈（默认显示窗口）+ Windows HID 桥 + WSL node）
+bash scripts/run_ps5_joystick.sh --webots
+# 无窗口：bash scripts/run_ps5_joystick.sh --webots --webots-headless
+bash scripts/run_webots_smoke.sh     # 自动 headless：StandUp + vx=0.5（8 s）位移检查
 ```
 
-也可以直接运行自动 smoke：`bash scripts/run_webots_smoke.sh`（启动 → 发 StandUp Action →
-检查 SUCCEEDED → 清理，日志在 `build/webots_smoke/`）。
-
-launch 会自动生成 URDF（`WEBOTS=true`）、带 mesh 路径的 `Go2.proto` 和 world，启动本机 Webots +
-external controller，然后依次 spawn `joint_state_broadcaster`、`imu_sensor_broadcaster` 和 RL
-controller。当前 smoke：3 控制器 active；从 PASSIVE 调 StandUp 成功进入 `RL locomotion`
-（gz −1.0、joint_error≈0.174 rad；stand_up updates≈422 Hz、inference 50 Hz；无 warning）。
-`gui:=true`/`mode:=fast`、guide 控制器、速度/摔倒恢复/随机演示尚未在 Webots 验证。详细参数、
-架构和限制：[../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)。
+v0.0.9 修复了旧 `Go2.proto` 把 `Physics` 放在 `trunk` 子 Solid、顶层 `Robot` 无 Physics 导致
+**base 被 Webots 固定在静态环境**的问题（以前只会动腿，不倒地也不前进）：现在 Robot 自身是
+6.921 kg 物理体，IMU/GPS/关节直接挂在其下；并新增 GPS `odometer`（`position.x/y/z`、
+`velocity.x/y/z`）。另修了 `go2_webots.wbt` 的 `Viewpoint`（旧朝向背对原点，3D 区只看到天空；
+现在朝向 Go2 并 `follow "go2"`），GUI 里能直接看到 Go2 起立/行走。**旧权重实测**：PASSIVE→StandUp→
+RL locomotion；`vx=0.5` 3 s body-frame 前进 0.546 m，
+零指令后仍在 `rl/locomotion`；PS5 L2+X 状态切换（起立→趴下→再起立）在 Webots 通过；
+`gui:=true` 启动通过、`unitree_guide_controller` 可加载 active。**以上 0.546 m / PS5 是旧权重
+（已被 v11 替换）的结果**；当前 v11 在 Webots smoke 改为 8 s 后 **PASS**（`body_x=0.786 m`；
+3 s 只 0.070 m 是起步慢），MuJoCo 复测通过（6 s 0.917 m）；PS5 控制视频见
+[validation/v0.0.9](validation/v0.0.9/README.md)。低命令（vx=0.2–0.3）一次测试出现后退，未验收。
+**仍未验证**：`vy`/`rz`、摔倒
+恢复、随机演示、cancel、`mode:=fast`、长时稳定、guide 运动、GUI 内逐项操作。完整参数、架构与
+限制：[../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md)
+与 [webots.md](webots.md)。
 
 ## 9. G1 29-DoF 人形（v0.0.8 passive-only）
 

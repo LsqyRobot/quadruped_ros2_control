@@ -189,35 +189,47 @@
   GitHub Release；无硬件接口/控制器单元测试；代码变化后需重跑并更新
   `docs/validation/v0.0.6/`（当前无自动报告生成）。
 
-## 8. Webots 适配（v0.0.7 基础 smoke；详细限制见 `hardwares/webots_quadruped_hardware/README.md` §7）
+## 8. Webots 接入（v0.0.9：base 物理修复 + 行走/PS5 验证；详细见 `hardwares/webots_quadruped_hardware/README.md`）
 
-- [x] **最小适配**：新增 `webots_quadruped_hardware`（`WebotsGo2System`，继承
+- [x] v0.0.7 最小适配：`webots_quadruped_hardware`（`WebotsGo2System`，继承
   `webots_ros2_control::Ros2ControlSystemInterface`）、`xacro/webots_control.xacro`（`WEBOTS=true`）、
-  `Go2.proto` 模板 + 最小 world + launch；`setup_env.sh` 安装 ROS webots 包；`build.sh` 现为 12 包。
-  2026-12-27 headless smoke：3 控制器 active，PASSIVE → StandUp Action → `RL locomotion`
-  （`success=true`、gz −1.0、joint_error≈0.174 rad、updates≈422 Hz、inference 50 Hz、无 warning）。
-- [ ] **只做了 RL stand-up**：`unitree_guide_controller` 尚未在 Webots 跑通；`/control_input` 速度
-  指令、自动摔倒恢复、随机摔倒演示、StandUp cancel/abort、FIXEDDOWN 按钮等未在 Webots 验证。
-- [ ] **GUI / 模式 / 时序**：只验证 `gui:=false`（headless）；`gui:=true`（WSLg 窗口）、
-  `mode:=fast`、长时间运行未测。没有 `/clock`，`use_sim_time=false`（wall clock）；Webots
-  realtime 下 updates 约 400–422 Hz（低于 500），wall 与仿真时间可能偏离；需要时接
-  `Ros2Supervisor`/`/clock` 或改时间基准。
-- [ ] **模型/物理未调参**：`Go2.proto` 由 URDF 转换（CAD mesh、简化碰撞、maxTorque 来自 URDF）；
-  初始姿态/高度、地面摩擦、接触参数未与 MuJoCo/真机对比。控制器输出用 torque PD
-  `tau = effort + kp*(q_des−q) + kd*(dq_des−dq)`，按 `wb_motor_get_max_torque` 钳位，不是
-  Unitree 电机模型；速度用位置差分（2 ms 噪声未评估）；初始化保持 kp=40/kd=2 是经验值。
-- [ ] **接口子集**：只有 12 关节 command/state + `imu_sensor`（InertialUnit+Gyro+Accelerometer 合成）；
-  没有 foot_force/odometer/相机/激光；无通信超时/健康判定、无 `on_error` 安全停止。
-- [ ] **工具化/依赖**：Webots R2025a 本体需单独安装（不在 ROS apt 源）；`webots_ros2_control`/
-  `driver` 2025.0.0 与 Webots 版本未锁；Windows 侧 Webots/TCP 未适配；有
-  `scripts/run_webots_smoke.sh`（手工运行的 headless smoke，非 pytest/CI 门禁）+ 静态契约；
-  清理/单实例（runtime_dir、port 1234、ROS domain 0）需注意，不能与 MuJoCo 栈并行。
-- [ ] **世界与场景**：仅一个平坦地面 world + Go2；无楼梯/高台/障碍/随机姿态/推倒、无视觉/雷达、
-  无 Webots 录制/分镜媒体。
-- [ ] **文档/验证**：`docs/webots.md`、包 README、hardwares §3.5、quickstart §8、troubleshooting
-  Webots 小节、AGENTS 已更新；未改 `docs/validation/v0.0.6`（v0.0.6 是 MuJoCo 发布验证）；
-  Webots 尚无独立版本化 validation 记录。
-
+  Go2.proto 模板 + 最小 world + launch；`setup_env.sh` 装 ROS webots 包；`build.sh` 12 包。
+- [x] **v0.0.9 base 物理接入修复（关键）**：旧 proto 的 Physics 在 `trunk` 子 Solid、顶层 Robot 无
+  Physics → Webots 把 base 固定在静态环境（腿动、odometer z 恒 0.350、`vx` 无位移）。现在
+  Robot 自身带 boundingObject+Physics（6.921 kg），拆掉 trunk Solid 外壳，IMU/GPS/关节直接挂在
+  Robot 下；旧“仅 smoke”其实只是原地动腿。修复后（**旧权重**）PASSIVE 倒地 z≈0.047–0.058，
+  StandUp 恢复，`vx=0.5` 3 s body-frame 前进 0.546 m、停止后仍 rl/locomotion、无 warning。
+- [x] **odometer**：Robot 上 `GPS { name "odometer" }` → `WebotsGo2System` 导出 `position.x/y/z`、
+  `velocity.x/y/z`（世界系位置/差分速度，与 MuJoCo 同名）；xacro 同步；`odometer_log:=true`
+  （launch 参数）1 Hz DEBUG 打印；smoke 用它检查位移。`imu_link` 改成非物理子节点（避免游离质量）。
+- [x] **smoke 扩展**：`scripts/run_webots_smoke.sh` + `scripts/tools/webots_control_probe.py`：
+  StandUp → 等 rl/locomotion → `vx=0.5` 3 s → 零指令 1.5 s → IMU yaw 投影 odometer 检查 body +x
+  位移（>0.15 m）→ 状态仍 rl/locomotion；`odometer_log:=true`；`build/webots_smoke/{webots_launch,
+  standup_action,walk_probe}.log`。旧权重 3 s 实测 PASS（0.546 m）；**当前 walk_natural v11 在
+  walk 窗口改为 8 s 后 PASS（body_x 0.786 m、dist 0.787 m；3 s 只 0.070 m 是起步慢）**。
+- [x] **PS5 on Webots**：`run_ps5_joystick.sh --webots [--webots-gui]` 自动检测/启动 Webots 栈 +
+  Windows HID bridge + WSL node；合成 UDP 实测 L2+X 状态切换完整通过（PASSIVE→StandUp→RL→
+  FIXEDDOWN→StandUp→RL→L2+O→PASSIVE）；`--webots` 启动/`Ctrl+C` 清理无残留。
+- [x] **GUI 可见性修复**：旧 `go2_webots.wbt` Viewpoint 朝向背对原点，导致窗口/场景树正常但 3D 区
+  只有天空、看不到 Go2；已改 Viewpoint（朝向原点）+ `follow "go2"`，窗口截图确认 PASSIVE 倒地
+  与 StandUp 后都清晰可见/居中；`--webots` 默认 GUI（`--webots-headless` 无窗口）。
+- [x] **启动可靠性**：spawner `--controller-manager-timeout 120 --service-call-timeout 60
+  --switch-timeout 30`，smoke 等 Action 180 s；`run_webots.sh`（默认 GUI，`--headless`,
+  `--odometer-log`）；`gui:=true` 启动通过（3 controllers active / Action ready，未点测 GUI 行走）；
+  `unitree_guide_controller` 可 `Configured and activated`（未做运动验收）。
+- [ ] **未验证的控制**：`vy`/`rz`、自动摔倒恢复、随机摔倒演示、StandUp cancel/abort、
+  `mode:=fast`、长时稳定性/不同地面摩擦、与 MuJoCo 数值等价性。
+- [ ] **模型/物理未调参**：Go2.proto 来自 URDF（calf `maxTorque 35.55` vs 训练 45.43 不一致）；
+  初始姿态/高度、摩擦/接触、torque PD `tau = effort + kp(q_des−q)+kd(dq_des−dq)` 未对齐 MuJoCo/真机；
+  速度用位置差分（2 ms，噪声未评估）；初始保持 kp=40/kd=2 是经验值。
+- [ ] **接口子集**：12 关节 + IMU + GPS odometer；无 foot_force/相机/激光；无通信超时/健康检查/
+  `on_error` 安全停止。
+- [ ] **工具化/依赖**：Webots R2025a 本体需单独安装、版本未锁；Windows 侧 Webots/TCP 未适配；
+  `scripts/run_webots_smoke.sh` 为手工 headless smoke（非 pytest/CI 门禁）；运行时占端口 1234/
+  `/tmp/quadruped_webots_go2`、默认 ROS domain 0，不能与 MuJoCo 栈并行。
+- [ ] **世界与场景**：仅平地 world + Go2；无楼梯/高台/障碍/随机姿态/推倒、无视觉/雷达、无媒体。
+- [ ] **文档/验证**：`docs/webots.md`、包 README、hardwares §3.5、quickstart §8、troubleshooting、
+  AGENTS、build_test、tests README 已更新；尚无独立版本化 validation 记录/录屏。
 
 ## 9. G1 29-DoF 人形（v0.0.8 passive-only；详细见 `descriptions/unitree/g1_description/README.md`）
 
@@ -241,18 +253,22 @@
   gtest 未覆盖 `HardwareUnitreeG1` 映射。`docs/embodiment_profile.md` 需随后续 FSM profile 更新。
 
 
-## 10. Go2 主运动模型 walk_natural（v0.0.8，替换 himloco）
+## 10. Go2 主运动模型 walk_natural（v0.0.8 接入；当前权重 v11，2026-12-28 整体替换）
 
-- [x] **部署**：用户自训 IsaacLab 3.1 `Go2-Walk-Natural-Proprio`（`go2_walk_natural_final.pt` /
-  `exported/policy.pt`）→ `config/onnx/walk_natural/walk_natural.onnx` + `pytorch/.../walk_natural.pt`
-  + `config.yaml`；`robot_control.yaml` 的 `rl.folder` 改为 `walk_natural`，`stand=stand_up` 不变。
-  静态 20 / gtest 45 / 38 通过；MuJoCo probe（vx=0.5，6 s）base x -0.03→+1.29 m（~0.22 m/s）、
-  z 0.385–0.394 m、无跌倒；详见 `descriptions/unitree/go2_description/config/onnx/walk_natural/README.md`。
-- [ ] **真机/Webots/长时**：本轮只验证 MuJoCo 前向 0.5 m/s；真机、Webots、长时耐久、横向/转向
-  闭环（只做训练契约核对）未验收；没做速度标定（0.5 命令实测 0.22 m/s）。
-- [ ] **低命令/行为**：`vx=0.15` 几乎不动（~1 cm/6 s），probe 已改为 vx=0.5；更低命令/零速
-  周边的步态与停止行为、摔倒恢复在新策略下的鲁棒性未测。
-- [ ] **legacy himloco**：资产未删除，仍供 `rl_inference` 后端测试与回退；默认已不加载。
+- [x] **部署（v0.0.8 起）**：`walk_natural` 的 `rl.folder` 接入，`stand=stand_up` 不变。
+  **2026-12-28 晚整体替换为 v11（ckpt iter 11195）**：`exported/policy.pt` actor 与 final ckpt
+  完全一致 → `pytorch/walk_natural/walk_natural.pt` + ONNX（`walk_natural.onnx`，SHA d0900c0a…）；
+  旧 walk_natural 权重复制已覆盖、不保留。ONNX/TorchScript max diff 1.91e-5；MuJoCo v11 6 s
+  body_x 0.917 m（~0.153 m/s）、无跌倒；静态 20 通过。
+- [x] **Webots v11 smoke（8 s）**：`run_webots_smoke.sh` 的 walk 窗口从 3 s 改为 8 s 后 PASS
+  （StandUp 成功，body_x 0.786 m、dist 0.787 m、状态仍 rl/locomotion）；3 s 只有 0.070 m 是
+  v11 起步慢，不是物理/加载失败。PS5 控制视频（L2+X→行走→FIXEDDOWN→再起立）见
+  `docs/validation/v0.0.9/`。
+- [ ] **Webots 低命令/长时**：一次连续测试里 vx=0.4/0.3/0.2（各 6 s）body_x=0.151/−0.236/−0.700 m，
+  低命令出现后退，未做独立重复；目前只用 vx=0.5 验收/演示。真机、长时耐久、横向/转向闭环未验收；
+  v11 的 MuJoCo 速度（0.153 m/s）低于 IsaacLab 评估（0.43 m/s），未做速度标定；probe 用
+  `vx=0.5`，更低命令/零速周边与 v11 摔倒恢复未测。
+- [ ] **legacy himloco**：资产未删除，仅供 `rl_inference` 后端/legacy 测试（不作为本次 walk_natural 回退）；默认已不加载。
 - [ ] **replay/probe 自动化**：位移是靠 `sportmode_probe` 手工只读测量，尚未纳入 pytest/probe
   断言；`GO2-Walk-Natural` 的 IsaacLab 训练/评估不在本仓库。
 
@@ -265,8 +281,9 @@
   `angular.z=rz`（+左转/CCW）、`angular.x/y` 仅 guide FreeStand roll/pitch；旧 `lx/ly/rx/ry`
   与 `x=ly,y=-lx,yaw=-rx` 映射已删除。
 - [x] RL `PolicyState` 的 `commands` 观测直接取 `[twist.linear.x, twist.linear.y,
-  twist.angular.z]`；walk_natural probe（`vx=0.5`, 6 s）base x -0.03→+1.29 m、z 0.385–0.394 m、
-  无跌倒；静态 20（`test_unified_control_input_contract`、`test_ps5_control_contract`）/gtest 45/38 通过。
+  twist.angular.z]`；旧 walk_natural 权重（v5）曾测得 6 s base x 1.29 m；当前 v11 复测 6 s
+  body_x=0.917 m、z 0.381→0.389 m、无跌倒（见 §10）；静态 20（`test_unified_control_input_contract`、
+  `test_ps5_control_contract`）/gtest 45/38 通过。
 - [x] 发布者：rqt（vx/vy/rz 输入框，默认 vx=0.50，header.stamp）、keyboard/joystick/
   unitree_joystick（标准轴映射，FreeStand 用 angular x/y 保留旧 roll/pitch）、probe/random demo/
   verify/harness 均迁移；guide TROTTING/BALANCETEST/FREESTAND/SWINGTEST 与 OCS2 TargetManager

@@ -82,23 +82,45 @@ Webots/TCP；不要与 MuJoCo 栈同时跑（默认同一 `ROS_DOMAIN_ID=0`）�
 被另一个实例占用；清理：`pkill -f 'webots_quadruped_hardware webots.launch.py'`、
 `pkill -f webots_ros2_driver/driver`、`pkill -f '/usr/local/webots/bin/webots-bin'`。
 
+**Webots 下机器人“只动腿”、不倒地、`vx` 不前进（odometer 不动）**
+这是 v0.0.9 修复的 **base 被钉住** 问题：旧 `Go2.proto` 把 `Physics` 放在 `trunk` 子 Solid，而顶层
+`Robot` 没有 Physics；Webots 会把这种子 Solid 固定到静态环境（ODE fixed joint）。现在 `Robot`
+自身带 `boundingObject` + `physics`（6.921 kg），原 `trunk Solid` 外壳已拆掉（IMU/GPS/关节是
+Robot 的直接子节点）。改 PROTO 时**不要**再把 Physics 移回子 Solid，也不要包回无 Physics 的
+`trunk Solid`，否则又会只动腿。快速自检：PASSIVE 8 s 后 odometer z 应从 0.350 降到 ~0.05 m；
+`bash scripts/run_webots_smoke.sh` 会检查 `vx=0.5` 的 body-frame 位移（应 >0.15 m）。
+
 **Webots 下 IMU 全 0 / 提示 `requires a 'physics' field`**
-`InertialUnit`/`Gyro`/`Accelerometer` 必须在带 `physics` 的 Solid（本仓库 `Go2.proto` 的 `trunk`）
-里；模板里已放好，改 PROTO 时不要移回 Robot 顶层。`/imu_sensor_broadcaster/imu` 可用
+`InertialUnit`/`Gyro`/`Accelerometer` 以及 `RotationalMotor` 的父 Solid 必须有 Physics；现在它们
+直接挂在物理 `Robot` 下。别把设备放到无 Physics 的 Solid 里。`/imu_sensor_broadcaster/imu` 可用
 `ros2 topic echo ... --qos-profile sensor_data` 查看。
 
 **Webots 下机器人瘫倒/站不起来或报 motor torque exceeds maxTorque**
 `WebotsGo2System` 用 `tau = effort + kp*(q_des−q) + kd*(dq_des−dq)` 通过 `wb_motor_set_torque`
 输出并钳位到 `wb_motor_get_max_torque`；控制器从 PASSIVE 出发，用 StandUp Action 才能站起
 （`/control_input` 的 command 3 不进入 RL）。IMU orientation 必须有效，否则 gate 不满足。
-当前只验证了 RL stand-up smoke；guide 控制器还没在 Webots 跑通。本机 updates 略低于 500 Hz
-（实测约 400–422）属 Webots realtime/CPU 限制。
+v0.0.9 已实测 RL StandUp、`vx` 前进/停止 与 PS5 L2+X；guide 控制器可加载为 active（未做运动
+验收）。本机 updates 略低于 500 Hz（实测约 390–422）属 Webots realtime/CPU 限制。
 
-**Webots spawner 超时 / 关闭残留**
-launch 在 Webots 启动约 3 s 后 spawn controller（`--controller-manager-timeout 60`）。若 Webots
-或 driver 启动失败，spawner 会等待；看完整 launch 日志定位。结束用 Ctrl+C，并用
-`pgrep -af 'webots|webots_ros2_driver'` 确认。`use_sim_time=false`、没有 `/clock`；
-`mode:=fast` / 长时间运行的时序语义未验证。
+**Webots 窗口有菜单/场景树里有 `Go2 "go2"`，但 3D 区只有纯色天空、看不到机器人**
+v0.0.9 前 `go2_webots.wbt` 的 `Viewpoint` 朝向背对原点（相机看向 -y，机器人在原点）。现在已改为
+朝向原点并 `follow "go2"`，StandUp 后机器人居中显示。若你手动改过 `Viewpoint`/`follow` 或用了旧
+runtime world，删掉 `/tmp/quadruped_webots_go2` 重启 launch；或把 world 的 Viewpoint 恢复成
+`orientation -0.15900199 0.06586078 0.98507905 2.36676820`、`position 1.6 -1.6 1.0`、
+`follow "go2"`。headless 没有 3D 视图是正常的，请用 `--webots`（默认 GUI）而不是
+`--webots-headless`。窗口也可能被全屏窗口挡住，Alt+Tab 找 “Webots R2025a”。
+
+**Webots spawner 超时 / controller_manager 一直等不到**
+WSL2 上 FastDDS 发现偶发很慢（曾出现 controller_manager 30 s 后才出现、spawner default
+10 s service timeout 失败）。launch 现在给 spawner `--controller-manager-timeout 120
+--service-call-timeout 60 --switch-timeout 30`，`run_webots_smoke.sh` 最多等 Action 180 s。
+若仍失败：看 `build/webots_smoke/webots_launch.log` / `build/ps5_joystick/stack.log`，确认没有
+旧 Webots/ROS 进程（`pgrep -af 'webots|ros2_control_node|spawner'`），并可清理残留
+`/dev/shm/fastrtps_*`、`/dev/shm/sem.fastrtps_*` 后重启；**不要同时跑 MuJoCo 栈**。结束用
+Ctrl+C；`bash scripts/run_ps5_joystick.sh --webots` 的 cleanup 会一并清 Webots 子进程。若脚本
+异常退出，用 `pkill -f 'webots_quadruped_hardware webots.launch.py'`、
+`pkill -f webots_ros2_driver/driver`、`pkill -f '/usr/local/webots/bin/webots-bin'` 清理。
+`use_sim_time=false`、没有 `/clock`；`mode:=fast` / 长时间运行时序语义未验证。
 
 **想切多线程 executor / CPU 对比**
 `bash scripts/run_control.sh control_executor:=multi`（或 `CONTROL_EXECUTOR=multi`）；

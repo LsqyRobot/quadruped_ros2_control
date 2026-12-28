@@ -396,8 +396,55 @@ def test_plugin_descriptions():
         assert {i.attrib['name'] for i in children_by_tag(webots_joints[name], 'command_interface')} == set(COMMAND_TYPES)
         assert {i.attrib['name'] for i in children_by_tag(webots_joints[name], 'state_interface')} == set(STATE_TYPES)
     webots_sensors = children_by_tag(webots_control, 'sensor')
-    assert [s.attrib['name'] for s in webots_sensors] == ['imu_sensor']
+    assert [s.attrib['name'] for s in webots_sensors] == ['imu_sensor', 'odometer']
     assert [i.attrib['name'] for i in children_by_tag(webots_sensors[0], 'state_interface')] == IMU_INTERFACES
+    assert [i.attrib['name'] for i in children_by_tag(webots_sensors[1], 'state_interface')] == [
+        'position.x', 'position.y', 'position.z', 'velocity.x', 'velocity.y', 'velocity.z']
+
+    # The Webots robot base MUST be the physics body. The URDF->proto skeleton used
+    # to put Physics on a child `trunk Solid` under a physics-less Robot root; Webots
+    # then pins trunk to the static world ("no ancestor Solid has Physics"), so the
+    # robot only wiggled its legs in place. Keep Physics/boundingObject on Robot and
+    # keep devices/joints as direct children of that Robot body.
+    webots_proto = (REPO_ROOT / 'hardwares' / 'webots_quadruped_hardware' / 'protos' / 'Go2.proto.template').read_text()
+    assert '\n    physics Physics {' in webots_proto
+    assert 'DEF trunk Solid {' not in webots_proto
+    assert '      Gyro { name "imu_gyro" }' in webots_proto
+    assert '      Accelerometer { name "imu_accel" }' in webots_proto
+    assert '      GPS { name "odometer" }' in webots_proto
+
+    webots_cpp = (REPO_ROOT / 'hardwares' / 'webots_quadruped_hardware' / 'src' / 'WebotsGo2System.cpp').read_text()
+    for needle in ('#include <webots/gps.h>', 'odometerFieldIndex', 'wb_gps_get_values', 'updateOdometerStates', 'TEMP write'):
+        if needle == 'TEMP write':
+            assert needle not in webots_cpp, 'temporary debug log left in WebotsGo2System.cpp'
+        else:
+            assert needle in webots_cpp, f'WebotsGo2System.cpp missing: {needle}'
+
+    webots_launch = (REPO_ROOT / 'hardwares' / 'webots_quadruped_hardware' / 'launch' / 'webots.launch.py').read_text()
+    for needle in ('--service-call-timeout', '--switch-timeout', 'odometer_log', '--log-level'):
+        assert needle in webots_launch, f'webots.launch.py missing: {needle}'
+
+    webots_smoke = (REPO_ROOT / 'scripts' / 'run_webots_smoke.sh').read_text()
+    for needle in ('odometer_log:=true', 'webots_control_probe.py', 'WEBOTS_WALK_OK', '--walk-seconds 8.0'):
+        assert needle in webots_smoke, f'run_webots_smoke.sh missing: {needle}'
+    webots_probe = (REPO_ROOT / 'scripts' / 'tools' / 'webots_control_probe.py').read_text()
+    for needle in ('/imu_sensor_broadcaster/imu', 'body_x', 'min_distance'):
+        assert needle in webots_probe, f'webots_control_probe.py missing: {needle}'
+    assert (REPO_ROOT / 'scripts' / 'run_webots.sh').is_file()
+
+    # The Webots 3D Viewpoint used to point away from the origin (3D view showed
+    # only the sky while the Go2 existed in the scene tree). Keep it aimed at the
+    # robot and following 'go2' so it stays in view while walking.
+    webots_world = (REPO_ROOT / 'hardwares' / 'webots_quadruped_hardware' / 'worlds' / 'go2_webots.wbt').read_text()
+    assert 'orientation -0.15900199 0.06586078 0.98507905 2.36676820' in webots_world
+    assert 'follow "go2"' in webots_world
+    assert 'orientation 0.1 -0.97 -0.22 5.38' not in webots_world
+
+    # The v0.0.9 README embeds the recorded Webots + PS5 control demo (GIF preview -> MP4).
+    v009 = REPO_ROOT / 'docs' / 'validation' / 'v0.0.9'
+    assert (v009 / 'webots_ps5_control_preview.gif').is_file()
+    assert (v009 / 'webots_ps5_control_demo.mp4').is_file()
+    assert 'webots_ps5_control_preview.gif' in (REPO_ROOT / 'README.md').read_text()
 
 
 G1_JOINT_NAMES = [
@@ -531,7 +578,8 @@ def test_ps5_control_contract():
     onecmd_path = REPO_ROOT / 'scripts' / 'run_ps5_joystick.sh'
     assert onecmd_path.is_file()
     onecmd = onecmd_path.read_text()
-    for needle in ('--no-stack', '--no-bridge', '--rviz', 'mujoco.launch.py',
+    for needle in ('--no-stack', '--no-bridge', '--rviz', '--webots', '--webots-gui', '--webots-headless',
+                   'mujoco.launch.py', 'webots_quadruped_hardware webots.launch.py',
                    'StandUp action server ready', 'run_ps5_control.sh',
                    'ps5_bridge_windows.py', 'WSL_IP', 'cleanup'):
         assert needle in onecmd, f'run_ps5_joystick.sh missing: {needle}'

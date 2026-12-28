@@ -26,11 +26,13 @@ sleep 1
 trap cleanup EXIT
 
 echo "==> starting headless Webots stack (log: ${LOG})"
-setsid bash -c "timeout 100s ros2 launch webots_quadruped_hardware webots.launch.py gui:=false" \
+# The spawner waits up to 120 s for controller_manager and 60 s for each
+# service call because WSL2 FastDDS discovery can be slow; leave room for it.
+setsid bash -c "timeout 240s ros2 launch webots_quadruped_hardware webots.launch.py gui:=false odometer_log:=true" \
   > "${LOG}" 2>&1 < /dev/null &
 
 READY=0
-for _ in $(seq 1 70); do
+for _ in $(seq 1 180); do
   if grep -q 'StandUp action server ready' "${LOG}" 2>/dev/null; then
     READY=1
     break
@@ -38,8 +40,8 @@ for _ in $(seq 1 70); do
   sleep 1
 done
 if [ "${READY}" -ne 1 ]; then
-  echo "FAIL: StandUp action server did not become ready within 70 s" >&2
-  tail -40 "${LOG}" >&2 || true
+  echo "FAIL: StandUp action server did not become ready within 180 s" >&2
+  tail -60 "${LOG}" >&2 || true
   exit 1
 fi
 
@@ -47,21 +49,34 @@ echo "==> controllers:"
 timeout 8 ros2 control list_controllers 2>&1 | tee "${OUT_DIR}/controllers.log" | tail -6
 
 echo "==> sending StandUp Action from PASSIVE"
-timeout 45 ros2 action send_goal /rl_quadruped_controller/stand_up \
+timeout 60 ros2 action send_goal /rl_quadruped_controller/stand_up \
   control_input_msgs/action/StandUp '{}' --feedback > "${ACTION_LOG}" 2>&1
 ACTION_RC=$?
 
-if [ "${ACTION_RC}" -eq 0 ] \
-   && grep -q 'Goal finished with status: SUCCEEDED' "${ACTION_LOG}" \
-   && grep -q 'StandUp action succeeded' "${LOG}"; then
-  echo "==> PASS: Webots RL StandUp succeeded"
-  grep -E "initialized:|Configured and activated|Stand-up stable|action succeeded|Goal finished" \
-    "${LOG}" "${ACTION_LOG}" | tail -12
-  echo "logs: ${LOG} ; ${ACTION_LOG}"
+if [ "${ACTION_RC}" -ne 0 ] \
+   || ! grep -q 'Goal finished with status: SUCCEEDED' "${ACTION_LOG}" \
+   || ! grep -q 'StandUp action succeeded' "${LOG}"; then
+  echo "FAIL: Webots StandUp smoke did not reach SUCCEEDED (action rc=${ACTION_RC})" >&2
+  tail -30 "${ACTION_LOG}" >&2 || true
+  tail -20 "${LOG}" >&2 || true
+  exit 1
+fi
+# walk_natural v11 starts slowly in Webots: 3 s gave only ~0.07 m; 8 s reaches
+# ~0.8 m in the same direction, so the smoke uses 8 s for v11.
+echo "==> StandUp succeeded; checking /control_input vx walk + stop"
+WALK_LOG="${OUT_DIR}/walk_probe.log"
+timeout 60 python3 "${REPO_ROOT}/scripts/tools/webots_control_probe.py" \
+  --log "${LOG}" --vx 0.5 --walk-seconds 8.0 > "${WALK_LOG}" 2>&1
+WALK_RC=$?
+if [ "${WALK_RC}" -eq 0 ] && grep -q 'WEBOTS_WALK_OK' "${WALK_LOG}"; then
+  echo "==> PASS: Webots RL StandUp + /control_input vx walk + stop succeeded"
+  grep -E "initialized:|Configured and activated|Stand-up stable|action succeeded|Goal finished|start odometer|end odometer|WEBOTS_WALK_OK|state after stop" \
+    "${LOG}" "${ACTION_LOG}" "${WALK_LOG}" | tail -16
+  echo "logs: ${LOG} ; ${ACTION_LOG} ; ${WALK_LOG}"
   exit 0
 fi
 
-echo "FAIL: Webots StandUp smoke did not reach SUCCEEDED (action rc=${ACTION_RC})" >&2
-tail -30 "${ACTION_LOG}" >&2 || true
-tail -20 "${LOG}" >&2 || true
+echo "FAIL: Webots /control_input walk probe failed (rc=${WALK_RC})" >&2
+cat "${WALK_LOG}" >&2 || true
+tail -30 "${LOG}" >&2 || true
 exit 1

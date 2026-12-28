@@ -137,11 +137,16 @@ python3 scripts/cpu_monitor.py --duration 30
   dof_pos, dof_vel, actions]`；`action_scale=0.25`、kp=25/kd=0.5、无 clip/EMA、原始命令
   （scale 1.0）；**joint_order 是 per-leg FL,FR,RL,RR**（Newton 默认；训练日志
   `Resolved joint names ... JointPositionAction`），不要照抄 stand_up 的 type-major。
-- 验证（2026-12-27，MuJoCo，`rl=walk_natural, stand=stand_up`，`run_rl_pipeline_probe.sh`）：
+- 验证（2026-12-27，MuJoCo，**旧权重**；2026-12-28 已替换为 v11，旧文件不保留）：
   3 控制器 active；stand_up 稳定（gz=-1.000、err=0.093 rad）→ Action success → RL locomotion；
   500 Hz / 50 Hz / 300 次推理；前进 **vx=0.5 m/s、6 s** 时 `rt/sportmodestate` base x
   -0.03 → +1.29 m（约 0.22 m/s），z 0.385–0.394 m，无跌倒/无 inference error。
   `vx=0.15` 时几乎不动（~1 cm/6 s），probe 前进命令由 0.15 改为 0.5。
+- **2026-12-28 晚 v11 复测**：`walk_natural_final.pt` iter 11195 的 actor 与 `exported/policy.pt`
+  完全一致；ONNX vs TorchScript max diff 1.91e-5；MuJoCo `vx=0.5` 6 s body_x **0.917 m**
+  （~0.153 m/s）、无跌倒；**Webots smoke 8 s PASS**（body_x 0.786 m；3 s 只 0.070 m 是起步慢）。
+  详见
+  [walk_natural README](../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 - 测试：静态 20 passed、gtest 45 tests / 38 cases（`LoadsWalkNaturalDefaults` 覆盖新 manifest；
   `LoadsHimlocoWithEveryCompiledBackend` 仍保留 himloco 作 legacy 后端测试）。
 - 未验收：真机、Webots、长时稳定性、横向/转向闭环（本轮只测前向 0.5）；`himloco` 资产未删除，
@@ -184,6 +189,31 @@ python3 scripts/cpu_monitor.py --duration 30
   L2+X → 再次 StandUp success → RL locomotion；ly=1（vx=0.6）4 s dx≈1.09 m，z≈0.406；L2+O →
   PASSIVE。物理按键 L2+X 未由自动测试实际按压（桥会打印 `buttons=L2,Cross(X)` 供确认）；
   蓝牙/真机/其它按键未测。静态 20 / pytest 32（新增 `test_ps5_control_contract`）。
+
+## 3.7 v0.0.9 追加：Webots 物理接入修复（base 自由）+ 行走/PS5 验证
+
+- **根因**：旧 `Go2.proto` 的 `Physics` 在 `trunk` 子 Solid、顶层 Robot 无 Physics → Webots 把 base
+  固定在静态环境（ODE fixed joint）：PASSIVE 不倒地（odometer z 恒 0.350）、`vx` 无位移，但关节会动。
+- **修复**：把 `boundingObject`/`physics` 移到顶层 Robot（6.921 kg）；拆掉 `trunk Solid` 外壳，
+  IMU/Gyro/Accelerometer/GPS 与 12 关节直接挂在 Robot 下（否则报 “parent Solid has no Physics”）。
+  新增 `GPS { name "odometer" }` → `WebotsGo2System` 导出 `odometer`（position/velocity x/y/z），
+  xacro 同步；`odometer_log:=true` 可 1 Hz 打印。`imu_link` 改为非物理子节点。
+- **验证（旧 walk_natural 权重；2026-12-28 晚替换为 v11）**：
+  `bash scripts/run_webots_smoke.sh`（headless，`odometer_log:=true`）→ PASS：
+  PASSIVE 倒地 z≈0.047–0.058；StandUp success，`gravity_z≈−0.999`、`joint_error≈0.09`；
+  `vx=0.5` 3 s body-frame 前进 **0.546 m**（IMU yaw 投影 odometer），零指令后仍 `rl/locomotion`；
+  无 Webots/ROS warning。PS5 L2+X（Webots，合成 UDP）：PASSIVE→StandUp→RL→FIXEDDOWN→
+  StandUp→RL→L2+O→PASSIVE 全通过。`run_ps5_joystick.sh --webots` 启动/清理无残留；
+  `gui:=true` 启动（3 controllers active / Action ready）通过；guide controller 可 active（未运动验收）。
+- **启动可靠性**：spawner `--controller-manager-timeout 120 --service-call-timeout 60
+  --switch-timeout 30`，smoke 等 Action 180 s（曾复现 WSL2 FastDDS 慢发现导致 default 10 s 超时失败）。
+- **工具**：`scripts/run_webots.sh`（默认 GUI；`--headless`/`--odometer-log`）、
+  `scripts/tools/webots_control_probe.py`、`run_ps5_joystick.sh --webots`（默认 GUI；`--webots-headless` 无窗口）。
+- 静态契约（`test_plugin_descriptions` / `test_ps5_control_contract`）加：proto Physics 位于 Robot、
+  odometer 接口、launch 超时/odometer_log、smoke/walk probe、PS5 --webots；仍 **20 passed**。
+- **未验证**：`vy`/`rz`、摔倒恢复、随机摔倒演示、cancel、`mode:=fast`、长时/不同地面、guide 运动、
+  GUI 内逐项操作、与 MuJoCo 数值等价性。详见 [../docs/webots.md](../docs/webots.md) 与
+  [../hardwares/webots_quadruped_hardware/README.md](../hardwares/webots_quadruped_hardware/README.md) §7。
 
 ## 4. 维护约定
 

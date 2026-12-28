@@ -19,7 +19,7 @@
 | [多本体控制：动态 DOF 与状态机 profile（设计稿）](embodiment_profile.md) | 动态关节数已完成；状态机 profile/配置化的边界、草案与落地顺序（未实现部分明确标注） |
 | [硬件层说明（hardwares）](../hardwares/README.md) | **`ros2_control` 如何加载/使用 hardware 模块；接口契约；非 ROS 话题下 MuJoCo 与真机如何兼容** |
 | [hardware_unitree_sdk2](../hardwares/hardware_unitree_sdk2/README.md) | Go2 硬件插件实现：DDS 通道、接口映射、xacro 参数、构建、限制 |
-| [Webots 仿真适配（v0.0.7）](webots.md) · [包实现](../hardwares/webots_quadruped_hardware/README.md) | Webots R2025a 的 Go2 硬件插件、启动步骤、已验证的 RL stand-up smoke 与限制 |
+| [Webots 仿真接入（v0.0.9）](webots.md) · [包实现](../hardwares/webots_quadruped_hardware/README.md) | Webots R2025a：base 物理修复、GUI/headless 一键启动、odometer、StandUp+vx 行走+PS5 验证与限制 |
 | [控制器索引（controllers）](../controllers/README.md) | RL / guide / OCS2 / leg PD 控制器定位、接口与启动差异、扩展方法 |
 | [RL 控制器状态机](state_machine/README.md) | 3 状态 FSM、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
 | [命令输入与 rqt](../commands/README.md) | `/control_input`、StandUp Action、rqt 页、键盘/手柄节点、PS5 手柄 |
@@ -34,7 +34,8 @@
 
 | 文档 | 内容 |
 |---|---|
-| [当前验证记录（v0.0.6）](validation/v0.0.6/README.md) | Action/rqt/自动恢复/随机摔倒演示、测试计数、完整实测与限制 |
+| [当前验证记录（v0.0.9）](validation/v0.0.9/README.md) | Webots R2025a + walk_natural v11 + PS5 控制 MP4/GIF、8 s smoke、实测与限制 |
+| [v0.0.6 基线验证](validation/v0.0.6/README.md) | Action/rqt/自动恢复/随机摔倒演示、测试计数、完整实测与限制 |
 | [验证索引](validation/README.md) | 当前版本验证记录入口 |
 | [tests/README.md](../tests/README.md) | pytest 32 项、gtest 38 cases、断言清单、测试产物与限制 |
 | [conan/README.md](../conan/README.md) | Conan 2 recipes/consumer/lock/toolchain 与集成说明 |
