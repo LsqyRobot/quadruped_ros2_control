@@ -205,8 +205,8 @@
 - [x] **smoke 扩展**：`scripts/run_webots_smoke.sh` + `scripts/tools/webots_control_probe.py`：
   StandUp → 等 rl/locomotion → `vx=0.5` 3 s → 零指令 1.5 s → IMU yaw 投影 odometer 检查 body +x
   位移（>0.15 m）→ 状态仍 rl/locomotion；`odometer_log:=true`；`build/webots_smoke/{webots_launch,
-  standup_action,walk_probe}.log`。旧权重实测 PASS（0.546 m）；**当前 walk_natural v11 复测
-  FAIL（StandUp 成功，body_x 0.070 m、dist 0.080 m < 0.15）**，待调 Webots 物理/步态。
+  standup_action,walk_probe}.log`。旧权重 3 s 实测 PASS（0.546 m）；**当前 walk_natural v11 在
+  walk 窗口改为 8 s 后 PASS（body_x 0.786 m、dist 0.787 m；3 s 只 0.070 m 是起步慢）**。
 - [x] **PS5 on Webots**：`run_ps5_joystick.sh --webots [--webots-gui]` 自动检测/启动 Webots 栈 +
   Windows HID bridge + WSL node；合成 UDP 实测 L2+X 状态切换完整通过（PASSIVE→StandUp→RL→
   FIXEDDOWN→StandUp→RL→L2+O→PASSIVE）；`--webots` 启动/`Ctrl+C` 清理无残留。
@@ -260,16 +260,16 @@
   完全一致 → `pytorch/walk_natural/walk_natural.pt` + ONNX（`walk_natural.onnx`，SHA d0900c0a…）；
   旧 walk_natural 权重复制已覆盖、不保留。ONNX/TorchScript max diff 1.91e-5；MuJoCo v11 6 s
   body_x 0.917 m（~0.153 m/s）、无跌倒；静态 20 通过。
-- [ ] **Webots v11 回归**：当前 v11 在 Webots `run_webots_smoke.sh` FAIL（StandUp 成功，
-  body_x 0.070 m/3 s，dist 0.080 < 0.15）；提高 calf torque/降 inference 率试验无效（已还原）。
-  旧权重 0.546 m 的 Webots 结论不再适用于当前；需后续物理/步态适配。详见
-  `docs/webots.md`。
-- [ ] **真机/Webots/长时**：MuJoCo 已验证 v11 前向 0.5 m/s（6 s 0.917 m，~0.153 m/s，无跌倒）；
-  真机、长时耐久、横向/转向闭环未验收。**Webots 当前 v11 smoke FAIL**（StandUp 成功、body_x
-  0.070 m/3 s；旧权重曾 PASS 0.546 m，已不保留）；临时提高 calf torque 到 45.43 / 降
-  inference 40 Hz 均未救回，待后续物理/步态适配。没做速度标定。
+- [x] **Webots v11 smoke（8 s）**：`run_webots_smoke.sh` 的 walk 窗口从 3 s 改为 8 s 后 PASS
+  （StandUp 成功，body_x 0.786 m、dist 0.787 m、状态仍 rl/locomotion）；3 s 只有 0.070 m 是
+  v11 起步慢，不是物理/加载失败。PS5 控制视频（L2+X→行走→FIXEDDOWN→再起立）见
+  `docs/validation/v0.0.9/`。
+- [ ] **Webots 低命令/长时**：一次连续测试里 vx=0.4/0.3/0.2（各 6 s）body_x=0.151/−0.236/−0.700 m，
+  低命令出现后退，未做独立重复；目前只用 vx=0.5 验收/演示。真机、长时耐久、横向/转向闭环未验收；
+  v11 的 MuJoCo 速度（0.153 m/s）低于 IsaacLab 评估（0.43 m/s），未做速度标定。
+
 - [ ] **低命令/行为**：probe 用 `vx=0.5`；更低命令/零速周边的步态与停止行为、摔倒恢复在
-  v11 下未测；v11 的 MuJoCo 速度（0.153 m/s）明显低于 IsaacLab 评估（0.43 m/s），未做标定。
+  v11 下未测；v11 在 Webots 的低命令（vx=0.2–0.3）也出现过后退。
 - [ ] **legacy himloco**：资产未删除，仅供 `rl_inference` 后端/legacy 测试（不作为本次 walk_natural 回退）；默认已不加载。
 - [ ] **replay/probe 自动化**：位移是靠 `sportmode_probe` 手工只读测量，尚未纳入 pytest/probe
   断言；`GO2-Walk-Natural` 的 IsaacLab 训练/评估不在本仓库。

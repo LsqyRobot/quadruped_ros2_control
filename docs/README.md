@@ -34,7 +34,8 @@
 
 | 文档 | 内容 |
 |---|---|
-| [当前验证记录（v0.0.6）](validation/v0.0.6/README.md) | Action/rqt/自动恢复/随机摔倒演示、测试计数、完整实测与限制 |
+| [当前验证记录（v0.0.9）](validation/v0.0.9/README.md) | Webots R2025a + walk_natural v11 + PS5 控制 MP4/GIF、8 s smoke、实测与限制 |
+| [v0.0.6 基线验证](validation/v0.0.6/README.md) | Action/rqt/自动恢复/随机摔倒演示、测试计数、完整实测与限制 |
 | [验证索引](validation/README.md) | 当前版本验证记录入口 |
 | [tests/README.md](../tests/README.md) | pytest 32 项、gtest 38 cases、断言清单、测试产物与限制 |
 | [conan/README.md](../conan/README.md) | Conan 2 recipes/consumer/lock/toolchain 与集成说明 |

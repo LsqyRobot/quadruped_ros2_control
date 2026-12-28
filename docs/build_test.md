@@ -144,7 +144,8 @@ python3 scripts/cpu_monitor.py --duration 30
   `vx=0.15` 时几乎不动（~1 cm/6 s），probe 前进命令由 0.15 改为 0.5。
 - **2026-12-28 晚 v11 复测**：`walk_natural_final.pt` iter 11195 的 actor 与 `exported/policy.pt`
   完全一致；ONNX vs TorchScript max diff 1.91e-5；MuJoCo `vx=0.5` 6 s body_x **0.917 m**
-  （~0.153 m/s）、无跌倒；**Webots smoke FAIL**（body_x 0.070 m/3 s）。详见
+  （~0.153 m/s）、无跌倒；**Webots smoke 8 s PASS**（body_x 0.786 m；3 s 只 0.070 m 是起步慢）。
+  详见
   [walk_natural README](../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 - 测试：静态 20 passed、gtest 45 tests / 38 cases（`LoadsWalkNaturalDefaults` 覆盖新 manifest；
   `LoadsHimlocoWithEveryCompiledBackend` 仍保留 himloco 作 legacy 后端测试）。
@@ -197,7 +198,7 @@ python3 scripts/cpu_monitor.py --duration 30
   IMU/Gyro/Accelerometer/GPS 与 12 关节直接挂在 Robot 下（否则报 “parent Solid has no Physics”）。
   新增 `GPS { name "odometer" }` → `WebotsGo2System` 导出 `odometer`（position/velocity x/y/z），
   xacro 同步；`odometer_log:=true` 可 1 Hz 打印。`imu_link` 改为非物理子节点。
-- **验证（旧 walk_natural 权重；2026-12-28 晚替换为 v11 后 smoke FAIL，见 §3.7 更新）**：
+- **验证（旧 walk_natural 权重；2026-12-28 晚替换为 v11）**：
   `bash scripts/run_webots_smoke.sh`（headless，`odometer_log:=true`）→ PASS：
   PASSIVE 倒地 z≈0.047–0.058；StandUp success，`gravity_z≈−0.999`、`joint_error≈0.09`；
   `vx=0.5` 3 s body-frame 前进 **0.546 m**（IMU yaw 投影 odometer），零指令后仍 `rl/locomotion`；

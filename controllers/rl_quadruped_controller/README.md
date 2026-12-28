@@ -318,8 +318,9 @@ rl_quadruped_controller:
 - MuJoCo probe（v11，`vx=0.5`、`vy=0`、`rz=0`、6 s，统一 Header+Twist 消息）：base x 位移
   **+0.917 m**（~0.153 m/s）、y +0.131 m、z 0.381→0.389 m，未跌倒；RL `commands` 观测就是
   `[twist.linear.x, twist.linear.y, twist.angular.z]`（vx/vy/rz），不再有轴翻转。
-  **Webots 当前 v11 smoke FAIL**（StandUp 成功，`vx=0.5` 3 s body_x 0.070 m < 0.15），
-  旧权重的 0.546 m 不再代表当前；详见 docs/webots.md。
+  **Webots v11 smoke（8 s）PASS**（StandUp 成功，`vx=0.5` 8 s body_x 0.786 m；3 s 只 0.070 m
+  是起步慢；低命令 vx=0.2–0.3 一次测试后退，未验收）；PS5 控制视频见
+  [validation/v0.0.9](../../docs/validation/v0.0.9/README.md)。
 - 来源、SHA-256、完整契约与限制见
   [../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md](../../descriptions/unitree/go2_description/config/onnx/walk_natural/README.md)。
 - 回退：把 `policy_models.rl.folder` 改回 `"himloco"`；himloco 资产仍在（legacy/backend tests）。
@@ -446,7 +447,8 @@ vx/vy/rz）见 [../../docs/joystick/ps5_joystick_contol.md](../../docs/joystick/
 `passive → fixed down → StandUp Action → RL stand_up → RL locomotion`（无 `fixed stand`）；
 RL 阶段 500 Hz updates / 50 Hz inference / 300 次推理；stand_up→locomotion 实测 **1.80 s**；
 walk_natural 当前 v11 前向 0.5 m/s 6 s：base x +0.917 m（~0.153 m/s）、z 0.381→0.389 m、
-无跌倒（`rt/sportmodestate` 只读实测）；Webots 当前 v11 smoke 未通过（旧权重 0.546 m 属于历史）；
+无跌倒（`rt/sportmodestate` 只读实测）；Webots v11 smoke 8 s PASS（body_x 0.786 m；3 s 只
+0.070 m）；PS5 控制视频见 [validation/v0.0.9](../../docs/validation/v0.0.9/README.md)；
 下面 v0.0.6 的 himloco/probe 历史结果保留作回归基线；
 Action from FIXEDDOWN 1.8 s、from PASSIVE（安全路线 FIXEDDOWN→dwell→stand_up）约 3.7 s、
 from RL locomotion 先 0.6 s damping；cancel 回 PASSIVE 并返回 canceled；强制阈值 −1.5 的

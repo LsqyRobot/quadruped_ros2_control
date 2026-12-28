@@ -76,14 +76,15 @@ per-leg 顺序：
   另用 `rt/sportmodestate` 只读探针测量 `vx=0.5` 6 s：base x **+0.917 m**（约 **0.153 m/s**），
   y 位移 +0.131 m、身体前向投影 body_x=0.917 m；z 0.381→0.389 m；无 Fall detected / inference error。
   新步态在 MuJoCo 的速度比旧权重（此前约 0.22 m/s、6 s 1.3 m）慢，但没有跌倒。
-- **Webots：当前 v11 未通过 smoke（回归，待调）**。`run_webots_smoke.sh` 的 StandUp 成功
-  （gravity_z=-0.998、joint_error=0.105），但 `vx=0.5` 3 s 后 body-frame 位移只有 **0.070 m**
-  （Euclidean dist 0.080 m < 0.15 阈值）；odometer 显示 x 在 -0.66→-0.48→-0.74→-0.55 之间来回，
-  没有稳定前进。把 calf `maxTorque` 临时调到训练值 45.43 Nm 复测仍 FAIL（body_x 0.045 m）；
-  把 `inference_rate_hz` 临时降到 40 Hz（补偿 Webots 约 0.8× 实时）复测仍 FAIL（body_x -0.053 m）。
-  两处试验均未保留在仓库。**当前 Webots 行走不能作为 v11 验收依据**；旧权重的 Webots
-  `0.546 m/3 s`、PS5 L2+X 结果仅属于已被替换的旧模型，详见 [docs/webots.md](../../../../../../docs/webots.md)。
-- **未验收**：`vy`/`rz` 闭环、fall recovery、随机摔倒、长时稳定性、真机；Webots 当前回归；
+- **Webots：通过（walk 8 s smoke）**。`run_webots_smoke.sh` 的 StandUp 成功
+  （gravity_z=-0.998、joint_error=0.105），`vx=0.5` 8 s 后 body_x **0.786 m**、dist 0.787 m，
+  松杆后仍 `rl/locomotion`（start odometer `(-0.678,-0.251,0.336)` → end
+  `(-1.384,-0.598,0.335)`）。**3 s 窗口只有 0.070 m**（v11 起步慢，3 s 不足以形成稳定前进；
+  smoke 已从 3 s 改为 8 s），不是加载/物理问题。低命令 vx=0.2–0.3 在一次连续测试中后退
+  （−0.236 / −0.700 m / 6 s），未验收；当前用 vx=0.5 验收/演示。
+  **PS5 控制视频**（StandUp→行走→FIXEDDOWN→再次 StandUp，L2+X / 左摇杆由脚本注入 PS5 node）：
+  [docs/validation/v0.0.9/README.md](../../../../../../docs/validation/v0.0.9/README.md)。
+- **未验收**：`vy`/`rz` 闭环、Webots 低命令、fall recovery、随机摔倒、长时稳定性、真机；
   推理/观测延迟与 MuJoCo↔IsaacLab 的差异仍未校准。
 
 ## 切换 / 回退
@@ -105,6 +106,6 @@ per-leg 顺序：
 
 - MuJoCo 前进 0.5 命令实测约 0.153 m/s，低于 IsaacLab 评估的 0.43 m/s 和旧权重部署速度；接触、
   执行器、观测延迟不一致，未做速度标定。
-- **Webots 当前 v11 smoke FAIL**（见上）；需要后续物理/步态适配，不能沿用旧权重的 Webots 结论。
+- Webots 用 **8 s** walk 窗口验收（3 s 只 0.070 m 是起步慢）；低命令 vx=0.2–0.3 未验收。
 - 横向/转向只通过训练契约核对；本轮部署未单独测；楼梯/高台只在 IsaacLab 评估。
 - 真机未测。

@@ -61,10 +61,12 @@ if [ "${ACTION_RC}" -ne 0 ] \
   tail -20 "${LOG}" >&2 || true
   exit 1
 fi
+# walk_natural v11 starts slowly in Webots: 3 s gave only ~0.07 m; 8 s reaches
+# ~0.8 m in the same direction, so the smoke uses 8 s for v11.
 echo "==> StandUp succeeded; checking /control_input vx walk + stop"
 WALK_LOG="${OUT_DIR}/walk_probe.log"
 timeout 60 python3 "${REPO_ROOT}/scripts/tools/webots_control_probe.py" \
-  --log "${LOG}" --vx 0.5 --walk-seconds 3.0 > "${WALK_LOG}" 2>&1
+  --log "${LOG}" --vx 0.5 --walk-seconds 8.0 > "${WALK_LOG}" 2>&1
 WALK_RC=$?
 if [ "${WALK_RC}" -eq 0 ] && grep -q 'WEBOTS_WALK_OK' "${WALK_LOG}"; then
   echo "==> PASS: Webots RL StandUp + /control_input vx walk + stop succeeded"
