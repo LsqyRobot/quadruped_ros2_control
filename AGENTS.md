@@ -481,6 +481,8 @@ wsl.exe -d Ubuntu-22.04 -- git clone --no-hardlinks --branch main /home/lsqy_rob
 
 Set-Location C:\Users\76730\Desktop\quadruped_ros2_control
 git remote set-url origin https://github.com/LsqyRobot/quadruped_ros2_control.git
+git config core.autocrlf false
+git config core.eol lf
 git remote -v
 git fetch origin --tags
 git status -sb
@@ -548,7 +550,8 @@ git status -sb
 | `wsl -l -v` 正常（Ubuntu-22.04 Running），但 Windows 文件 API 打不开 `\\wsl.localhost\...` | UNC 挂载/执行环境不支持 | 用 C clone；WSL 内路径只在 WSL 命令里用 |
 | `Get-Content AGENTS.md` 中文乱码 | PowerShell 默认按 ANSI 读 UTF-8 | `Get-Content -LiteralPath AGENTS.md -Encoding UTF8` 或 Python UTF-8 |
 | Windows `git clone` GitHub 报 `schannel ... early EOF` | TLS/网络中断；大仓库直连失败 | 用 §10.3 的 WSL 本地 clone；之后 Windows `git fetch` 已实测可用 |
-| C clone 出现大量行尾/权限变化 | 不建议在 `/mnt/c` 构建或修改权限 | 只在 C clone 编辑/提交；构建测试回 WSL 原生仓库 |
+| C clone 出现大量整文件 diff / CRLF 行尾变化 | Windows Git 默认 `core.autocrlf` 把 LF 转 CRLF（或 `/mnt/c` 构建改权限） | 先 `git diff --ignore-space-at-eol --stat` 看是否只有行尾差异；为空则 `git config core.autocrlf false; git config core.eol lf; git checkout -- .` 恢复；不要拷文件覆盖；构建回 WSL 原生仓库 |
+| Windows `git pull` 卡住/超时或同步后整树变脏 | Git for Windows 的网络/CRLF 行为；本次遇到后改 WSL 侧恢复 | 用 WSL git 同步 C clone：`wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /mnt/c/Users/76730/Desktop/quadruped_ros2_control && git fetch origin && git merge --ff-only origin/v0.0.11"`；先确认本地无真实未提交改动 |
 | 两边同一分支 HEAD 不一致 | 一边忘了 push/pull | 以 `git fetch origin` 为准同步；不要直接拷文件 |
 
 ## 11. 自主仿真 / 验证（Windows agent 从 C clone 出发）
