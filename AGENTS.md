@@ -2,7 +2,7 @@
 
 > 给第一次接触本仓库的 coding agent：先读本文件，再读状态机设计文档；不要凭目录名猜行为。
 > v0.0.6 的 RL 3 状态 FSM + StandUp Action 已合并到 main 并继续作为 Go2 验证基线；
-> **当前迭代分支 `v0.0.10`**（基于已合并的 v0.0.9）。v0.0.9 已合并：Webots 接入 + PS5 控制视频；v0.0.7 已合并：移除 Gazebo、Webots
+> **当前迭代分支 `v0.0.11`**（基于已合并的 v0.0.10）。v0.0.10 已合并：walk_natural v13 + 仿真时间选择；v0.0.9 已合并：Webots 接入 + PS5 控制视频；v0.0.7 已合并：移除 Gazebo、Webots
 > R2025a 基础适配、关节数配置驱动。**v0.0.8 新增 G1 29-DoF 人形 passive-only 接入**
 > （[g1_description](descriptions/unitree/g1_description/README.md)、`HardwareUnitreeG1`、
 > `passive_only`、`scripts/run_g1_passive.sh`）。Go2 主运动模型由 `himloco` 切到用户自训的
@@ -21,6 +21,11 @@
 > 仓库：`LsqyRobot/quadruped_ros2_control`（fork 自 `legubiao/quadruped_ros2_control`）。
 > 本机 WSL 路径：`/home/lsqy_robot/quadruped_ros2_control`；默认分支 **`main`**。
 > 行为以代码 + [docs/state_machine/README.md](docs/state_machine/README.md) 为准。
+> **Windows/WSL 工作区提醒**：如果 Windows 端 coding agent 的会话连着
+> `\\wsl.localhost\Ubuntu-22.04\home\lsqy_robot\quadruped_ros2_control`，导致所有命令（连
+> `wsl.exe` 也）在启动前就报 `The network name cannot be found`，**不要重启 WSL**；按 §10 切到
+> C 盘本地 clone `C:\Users\76730\Desktop\quadruped_ros2_control` 工作。WSL 原仓库仍是
+> ROS/Webots 构建与测试环境。
 
 ## 0. 先读这些（按顺序）
 
@@ -107,7 +112,7 @@ RL 控制器 FSM **只有 `PASSIVE` / `FIXEDDOWN` / `RL`**，没有 `FIXEDSTAND`
   （不要发 `/pull/new`）。
 - 只聚焦 RL 控制器；guide/OCS2 模块保留；OCS2 当前未验证，不要启动。
 - 不要过夸验证：仿真通过 ≠ 真机/任意姿态安全；未验收项记入 [todo.md](todo.md)。
-- **文档/验证/媒体只保留当前版本**（当前分支 v0.0.10）：不要提交旧版本的验证记录、截图、录屏；
+- **文档/验证/媒体只保留当前版本**（当前验证版本 v0.0.10；v0.0.11 是工作流/文档分支）：不要提交旧版本的验证记录、截图、录屏；
   发新版时删除上一版整个验证目录/媒体（git 历史会保留）。验证媒体在
   `docs/validation/v0.0.6/`（FSM/随机摔倒基线）、`docs/validation/v0.0.9/` 与
   `docs/validation/v0.0.10/`（Webots 视频）；
@@ -184,6 +189,10 @@ ros2 action send_goal /rl_quadruped_controller/stand_up control_input_msgs/actio
 
 ### WSL / 本机小贴士
 
+- **Windows agent 首选 C 盘本地 clone（§10）**：若会话连接 `\\wsl.localhost\...` 导致任何命令
+  启动即报 `The network name cannot be found`，在会话层面断开 UNC 并只连接
+  `C:\Users\76730\Desktop\quadruped_ros2_control`；改 cwd 到 `$env:TEMP` 不能绕过。WSL 原生
+  仓库仍用于 ROS/Webots 构建与测试；两边通过分支同步。完整步骤/命令见 §10。
 - 从 Windows 调 WSL：`wsl.exe -d Ubuntu-22.04 -- bash -lc "..."`；复杂引号/中文写 `/tmp/*.sh|py`
   再执行。PowerShell 不要依赖 POSIX 管道。
 - WSLg 下 MuJoCo OpenGL 的 x11grab/xwd 是黑屏；验证截图/视频用 **Windows 侧**抓 `msrdc` 的
@@ -395,7 +404,8 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
 ## 9. 接手检查清单
 
 1. `git status -sb` / `git log --oneline -5`：确认分支、未提交改动、最近 commit；不要覆盖
-   用户/其他 agent 工作区改动。
+   用户/其他 agent 工作区改动。**Windows 会话若连 UNC 后连 `wsl.exe` 都无法启动，先读 §10，
+   切到 C 盘本地 clone 再继续。**
 2. 读本文件 → [README.md](README.md) / [docs/README.md](docs/README.md) →
    [docs/state_machine/README.md](docs/state_machine/README.md) → [todo.md](todo.md) →
    [docs/validation/README.md](docs/validation/README.md)；涉及硬件再加
@@ -406,6 +416,137 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
    已移除，不要加回；Webots 只按 docs/webots.md / 包 README 的已验证范围表述。
 5. FSM/Action/模型改动后跑最低验证、更新文档/图/验证；新限制写入 todo。
 6. 给用户：中文总结 + 文件链接 + 实测证据 + 未解决项；**等用户确认后再 push / 申请合并**。
+
+## 10. Windows 会话 / WSL UNC 不可用时的 C 盘本地仓库工作流
+
+> **2026-12-29 实际遇到**：Windows 侧 coding agent 的会话工作区连接了
+> `\\wsl.localhost\Ubuntu-22.04\home\lsqy_robot\quadruped_ros2_control`，启动任何命令
+> （包括 `wsl.exe`，即使把 cwd 设到 `$env:TEMP`）都在初始化阶段报
+> `The network name cannot be found`。原因是执行环境在命令启动前会为已连接文件夹做权限初始化，
+> 碰到 UNC 就整体失败；**不是 WSL 停了**（`wsl -l -v` 显示 Ubuntu-22.04 Running）。不要花时间
+> “重启 WSL”：在**会话层面断开 UNC**、只连 C 盘本地 clone（或新开会话）即可。
+
+### 10.1 两个工作副本
+
+| 用途 | Windows 路径 | WSL 内路径 |
+|---|---|---|
+| Windows agent 工作区：读 / 改 / commit / push | `C:\Users\76730\Desktop\quadruped_ros2_control` | `/mnt/c/Users/76730/Desktop/quadruped_ros2_control` |
+| ROS2 / Webots 构建、仿真、测试 | 不要用 UNC 当工作区 | `/home/lsqy_robot/quadruped_ros2_control` |
+
+- 两个副本都是完整 Git 仓库，`origin` 同为 `https://github.com/LsqyRobot/quadruped_ros2_control.git`；
+  通过分支 push/fetch 同步；不要用文件拷贝覆盖 `.git`。
+- **C clone 用来编辑和提交；构建/测试仍在 WSL 原生仓库做**。`/mnt/c` 是 DrvFs，不适合
+  `colcon build` / Webots 运行（权限、symlink、性能），也不要把 `build/install` 提交进去。
+- 同一分支只让一个 agent 在一个副本里改；改完 commit+push 后再让另一个副本 fetch/pull。
+  若两边都有未提交改动或已分叉，停止自动合并，先问用户；不要 force push、`reset --hard` 或覆盖
+  别人的改动。
+- 2026-12-29 建 C clone 时：`main=b7211c0`（PR #10 已合并 v0.0.10）；WSL 原仓库当时在 `v0.0.10`
+  （`c858325`）且干净；`v0.0.11` 是新建的文档/工作流分支。实际以两边
+  `git status -sb` / `git log --oneline -3` 为准。
+
+### 10.2 会话侧的连接步骤（先做这个）
+
+1. 不要在坏会话里反复执行 `wsl.exe` 或 `cd \\wsl.localhost\...`——命令在初始化阶段就失败；
+   把 cwd 改到 `$env:TEMP` 也没用（已连接文件夹仍会被初始化）。
+2. 在出问题的 agent 会话里**断开/移除** `\\wsl.localhost\Ubuntu-22.04\home\lsqy_robot\quadruped_ros2_control`
+   这个 workspace/folder；最稳妥是**新建一个会话**，只连接 C 盘仓库目录。
+3. 只连接：`C:\Users\76730\Desktop\quadruped_ros2_control`。**不要同时连接 UNC 和 C 盘路径**；
+   不要把工作目录设成 `$env:TEMP`（它不是仓库）。
+4. 在 C clone 里验证（纯 Windows，无需 WSL）：
+   ```powershell
+   Set-Location C:\Users\76730\Desktop\quadruped_ros2_control
+   git status -sb
+   git log --oneline -3
+   Get-Content -LiteralPath AGENTS.md -Encoding UTF8 -TotalCount 5
+   ```
+   `git status -sb` 应显示 `## main...origin/main`（或你的分支）；中文应正常显示。
+5. 此时 `wsl.exe` 通常恢复；在**以 C clone 为 cwd 的 PowerShell** 验证：
+   ```powershell
+   wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && git status -sb && git log --oneline -3"
+   ```
+   若仍不可用：不要继续折腾 WSL；在 C clone 本地编辑、commit、push，并明确告诉用户
+   “本机 WSL 不可用，ROS/Webots 测试未跑”。切到 C clone 后不要再打开 UNC 路径。
+
+### 10.3 建/重建 C clone（当前已存在；新机器或 clone 丢失时）
+
+优先从 WSL 本地仓库 clone（本机已验证；Windows 直接 `git clone` GitHub 曾出现
+`schannel ... server closed abruptly` / `early EOF`）：
+
+```powershell
+# 目标目录必须不存在
+wsl.exe -d Ubuntu-22.04 -- git clone --no-hardlinks --branch main /home/lsqy_robot/quadruped_ros2_control /mnt/c/Users/76730/Desktop/quadruped_ros2_control
+
+Set-Location C:\Users\76730\Desktop\quadruped_ros2_control
+git remote set-url origin https://github.com/LsqyRobot/quadruped_ros2_control.git
+git remote -v
+git fetch origin --tags
+git status -sb
+```
+
+- `--no-hardlinks` 的原因：源在 WSL 文件系统、目标在 `/mnt/c`。
+- **必须 `remote set-url origin`**：否则 origin 还是 WSL 本地路径，push 不会到 GitHub。
+- 也可在 GitHub 直连可用时 `git clone https://github.com/LsqyRobot/quadruped_ros2_control.git C:\Users\76730\Desktop\quadruped_ros2_control`，
+  克隆后同样 `git fetch origin --tags`。
+- 若目标已有 `.git`，不要删；先 `git status -sb` / `git remote -v`，能复用就复用。
+
+### 10.4 日常操作：C clone 编辑 -> WSL 构建/测试
+
+1. **开工确认两边状态**（C clone 用 PowerShell，WSL 用 `wsl.exe`）：
+   ```powershell
+   Set-Location C:\Users\76730\Desktop\quadruped_ros2_control
+   git status -sb
+   git log --oneline -3
+
+   wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && git status -sb && git log --oneline -3"
+   ```
+2. **更新 main 并切工作分支**（按 §3：不直接改 main；新版本从 main 切 `v0.0.x`）：
+   ```powershell
+   git fetch origin
+   git switch main
+   git pull --ff-only
+   git switch -c v0.0.11 --track origin/v0.0.11
+   ```
+   如果 `origin/v0.0.11` 还不存在：用 `git switch -c v0.0.11 origin/main` 创建，随后首次
+   `git push -u origin v0.0.11`。已有同名分支时用 `git switch v0.0.11 && git pull --ff-only`。
+3. **编辑**：直接改 C clone 的本地文件；Markdown/中文是 UTF-8（无 BOM）。Windows PowerShell 5 的
+   `Get-Content` 默认编码会乱码，读文件要加 `-Encoding UTF8`；Python 用
+   `open(..., encoding='utf-8')`。改前先 `git status -sb` / `git diff`，避免与另一个 agent 冲突。
+4. **提交并推送**（C clone）：
+   ```powershell
+   git add -A
+   git commit -m "简短说明"
+   git push -u origin v0.0.11
+   ```
+   不要直接 push main；由用户 review 后合并（§3）。
+5. **同步到 WSL 仓库**（首次切分支用 `-c`，之后 `git switch` + `pull`）：
+   ```powershell
+   wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && git status -sb && git fetch origin && git switch -c v0.0.11 --track origin/v0.0.11 && git pull --ff-only"
+   ```
+   WSL 仓库已有未提交改动时先停下（`git status -sb`），不要切分支覆盖；先 commit/stash 或问用户。
+6. **在 WSL 跑测试**（必须从 `/home/lsqy_robot/quadruped_ros2_control` 执行）：
+   ```powershell
+   wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && source scripts/env.sh && bash scripts/run_tests.sh -m 'not integration'"
+   wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && python3 /tmp/check_all_md_links.py"
+   ```
+7. **另一方向**（WSL 改了 -> C clone 同步）：先在 WSL commit+push，再在 C clone
+   `git fetch origin && git switch v0.0.11 && git pull --ff-only`。两边工作树都干净时，
+   `git rev-parse HEAD` 应一致；不一致先 fetch，不要强行覆盖。
+8. **合并后**：两边都 `git fetch origin && git switch main && git pull --ff-only`；下一个版本从最新
+   `main` 切新的 `v0.0.x`。旧分支保留，不要删。
+9. 不通过 Git 的临时拷贝不要做；临时文件放 `C:\Users\76730\AppData\Local\Temp\`（WSL 内
+   `/mnt/c/Users/76730/AppData/Local/Temp/`），不要污染仓库。复杂脚本写临时 `.py`/`.sh` 再交给
+   WSL 执行（见 §4 小贴士）。
+
+### 10.5 本机已知症状与对策
+
+| 症状 | 原因 | 对策 |
+|---|---|---|
+| 连 `wsl.exe` 都报 `The network name cannot be found`，包括从 `$env:TEMP` 启动 | 会话连着的 UNC workspace 在命令初始化阶段失败 | 会话层断开 UNC / 新会话，只连 C clone；不要重启 WSL 或改 cwd 重试 |
+| `wsl -l -v` 正常（Ubuntu-22.04 Running），但 Windows 文件 API 打不开 `\\wsl.localhost\...` | UNC 挂载/执行环境不支持 | 用 C clone；WSL 内路径只在 WSL 命令里用 |
+| `Get-Content AGENTS.md` 中文乱码 | PowerShell 默认按 ANSI 读 UTF-8 | `Get-Content -LiteralPath AGENTS.md -Encoding UTF8` 或 Python UTF-8 |
+| Windows `git clone` GitHub 报 `schannel ... early EOF` | TLS/网络中断；大仓库直连失败 | 用 §10.3 的 WSL 本地 clone；之后 Windows `git fetch` 已实测可用 |
+| C clone 出现大量行尾/权限变化 | 不建议在 `/mnt/c` 构建或修改权限 | 只在 C clone 编辑/提交；构建测试回 WSL 原生仓库 |
+| 两边同一分支 HEAD 不一致 | 一边忘了 push/pull | 以 `git fetch origin` 为准同步；不要直接拷文件 |
 
 ---
 
