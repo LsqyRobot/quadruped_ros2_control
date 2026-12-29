@@ -26,6 +26,8 @@
 > `wsl.exe` 也）在启动前就报 `The network name cannot be found`，**不要重启 WSL**；按 §10 切到
 > C 盘本地 clone `C:\Users\76730\Desktop\quadruped_ros2_control` 工作。WSL 原仓库仍是
 > ROS/Webots 构建与测试环境。
+> **自主仿真**：用户通常只提诉求；Windows agent 应自己按 §11 跑 static / gtest / MuJoCo probe /
+> Webots smoke，给证据和未验证项，不要把“请你本地运行一下”推回给用户。
 
 ## 0. 先读这些（按顺序）
 
@@ -416,6 +418,7 @@ C++17；RL 插件名 `rl_quadruped_controller/LeggedGymController`。
    已移除，不要加回；Webots 只按 docs/webots.md / 包 README 的已验证范围表述。
 5. FSM/Action/模型改动后跑最低验证、更新文档/图/验证；新限制写入 todo。
 6. 给用户：中文总结 + 文件链接 + 实测证据 + 未解决项；**等用户确认后再 push / 申请合并**。
+   用户只提诉求时，按 §11 **自己跑仿真验证**，不要把运行仿真推回给用户。
 
 ## 10. Windows 会话 / WSL UNC 不可用时的 C 盘本地仓库工作流
 
@@ -523,7 +526,7 @@ git status -sb
    wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && git status -sb && git fetch origin && git switch -c v0.0.11 --track origin/v0.0.11 && git pull --ff-only"
    ```
    WSL 仓库已有未提交改动时先停下（`git status -sb`），不要切分支覆盖；先 commit/stash 或问用户。
-6. **在 WSL 跑测试**（必须从 `/home/lsqy_robot/quadruped_ros2_control` 执行）：
+6. **在 WSL 跑测试**（必须从 `/home/lsqy_robot/quadruped_ros2_control` 执行；完整仿真验证见 §11）：
    ```powershell
    wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && source scripts/env.sh && bash scripts/run_tests.sh -m 'not integration'"
    wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && python3 /tmp/check_all_md_links.py"
@@ -547,6 +550,84 @@ git status -sb
 | Windows `git clone` GitHub 报 `schannel ... early EOF` | TLS/网络中断；大仓库直连失败 | 用 §10.3 的 WSL 本地 clone；之后 Windows `git fetch` 已实测可用 |
 | C clone 出现大量行尾/权限变化 | 不建议在 `/mnt/c` 构建或修改权限 | 只在 C clone 编辑/提交；构建测试回 WSL 原生仓库 |
 | 两边同一分支 HEAD 不一致 | 一边忘了 push/pull | 以 `git fetch origin` 为准同步；不要直接拷文件 |
+
+## 11. 自主仿真 / 验证（Windows agent 从 C clone 出发）
+
+> **用户只提诉求，agent 自己完成仿真验证**（如“验证新权重”“调这个参数”“查 vx=0.3 为什么后退”）。
+> 期望流程：读要求 → 改代码/文档 → 同步/构建 → static → gtest → MuJoCo probe → Webots smoke
+> → 记录证据/限制 → commit/push → 回报。不要回“你本地运行一下”。前提是 §10 已完成：会话只连
+> C clone、`wsl.exe` 能从该 cwd 启动（已在 C clone cwd 实测 static 20 与 MuJoCo probe 成功）。
+> 若 `wsl.exe` 仍失败，按 §10.2 先修会话工作区；没跑就明确说没跑，不要编造结果。
+> **构建/仿真只在 WSL 原生仓库 `/home/lsqy_robot/quadruped_ros2_control` 跑**；C clone 只负责
+> 编辑/commit/push。C clone 改完先按 §10.4 同步到 WSL 再验证。
+
+### 11.1 最小验收流程（默认先跑这个）
+
+从 C clone 同步到 WSL 后（§10.4 第 4/5 步），在 PowerShell（cwd = C clone）执行：
+
+```powershell
+# 0) 确认 WSL 仓库干净、分支正确
+wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && git status -sb"
+
+# 1) 按改动重建（C++ / xacro / launch / msg / 模型 manifest 改动必须；纯 Markdown 可跳过）
+wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && source scripts/env.sh && bash scripts/build.sh"
+
+# 2) 静态/契约（约 1-2 s；目标 20 passed）
+wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && bash scripts/run_tests.sh -m 'not integration'"
+
+# 3) C++ gtest（目标 45 tests / 0 failures）
+wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && colcon test --packages-select rl_inference rl_quadruped_controller --event-handlers console_direct+ && colcon test-result --verbose"
+
+# 4) MuJoCo headless RL probe（自己启停 unitree_mujoco；domain 43；约 30 s）
+wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && bash scripts/run_rl_pipeline_probe.sh"
+
+# 5) Webots headless smoke（StandUp + vx=0.5 8 s 前进/停止；默认 sim time；约 1-2 min）
+wsl.exe -d Ubuntu-22.04 -- bash -lc "cd /home/lsqy_robot/quadruped_ros2_control && bash scripts/run_webots_smoke.sh"
+```
+
+验收标准（看输出最后 20 行和日志，不要只看 exit code）：
+
+- `run_tests.sh -m 'not integration'`：`20 passed, 12 deselected`。
+- gtest：`45 tests, 0 errors, 0 failures, 0 skipped`（`colcon test-result --verbose`）。
+- `run_rl_pipeline_probe.sh`：`StandUp action: status=4 success=True`；
+  `Policy observation pipeline stats (slot='rl'): updates≈500 Hz, sampled≈50 Hz, inference≈50 Hz`；
+  日志 `build/rl_pipeline_probe/{mujoco,control}.log`。
+- `run_webots_smoke.sh`：`PASS: Webots RL StandUp + /control_input vx walk + stop succeeded` 且
+  `WEBOTS_WALK_OK body_x=... dist=...`；日志 `build/webots_smoke/{webots_launch,standup_action,
+  walk_probe}.log`。默认应看到 `Time source: simulation` 与 `updates/sampled/inference = 500/50/50 Hz`
+  （按仿真秒）；需要墙钟回退时用 `WEBOTS_USE_SIM_TIME=false bash scripts/run_webots_smoke.sh`。
+
+### 11.2 按改动选验证范围
+
+| 改动 | 至少跑 |
+|---|---|
+| 纯 Markdown / AGENTS / todo | `check_all_md_links.py`、`git diff --check`、`run_tests.sh -m 'not integration'` |
+| controller C++ / FSM / 参数 | §11.1 全部（build + static + gtest + MuJoCo probe；涉及 Webots 路径/配置再加 Webots smoke） |
+| 模型权重 / manifest（如 walk_natural） | static + MuJoCo probe + Webots smoke；记录 SHA-256 / ONNX parity（如适用） |
+| Webots launch / `use_sim_time` / driver | build `webots_quadruped_hardware` + static + Webots smoke；必要时用 `WEBOTS_USE_SIM_TIME=false` 做墙钟回退对比 |
+| guide / `controller_common` / 集成行为 | `bash scripts/run_tests.sh`（完整 32 项；需 WSLg/DISPLAY；约 4-5 min）；并按 §4 跑 guide 回归 |
+| FSM / Action 安全行为 | §4 最低验证含 Action from FIXEDDOWN / PASSIVE / RL、cancel、强制 fall 阈值循环；当前只有 probe 全自动，其他手工项若没有脚本必须在回复/todo 里写明“未自动覆盖”，不要伪称通过 |
+
+补充：
+
+- 完整 pytest：`bash scripts/run_tests.sh`（32 项 = 20 静态 + 12 MuJoCo 集成；约 4-5 min；需要
+  WSLg/DISPLAY）。若 `DISPLAY` 不可用，明确说明并按 §11.1 尽量跑，不把 WSLg 需求推给用户。
+- 随机摔倒演示：`bash scripts/run_random_pose_demo.sh`（WSLg + xdotool；domain 55）；不是每次
+  必跑，除非改动涉及摔倒/恢复演示。
+- PS5 物理手柄/真实按键、GUI 内逐项点击不可自动化：相关验证用 PS5 合成 UDP 脚本或明确列为未测；
+  不要声称测过。
+
+### 11.3 并发、清理与失败处理
+
+- **不要同时跑 MuJoCo 和 Webots**（默认 domain 0 / Webots 端口 1234）；不要和手动 rqt 栈并行。
+  probe 默认 domain 43；`run_tests.sh` 43；随机摔倒 55；Webots 默认 0。
+- 开始/结束检查 `pgrep -af 'unitree_mujoco|ros2_control_node|webots|rqt_gui' | grep -v pgrep`；
+  有残留先按 [docs/troubleshooting.md](docs/troubleshooting.md) 清理，不要覆盖正在跑的别人栈。
+- 偶发 FastDDS/spawner 发现慢：清 `/dev/shm/fastrtps_*`、`/dev/shm/sem.fastrtps_*` 与残留进程后
+  重试一次；不要当成模型失败。旧 Action endpoint 残留时等约 10 s 再重试（见 todo/troubleshooting）。
+- 两个脚本都自己启停 simulator/controller；失败也写日志，先 `tail` 日志再判断，不要只说“失败了”。
+- 不要 `sudo apt install`、不要重启 WSL、不要改系统网络；只做仓库内修改和本进程清理。
+- 不能跑/不能自动化覆盖的项，写进 [todo.md](todo.md) 和最终回复；仿真通过 ≠ 真机/任意姿态安全。
 
 ---
 
