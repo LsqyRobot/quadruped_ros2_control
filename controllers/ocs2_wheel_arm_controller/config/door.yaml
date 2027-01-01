@@ -1,0 +1,7 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 500
+    wheel_arm:
+      type: ocs2_wheel_arm_controller/DoorController
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster

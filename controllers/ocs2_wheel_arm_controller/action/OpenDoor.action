@@ -1,0 +1,11 @@
+# Empty goal. The simulated door is initially shut and latched.
+---
+bool success
+string message
+float64 door_angle
+---
+string phase
+float64 elapsed
+float64 door_angle
+float64 handle_angle
+float64 contact_force

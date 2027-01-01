@@ -1,0 +1,5 @@
+<library path="wheel_arm_mujoco">
+  <class name="ocs2_wheel_arm_controller/MujocoSystem" type="wheel_arm::MujocoSystem" base_class_type="hardware_interface::SystemInterface">
+    <description>Local MuJoCo AS2-W door experiment, no hardware transport.</description>
+  </class>
+</library>

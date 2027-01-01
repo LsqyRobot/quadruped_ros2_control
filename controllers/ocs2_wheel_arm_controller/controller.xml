@@ -1,0 +1,5 @@
+<library path="wheel_arm_plugin">
+  <class name="ocs2_wheel_arm_controller/DoorController" type="wheel_arm::DoorController" base_class_type="controller_interface::ControllerInterface">
+    <description>Mobile manipulator MPC, independent of the Go2 controllers.</description>
+  </class>
+</library>
