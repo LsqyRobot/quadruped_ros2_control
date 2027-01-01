@@ -110,6 +110,10 @@
 > （16 actuated joints = 12 腿 revolute + 4 轮 continuous；26.0 kg）。官方没有 AS2-W 的
 > MuJoCo MJCF / ros2_control / SDK 示例。
 
+- [x] [独立轮臂开门实验](docs/rsi/wheel_arm.md)支持四轮和六轴臂联动、手动点动及 OpenDoor。
+  使用内置 MuJoCo、已知门几何和仿真反馈，两组保留场景已在 MuJoCo 和 Webots 复核。
+- [ ] 轮臂后续可独立测把手定位误差和带载取消后的卸力。当前取消为停车并保持关节，
+  接触时仍可能有压力。研究臂、固定支撑姿态、向前推门的结论不覆盖真机或拉门。
 - [ ] **AS2-W MuJoCo 模型 + `unitree_mujoco` 接入**：基于官方 URDF 建 MJCF/scene，或采用
   训练/社区模型；验证轮地接触、碰撞、home pose、IMU 与关节/轮传感器顺序。
 - [x] **动态关节数/配置驱动（v0.0.7）**：去掉 `kProprioceptiveJointCount=12`、

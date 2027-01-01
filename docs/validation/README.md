@@ -1,6 +1,8 @@
 # 验证记录
 
-当前分支：**v0.0.10** → [v0.0.10/README.md](v0.0.10/README.md)
+本分支的独立实验见 [AS2-W 轮臂开门](../rsi/wheel_arm.md)，包含 MuJoCo、Webots 和 ROS 2 的验证。
+
+已发布基线见 [v0.0.10/README.md](v0.0.10/README.md)。
 
 - Webots R2025a + `walk_natural` v13 + PS5 控制演示 + 时间源选择：MP4 / GIF / contact sheet；
   Webots 8 s smoke PASS（默认 sim time，body_x 1.523 m；wall 回退 1.598 m；stats 500/50/50 Hz sim）；

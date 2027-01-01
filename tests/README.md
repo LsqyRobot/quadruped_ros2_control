@@ -125,6 +125,12 @@ colcon test-result --verbose
 - 合计 **7 个 gtest 套件 / 38 cases**（rl_inference 4/20、observation 1/6、model_manager 1/8、
   policy_state 1/4）；colcon test-result 汇总 **45 tests**。
 
+## AS2-W 轮臂独立实验
+
+[轮臂检查](../controllers/ocs2_wheel_arm_controller/README.md#复测)单独构建和执行。
+包含控制器与 MuJoCo 的 gtest、验收程序的反例、ROS 2 和 Qt 操作测试，以及两套引擎的
+[开门实验](../docs/rsi/wheel_arm.md)。不计入上面的默认套件。
+
 ## Webots 适配的静态契约
 
 `test_plugin_descriptions` 还检查 `webots_quadruped_hardware/WebotsGo2System` pluginlib 声明

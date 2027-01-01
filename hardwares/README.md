@@ -194,6 +194,14 @@ hardware.read(time, period)
 > `HardwareUnitree`/映射仍只验证 Go2；AS2-W 需要不同 DOF（12 腿 + 4 轮）与 `unitree_hg` 硬件
 > 接口，见 [todo.md](../todo.md)。Go1/A1/Aliengo 等描述包未接入当前硬件/仿真验收。
 
+### AS2-W 轮臂实验专用接口
+
+[`ocs2_wheel_arm_controller/MujocoSystem`](../controllers/ocs2_wheel_arm_controller/README.md) 在
+`ros2_control_node` 进程里维护自己的 MuJoCo 场景，不开 Unitree DDS 通道。
+`read()` 读取 22 个关节的 `position` 和 `scene/*` 仿真时间、位姿、门角、把手角与接触量。
+`write()` 将四个 `*_foot/velocity` 和六个臂关节 `position` 交给限力矩伺服，推进 2 ms。
+腿部由场景内部保持支撑姿态。门与把手没有电机。Webots 复核直接调用同一任务代码和 Webots C API。
+
 ## 3. 非 ROS 话题的通信：MuJoCo 与真机怎么共用一个硬件插件
 
 ### 3.1 实际传输是 Unitree SDK2 的 DDS 通道，不是 ROS 2 topic

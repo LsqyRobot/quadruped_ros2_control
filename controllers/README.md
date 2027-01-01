@@ -16,7 +16,8 @@ smoke；`unitree_guide_controller` 尚未在 Webots 验证，详见
 |---|---|---|---|
 | `rl_quadruped_controller`<br>`rl_quadruped_controller/LeggedGymController` | ✅ 当前重点、已验证（MuJoCo） | 3 状态 FSM（`PASSIVE/FIXEDDOWN/RL`）+ RL 内部 `stand_up → locomotion` + StandUp Action + 自动摔倒恢复；模型槽 `rl=walk_natural`（v0.0.8 自训）、`stand=stand_up`；500 Hz 更新 / 50 Hz 推理 | [README](rl_quadruped_controller/README.md) · [状态机](../docs/state_machine/README.md) · [验证](../docs/validation/v0.0.6/README.md) |
 | `unitree_guide_controller`<br>`unitree_guide_controller/UnitreeGuideController` | ✅ 保留、独立 FSM；Webots 可加载 active（未运动验收） | 基于 unitree_guide 的旧式 guide FSM（`PASSIVE / FIXEDDOWN / FIXEDSTAND / TROTTING` 等）；与 RL FSM **互相独立**；使用键盘/`/control_input`；部分大步/长时输入已知不稳 | [README](unitree_guide_controller/README.md) · [键盘](../commands/keyboard_input/README.md) |
-| `ocs2_quadruped_controller` | ⚠️ 可选，未验收 | 基于 legged_control/ocs2_ros2；本机 OCS2 依赖未安装，未构建/未实跑；不要在当前验证流程中启动 | [README](ocs2_quadruped_controller/README.md) |
+| `ocs2_wheel_arm_controller/DoorController` | 独立仿真实验 | AS2-W 四轮和六轴臂，私有 OCS2 构建、独立 `/wheel_arm` 接口和开门动作。用 `bash scripts/run_wheel_arm.sh --gui` 启动 | [操作与设计](ocs2_wheel_arm_controller/README.md) · [实测](../docs/rsi/wheel_arm.md) |
+| `ocs2_quadruped_controller` | ⚠️ 可选，未验收 | 原四足 OCS2 仍缺少完整依赖，未构建或运行。轮臂实验不加载它 | [README](ocs2_quadruped_controller/README.md) |
 | `leg_pd_controller` | ⚠️ 可选，未验收 | 简单关节 PD，供只有 effort command 的硬件配合位置控制器；当前 MuJoCo 路径未使用 | [README](leg_pd_controller/README.md) |
 
 共享 FSM 基础设施在 [../libraries/controller_common](../libraries/controller_common/)：

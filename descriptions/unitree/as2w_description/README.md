@@ -55,6 +55,13 @@ Official docs:
 - A2W quick start (wheeled flow): <https://support.unitree.com/home/zh/A2_SDK_Development_Guide/a2w_quick_start>
 - AS2-W product page: <https://www.unitree.com/cn/As2-W>
 
+## Local wheel and arm experiment
+
+The [wheel-arm controller](../../../controllers/ocs2_wheel_arm_controller/README.md) reads this
+URDF and the visual meshes without modifying them. It adds a custom six-axis research arm and
+generates separate MuJoCo and Webots scenes. The [door trials](../../../docs/rsi/wheel_arm.md)
+use simulation feedback and do not exercise the Unitree SDK.
+
 ## Future AS2-W training results layout
 
 Training outputs should live inside this description package, not in the controller

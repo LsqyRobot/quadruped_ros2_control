@@ -25,6 +25,7 @@ StandUp Action 的 v0.0.6 验证见 [v0.0.6 验证记录](docs/validation/v0.0.6
 | **G1 人形（v0.0.8 passive-only）** | [g1_description](descriptions/unitree/g1_description/README.md) | G1 29-DoF：unitree_hg 硬件插件、PASSIVE 启动、eth4 接口说明、已验证的 passive smoke 与限制 |
 | **PS5 手柄控制 Go2（v0.0.8）** | [PS5 手柄控制](docs/joystick/ps5_joystick_contol.md) | Windows DualSense HID 桥 → WSL UDP → ROS2：L2+X 状态相关站立/趴下，摇杆 vx/vy/rz，完整启动/排错 |
 | 理解 RL 状态机 | [RL 状态机](docs/state_machine/README.md) | 3 状态、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
+| **用轮子和机械臂开门** | [AS2-W 操作指南](controllers/ocs2_wheel_arm_controller/README.md) · [两套仿真实测](docs/rsi/wheel_arm.md) | `bash scripts/run_wheel_arm.sh --gui`，可同时驾驶和点动六轴臂，也可一键自动开门 |
 | 选/写控制器 | [控制器索引](controllers/README.md) | RL / guide / OCS2 / leg PD、接口与启动差异、扩展方法 |
 | 用 rqt/键盘/Action | [commands/README.md](commands/README.md) | `/control_input`、StandUp Action、状态话题、rqt 与键盘/手柄 |
 | 构建/测试/验证 | [构建、测试与验证](docs/build_test.md) | build/test/probe/smoke/Conan 命令、当前验证摘要、维护约定 |
@@ -196,8 +197,8 @@ bash scripts/run_g1_passive.sh
   （`unitree_hg`）+ `passive_only` 控制器模式 + `scripts/run_g1_passive.sh`。MuJoCo 下三控制器
   active、`fsm_state=passive`、29 关节与 IMU 有真实数据；PASSIVE 零刚度下会逐步倒地，
   **没有 G1 站立/行走策略**，G1 的 action/observation 语义与 FSM profile 仍未实现。
-- 独立 guide 控制器（FIXEDSTAND/TROTTING 等）仍保留；与 RL FSM 互不混用；OCS2/AS2-W/
-  多技能 FSM 仍为待办，见 [todo.md](todo.md)。
+- guide 与 RL 的状态机各自独立。新增的 [OCS2 轮臂实验](docs/rsi/wheel_arm.md)单独构建。
+  原四足 OCS2、AS2-W 真机与多技能 FSM 仍见 [todo.md](todo.md)。
 
 状态机详情：[docs/state_machine/README.md](docs/state_machine/README.md)；验证：
 [docs/validation/v0.0.6/README.md](docs/validation/v0.0.6/README.md)；能力边界：

@@ -21,6 +21,7 @@
 | [hardware_unitree_sdk2](../hardwares/hardware_unitree_sdk2/README.md) | Go2 硬件插件实现：DDS 通道、接口映射、xacro 参数、构建、限制 |
 | [Webots 仿真接入（v0.0.9）](webots.md) · [包实现](../hardwares/webots_quadruped_hardware/README.md) | Webots R2025a：base 物理修复、GUI/headless 一键启动、odometer、StandUp+vx 行走+PS5 验证与限制 |
 | [控制器索引（controllers）](../controllers/README.md) | RL / guide / OCS2 / leg PD 控制器定位、接口与启动差异、扩展方法 |
+| [AS2-W 轮臂控制器](../controllers/ocs2_wheel_arm_controller/README.md) · [开门实验](rsi/wheel_arm.md) | 独立 OCS2、手动联动、OpenDoor 动作、被动门闩与 MuJoCo / Webots 对照 |
 | [RL 控制器状态机](state_machine/README.md) | 3 状态 FSM、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
 | [命令输入与 rqt](../commands/README.md) | `/control_input`、StandUp Action、rqt 页、键盘/手柄节点、PS5 手柄 |
 | [手柄控制（joystick）](joystick/README.md) · [PS5 DualSense 手柄控制 Go2](joystick/ps5_joystick_contol.md) | Windows HID 桥 → WSL UDP ROS2 node：L2+X 状态相关站立/趴下、摇杆 vx/vy/rz、启动/排错/验证 |
