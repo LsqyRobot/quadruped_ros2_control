@@ -11,14 +11,14 @@ import rclpy
 from action_msgs.srv import CancelGoal
 from PyQt5.QtCore import QEvent, Qt, QTimer
 from PyQt5.QtGui import QImage, QPixmap
-from PyQt5.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel, QPushButton,
+from PyQt5.QtWidgets import (QApplication, QButtonGroup, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                              QVBoxLayout, QWidget)
 from unique_identifier_msgs.msg import UUID
 
 from model import ARM, Case, scene
 from ros_client import OpenDoor, simulation
 from validate import PHASES
-from view import LABEL, detail, overview, positions, renderer
+from view import LABEL, arm_detail, detail, overview, positions, renderer
 
 RESTART = 42
 REASONS = {
@@ -42,6 +42,7 @@ QPushButton {border: 1px solid #375668; background: #1b384a; border-radius: 6px;
              padding: 8px 11px; min-width: 30px; min-height: 20px;}
 QPushButton:hover {background: #275066;}
 QPushButton:pressed {background: #167e75;}
+QPushButton:checked {background: #126861; color: #e6fff9; border-color: #48ebca;}
 QPushButton#run {color: #092927; background: #52dabe; font-weight: bold;}
 QPushButton#stop {background: #813945; color: white;}
 QPushButton:disabled, QPushButton#run:disabled {background: #172b38; color: #607381; border-color: #213541;}
@@ -66,7 +67,7 @@ class Camera(threading.Thread):
                     if request is None:
                         break
                     q, camera = request
-                    self.image = draw(q, camera(q, Case()), 756, 510)
+                    self.image = camera, draw(q, camera(q, Case()), 756, 510)
         except Exception as error:
             self.error = str(error)
 
@@ -91,7 +92,7 @@ class Panel(QWidget):
         self.goal = None
         self.goal_id = None
         self.reply_deadline = 0.
-        self.pending = self.cancel_pending = self.closeup = False
+        self.pending = self.cancel_pending = False
         self.stopped_since = None
         self.last_sample = self.last_command = -1.
         self.setWindowTitle('AS2-W  ·  OCS2 轮臂开门仿真')
@@ -106,9 +107,19 @@ class Panel(QWidget):
         header.addWidget(self.label('AS2-W    轮臂开门', 'title'))
         header.addStretch()
         header.addWidget(self.label('OCS2   /   MuJoCo', 'hint'))
-        self.swap = QPushButton('把手特写')
-        self.swap.clicked.connect(self.change_view)
-        header.addWidget(self.swap)
+        self.view_group = QButtonGroup(self)
+        self.views = {}
+        self.view = overview
+        self.displayed_view = None
+        for title, pose in (('轮臂全景', overview), ('机械臂特写', arm_detail), ('把手特写', detail)):
+            button = QPushButton(title)
+            button.setCheckable(True)
+            button.setFocusPolicy(Qt.NoFocus)
+            button.setChecked(pose is overview)
+            button.clicked.connect(lambda _, view=pose: self.change_view(view))
+            self.view_group.addButton(button)
+            self.views[pose] = button
+            header.addWidget(button)
         self.picture = self.label('正在加载仿真模型…', 'image')
         self.picture.setFixedSize(756, 510)
         self.picture.setAlignment(Qt.AlignCenter)
@@ -176,9 +187,9 @@ class Panel(QWidget):
         self.manual_buttons.append(button)
         return button
 
-    def change_view(self):
-        self.closeup = not self.closeup
-        self.swap.setText('轮臂全景' if self.closeup else '把手特写')
+    def change_view(self, pose):
+        self.view = pose
+        self.last_sample = -1.
 
     def command(self):
         vx = .16 * (('W' in self.keys) - ('S' in self.keys))
@@ -351,13 +362,17 @@ class Panel(QWidget):
         for label, angle in zip(self.angles, state.arm_position):
             label.setText(f'{math.degrees(angle) if abs(angle) > .00087 else 0.:6.1f}°')
         if self.last_sample != state.sim_time and not self.camera.requests.full():
-            self.camera.requests.put_nowait((positions(state), detail if self.closeup else overview))
+            self.camera.requests.put_nowait((positions(state), self.view))
             self.last_sample = state.sim_time
-        rgb = self.camera.image
-        if rgb is not None:
+        frame = self.camera.image
+        if frame is not None:
             self.camera.image = None
+            camera, rgb = frame
+            if camera is not self.view:
+                return  # A previous request finished after the operator switched views.
             img = QImage(rgb.data, rgb.shape[1], rgb.shape[0], rgb.strides[0], QImage.Format_RGB888)
             self.picture.setPixmap(QPixmap.fromImage(img))
+            self.displayed_view = camera
 
 
 def launch(out):

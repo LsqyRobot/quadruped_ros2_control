@@ -18,6 +18,7 @@ def test_controls(tmp_path):
     from panel import Camera, Panel
     from action_msgs.msg import GoalStatus
     from ros_client import OpenDoor, simulation
+    from view import arm_detail, detail, overview
 
     def until(condition, timeout=5.):
         end = time.monotonic() + timeout
@@ -38,8 +39,14 @@ def test_controls(tmp_path):
         with simulation(tmp_path, scene=None) as node:
             panel = Panel(node, camera)
             panel.show()
-            until(lambda: panel.picture.pixmap() is not None and panel.start.isEnabled())
+            until(lambda: panel.displayed_view is overview and panel.start.isEnabled(), 30.)
             assert panel.grab().save(str(tmp_path / 'ready.png'))
+            QTest.mouseClick(panel.views[arm_detail], Qt.LeftButton)
+            until(lambda: panel.displayed_view is arm_detail)
+            assert panel.view_group.checkedButton() is panel.views[arm_detail]
+            assert panel.grab().save(str(tmp_path / 'arm.png'))
+            QTest.mouseClick(panel.views[overview], Qt.LeftButton)
+            until(lambda: panel.displayed_view is overview)
             QTest.keyPress(panel, Qt.Key_S)
             until(lambda: node.state.phase == 'manual' and max(node.state.wheel_command) < 0.)
             app.sendEvent(panel, QEvent(QEvent.WindowDeactivate))
@@ -69,12 +76,11 @@ def test_controls(tmp_path):
             assert not any(node.state.wheel_command)
             QTest.mouseClick(panel.start, Qt.LeftButton)
             until(lambda: node.state.phase == 'press', 15.)
-            QTest.mouseClick(panel.swap, Qt.LeftButton)
-            until(lambda: node.state.phase == 'push')
-            assert panel.closeup
+            QTest.mouseClick(panel.views[detail], Qt.LeftButton)
+            until(lambda: node.state.phase == 'push' and panel.displayed_view is detail)
             assert panel.grab().save(str(tmp_path / 'contact.png'))
-            QTest.mouseClick(panel.swap, Qt.LeftButton)
-            until(lambda: node.state.phase == 'done' and not panel.pending, 25.)
+            QTest.mouseClick(panel.views[overview], Qt.LeftButton)
+            until(lambda: node.state.phase == 'done' and panel.displayed_view is overview and not panel.pending, 25.)
             assert not panel.start.isEnabled() and not any(node.state.wheel_command)
             assert panel.grab().save(str(tmp_path / 'done.png'))
             panel.close()

@@ -13,7 +13,8 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     for name, help_text in (
         ('demo', '无窗口仿真一趟，输出完整物理轨迹和验收结果（默认）'),
-        ('video', '运行一趟并生成双视角 MP4'),
+        ('video', '运行一趟，生成双视角仪表视频和全程机械臂特写两份 MP4'),
+        ('compare-video', '在同一扇门上分别直接推和下压再推，生成对照录像'),
         ('gui', '启动 ROS 2 仿真和轮臂操作界面'),
         ('ros', '只启动 ROS 2 仿真，等待指令'),
         ('ros-smoke', '验证 ROS 2 手动联动、超时、取消及自动开门'),
@@ -52,6 +53,13 @@ def main():
             print("ros2 action send_goal /wheel_arm/open_door ocs2_wheel_arm_controller/action/OpenDoor '{}' --feedback",
                   flush=True)
             node.wait(lambda: False, float('inf'), 'Ctrl+C')
+    if args.mode == 'compare-video':
+        from film import comparison
+        for experiment in ('push_only', 'open'):
+            if not run(out / experiment, Case(), experiment)['passed']:
+                return False
+        comparison(out)
+        return True
     metrics = run(out, Case(), 'open')
     if not metrics['passed']:
         return False

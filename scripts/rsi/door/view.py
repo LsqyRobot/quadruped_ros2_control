@@ -65,16 +65,31 @@ def positions(state):
 
 
 def overview(q, case):
-    # Keep the camera on the near side of the jamb during the push. Follow
-    # the chassis if the operator drives outside the approach area.
+    # Watch from the hinge side so the near post never crosses the wrist.
+    # The door angle, not playback time, controls the orbit.
     fraction = min(1., max(0., q[-2] / math.radians(66.)))
-    centre = q[0] + .48 * max(-1., min(1.70, case.distance - q[0]))
-    return (centre, .04 + q[1] - min(.2, max(-.2, q[1])), .74,
-            3.65 - .45 * min(1., max(0., q[0])) + .19 * fraction, 58 - 73 * fraction, -20 - 15 * fraction)
+    centre = q[0] + .18 + .305 * min(1.70, max(0., case.distance - q[0]))
+    y = q[1] - min(.2, max(-.2, q[1]))
+    approach = min(1., max(0., q[0] / .93))
+    return (centre, y + .03 + .045 * fraction, .56, 3.10 - .38 * approach + .20 * fraction,
+            -58 + 39 * fraction, -15 - 12 * fraction)
+
+
+def arm_detail(q, case):
+    # Centre the view on the turntable and arm. Keep following a manually
+    # driven base, even if the operator turns away from the door.
+    w, x, y, z = q[3:7]
+    yaw = math.atan2(2 * (w*z + x*y), 1 - 2 * (y*y + z*z))
+    pan = yaw + q[23]
+    fraction = min(1., max(0., q[-2] / math.radians(66.)))
+    return (q[0] + .065 * math.cos(yaw) + .19 * math.cos(pan),
+            q[1] + .065 * math.sin(yaw) + .19 * math.sin(pan),
+            q[2] + .4, 1.48 + .10 * fraction, -59 + 40 * fraction + math.degrees(yaw),
+            -11 - 8 * fraction)
 
 
 def detail(q, case):
     a = q[-2]
     return (case.distance - .119 * math.cos(a) + .713 * math.sin(a),
             HINGE_Y - .119 * math.sin(a) - .713 * math.cos(a),
-            case.height + .016 - .066 * math.sin(q[-1]), .66, 31 + math.degrees(a), -7)
+            case.height + .02 - .066 * math.sin(q[-1]), .69, -58 + math.degrees(a), -18)

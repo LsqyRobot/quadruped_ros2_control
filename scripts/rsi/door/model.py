@@ -148,6 +148,23 @@ def arm(base, actuators, home):
             geom(b, name, 'sphere', .04 if i == 0 else .032, TEAL, mass=.22 if i == 0 else .12, **arm_contacts)
 
 
+def arm_display(path, assets, base):
+    """Attach covers to the actual joints in the render-only scene."""
+    from arm_visual import FINISH, export_arm
+
+    for finish, (rgba, specular, shine) in FINISH.items():
+        add(assets, 'material', name='arm_' + finish, rgba=rgba, specular=specular, shininess=shine)
+    bodies = {b.get('name'): b for b in base.iter('body')}
+    for name in ['mount'] + [joint[0] for joint in ARM]:
+        for shape in bodies[name].findall('geom'):
+            shape.set('group', '3')
+    for name, finish, file in export_arm(Path(path).parent / 'arm_meshes', ARM):
+        mesh = 'cover_' + name + '_' + finish
+        add(assets, 'mesh', name=mesh, file='arm_meshes/' + file, inertia='convex')
+        add(bodies[name], 'geom', type='mesh', mesh=mesh, material='arm_' + finish,
+            contype=0, conaffinity=0, group=2, mass=0)
+
+
 def door(world, case):
     """Passive bolt on the same rigid body as the handle. No release event or equality."""
     x, y, z = case.distance, HINGE_Y, case.height
@@ -202,6 +219,8 @@ def scene(path, case=Case(), meshes=False):
     actuators = add(root, 'actuator')
     base, home = chassis(world, assets, actuators, case, meshes)
     arm(base, actuators, home)
+    if meshes:
+        arm_display(path, assets, base)
     door(world, case)
     # Adjacent collinear wrist housings share one physical pivot.
     contacts = add(root, 'contact')
@@ -215,6 +234,8 @@ def scene(path, case=Case(), meshes=False):
 
 def description(path):
     """URDF for ros2_control. The simulated mechanics live in the MJCF, including the door."""
+    from arm_visual import FINISH, export_arm
+
     root = ET.parse(ROBOT / 'as2w.urdf').getroot()
     # KDL cannot carry the inertia of a root link. Use a massless TF root.
     add(root, 'link', name='base')
@@ -226,12 +247,7 @@ def description(path):
     parent = 'base_link'
     for i, (name, offset, axis, bounds, _, _, _, torque) in enumerate(ARM):
         child = name + '_link'
-        link = add(root, 'link', name=child)
-        length = {1: .40, 2: .37, 5: .155}.get(i, .065)
-        visual = add(link, 'visual')
-        add(visual, 'origin', xyz=(length / 2, 0, -.04 if i == 5 else 0))
-        add(add(visual, 'geometry'), 'box', size=(length, .056, .056))
-        add(add(visual, 'material', name=name + '_color'), 'color', rgba=GOLD if i == 5 else TEAL)
+        add(root, 'link', name=child)
         joint = add(root, 'joint', name=name, type='revolute')
         add(joint, 'parent', link=parent)
         add(joint, 'child', link=child)
@@ -240,6 +256,13 @@ def description(path):
         add(joint, 'limit', lower=bounds[0], upper=bounds[1], effort=torque,
             velocity=ARM_SPEED[i])
         parent = child
+
+    for name, finish, file in export_arm(Path(path).parent / 'arm_meshes', ARM):
+        link = name if name == 'base_link' else name + '_link'
+        visual = add(root.find(f"link[@name='{link}']"), 'visual')
+        add(add(visual, 'geometry'), 'mesh',
+            filename='package://ocs2_wheel_arm_controller/config/arm_meshes/' + file)
+        add(add(visual, 'material', name=name + '_' + finish), 'color', rgba=FINISH[finish][0])
 
     control = add(root, 'ros2_control', name='WheelArmSim', type='system')
     hardware = add(control, 'hardware')

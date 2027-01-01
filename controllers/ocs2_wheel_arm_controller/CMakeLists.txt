@@ -62,7 +62,7 @@ set(model_generator "${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/rsi/door/model.py
 set(sim_config "${CMAKE_CURRENT_BINARY_DIR}/config")
 add_custom_command(OUTPUT "${sim_config}/door.xml" "${sim_config}/robot.urdf.in"
   COMMAND "${Python3_EXECUTABLE}" "${model_generator}" "${sim_config}"
-  DEPENDS "${model_generator}" ../../descriptions/unitree/as2w_description/as2w.urdf VERBATIM)
+  DEPENDS "${model_generator}" ../../scripts/rsi/door/arm_visual.py ../../descriptions/unitree/as2w_description/as2w.urdf VERBATIM)
 add_custom_target(door_scene ALL DEPENDS "${sim_config}/door.xml" "${sim_config}/robot.urdf.in")
 install(DIRECTORY "${sim_config}" DESTINATION share/${PROJECT_NAME})
 install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})

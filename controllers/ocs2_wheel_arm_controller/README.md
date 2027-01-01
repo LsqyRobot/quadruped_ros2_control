@@ -10,7 +10,7 @@
 bash scripts/run_wheel_arm.sh --gui
 ```
 
-首次运行单独构建 OCS2 和本包。看到“就绪”后点 **自动开门**，再点 **把手特写**。标称场景从接受动作到停稳约 17.6 仿真秒。可以按 **Esc** 取消，用 **重新加载初始场景** 从头再来。
+首次运行单独构建 OCS2 和本包。看到“就绪”后点 **自动开门**。用 **轮臂全景** 看车轮和门扇的相对位置，切到 [**机械臂特写**](../../docs/rsi/wheel_arm/arm.png) 观察肩、肘和腕关节，再用 **把手特写** 查看压头与把手的接触。标称场景从接受动作到停稳约 17.6 仿真秒。可以按 **Esc** 取消，用 **重新加载初始场景** 从头再来。
 
 ![轮臂面板，左侧为实时场景和反馈，右侧为动作、底盘和六轴点动](../../docs/rsi/wheel_arm/panel.png)
 
@@ -18,7 +18,18 @@ bash scripts/run_wheel_arm.sh --gui
 - **自动接近范围**　初始门距 1.60 m。车体相对铰链的前向距离须在 1.25–1.85 m，横向偏差不超过 0.12 m，偏航不超过 0.12 rad。门须关闭、把手回位、工具无接触。按钮等待底盘连续静止 0.20 仿真秒再启用。开门前不需要手动开到把手旁。偏离起点太远时可重载。
 - **取消和恢复**　停止按钮也可取消本仿真内从其他终端发起的开门动作。取消或中止会清零轮速目标，机械臂按实测关节角保持。接触阶段可能仍在压把手，车辆也有短时惯性。此时可重载场景。手动转向有轮胎滑移，注意观察实际车体位置。
 - **动作回执超时**　若 5 秒未确认目标，面板会按本次目标的编号请求取消，保留重载按钮，暂停手动和自动输入。超时提示只说明已发出取消请求。请查看实时反馈，或重新加载初始场景。面板不会重发开门指令。
-- **无窗口**　`bash scripts/run_wheel_arm.sh --demo` 自动跑一次并打印结果。改成 `--video` 会把通过验收的轨迹渲染为含全景、把手特写和测量曲线的 `open_door.mp4`。回放用独立的渲染数据，控制器不读取回放。
+- **无窗口**　`bash scripts/run_wheel_arm.sh --demo` 自动跑一次并打印结果。
+
+## 生成录像
+
+每次运行会打印新的输出目录。先执行物理仿真并核对轨迹，再独立渲染。控制器不读取录像或回放数据。
+
+| 在仓库根目录运行 | 输出 |
+|---|---|
+| `bash scripts/run_wheel_arm.sh --video` | 同一趟开门的两种视角。`open_door.mp4` 显示全景、局部特写和测量曲线，`arm_closeup.mp4` 全程跟踪机械臂 |
+| `bash scripts/run_wheel_arm.sh --compare-video` | `latch_comparison.mp4` 对照直接前推和先下压再推。两侧显示各自的仿真时间和门闩挡块受力，较早结束的一侧标出末帧 |
+
+两种模式都保存 `scene.xml`、`run.json`、`trace.csv` 和 `metrics.json`。对照模式把两次记录分在 `push_only/` 和 `open/`。两次的场景、控制程序、动力学库或时钟设置不匹配时停止生成对照录像。
 
 ## 在两个终端中操作
 
@@ -62,7 +73,7 @@ ros2 topic echo --once /wheel_arm/state
 [轮式模型](https://github.com/leggedrobotics/ocs2/blob/930e3f4438b9e4cb5c191e39280e7307984dbda7/ocs2_robotic_examples/ocs2_mobile_manipulator/src/dynamics/WheelBasedMobileManipulatorDynamics.cpp)
 提供了建模参考。本包直接调用 OCS2 的 `GaussNewtonDDP_MPC` 和 `MPC_MRT_Interface`，针对这条六轴链实现运动学和代价。原四足 OCS2、guide、RL 状态机及其控制话题保持独立。
 
-1. [场景生成](../../scripts/rsi/door/model.py)读取[原厂 AS2-W](../../descriptions/unitree/as2w_description/README.md)的关节树、质量、惯量和执行器力矩上限。使用简化碰撞体和原厂显示网格。底盘自由运动，12 个腿关节由仿真内的 PD 伺服保持支撑姿态。附加的六轴臂和倒 L 形压头为实验模型。
+1. [场景生成](../../scripts/rsi/door/model.py)读取[原厂 AS2-W](../../descriptions/unitree/as2w_description/README.md)的关节树、质量、惯量和执行器力矩上限。底盘自由运动，12 个腿关节由仿真内的 PD 伺服保持支撑姿态。附加的六轴臂和倒 L 形压头为实验模型。[显示网格](../../scripts/rsi/door/arm_visual.py)按各关节的局部坐标生成，供 MuJoCo 画面和 URDF 共用。转台、臂壳和腕部法兰随关节实测角运动。碰撞计算仍用简化几何，压头的两个接触面与显示垫片对齐。
 2. [仿真硬件](src/MujocoSystem.cpp)与[控制器](src/DoorController.cpp)分别由 pluginlib 加载。控制器只申请四个 `*_foot/velocity` 和六个臂关节 `position`，顺序见[接口表](include/ocs2_wheel_arm_controller/Interfaces.h)。不加载原控制器、不订阅 `/control_input`、不连 Unitree DDS。
 3. [MPC](src/MobileMpc.cpp)用平面位置、航向和六个关节角组成九维状态，用前向速度、偏航速度和六个关节速度组成八维输入。跟踪世界系工具位置、旋转和参考姿态，含输入代价、软限位与输出硬限幅。预测 0.4 s，RK4 积分，每 20 ms 求解一次 iLQR，最多两次迭代。求解在仿真更新线程同步执行，没有硬实时保证。
 4. [开门动作](src/DoorTask.cpp)根据已知几何、仿真位姿、门角、把手角与接触量推进。手动驾驶使用[四轮滑移补偿](include/ocs2_wheel_arm_controller/ManualDrive.h)。自动驾驶使用 MPC 反馈和差速换算。关节速度按伺服周期积分，限制对实测角的跟踪误差。轮速指令上限为 7 rad/s。
@@ -80,7 +91,7 @@ source scripts/wheel_arm_env.sh
 ```
 
 - [构建脚本](../../scripts/build_wheel_arm.sh)首次下载上游 [OCS2 固定版本](https://github.com/leggedrobotics/ocs2/tree/930e3f4438b9e4cb5c191e39280e7307984dbda7)，核对 SHA-256。只在私有解包目录补 GCC 11 所需的 `<cstddef>` 和 `std::size_t`。编译 `ocs2_thirdparty/core/oc/mpc/qp_solver/ddp`，无需向系统安装 OCS2 或启用原四足控制器。离线时将 `OCS2_ARCHIVE` 指向同一 codeload 压缩包。
-- 产物默认在 `build/rsi/door/`。可先 `export WHEEL_ARM_BUILD_DIR=/绝对路径` 改用其他目录。内存不足时设置 `WHEEL_ARM_JOBS=1`。修改控制器、场景生成器或原厂 URDF 后，运行入口会重新构建。切换 Webots / EGL 环境后请显式重建。
+- 产物默认在 `build/rsi/door/`。构建前可先 `export WHEEL_ARM_BUILD_DIR=/绝对路径` 将依赖、构建、安装和默认录像目录放到另一块盘，后续终端也要使用相同设置。常规运行可用 `--out` 单独指定新的输出目录。内存不足时设置 `WHEEL_ARM_JOBS=1`。修改控制器、场景生成器、机械臂外观或原厂 URDF 后，运行入口会重新构建。切换 Webots / EGL 环境后请显式重建。
 - GUI 使用 PyQt5、EGL 和 OpenGL，WSL 下需要 WSLg。录像另用 Pillow、FFmpeg、DejaVu 和 Droid Sans Fallback 中文字体。缺少图形环境仍可用 `--demo`、`--ros`、`--suite`。
 - Webots 复核需本机 Linux Webots R2025a，默认路径 `/usr/local/webots`。非标准安装请在构建和运行前设置 `WEBOTS_HOME`。该入口用本地 IPC，`WHEEL_ARM_WEBOTS_PORT` 默认 18743。它独立做物理复核，手动面板和 ROS 2 插件使用 MuJoCo。
 - [轮臂环境](../../scripts/wheel_arm_env.sh)支持 bash 和 zsh。设置 `ROS_LOCALHOST_ONLY=1`，`ROS_DOMAIN_ID` 默认为 71，可在两个终端预先设置相同的 `WHEEL_ARM_DOMAIN_ID`。结束后在新的终端运行原 Go2 脚本，避免沿用本实验的域和库路径。
