@@ -14,7 +14,7 @@
 
 ## 实现
 
-[操作入口和 ROS 2 接口](../../controllers/ocs2_industrial_arm_controller/README.md) · [两台机械臂的同屏记录](industrial_arms/overview.jpg)
+[操作入口和 ROS 2 接口](../../controllers/ocs2_industrial_arm_controller/README.md) · [双臂同屏视频](industrial_arms/UR5_ABB_OCS2.mp4) · [预览图](industrial_arms/overview.jpg)
 
 按 [OCS2 Mobile Manipulator](https://leggedrobotics.github.io/ocs2/robotic_examples.html#mobile-manipulator) 中的运动学控制思路，固定基座，只把六个转角放进状态，六个关节速度作为输入。使用 [OCS2 固定版本](https://github.com/leggedrobotics/ocs2/tree/930e3f4438b9e4cb5c191e39280e7307984dbda7) 的 `GaussNewtonDDP_MPC`、iLQR 和 `MPC_MRT_Interface`。没有启动四足 OCS2 或导入原控制器的状态机。
 

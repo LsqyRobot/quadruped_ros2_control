@@ -4,6 +4,8 @@
 
 ![UR5 与 ABB 的实测工具轨迹、坐标和跟踪误差](../../docs/rsi/industrial_arms/overview.jpg)
 
+[观看或下载双臂同屏演示（MP4，12.84 秒，1080p）](../../docs/rsi/industrial_arms/UR5_ABB_OCS2.mp4)。虚线表示目标，绿线表示仿真实测轨迹。两台机械臂分别跟踪适合各自工作空间的 8 字曲线。
+
 ## 先动一下
 
 在本仓库已经配置好 ROS 2 Humble 和 Conan MuJoCo 4.2 的 WSL 工作区运行。右上角可切换机型。先点 **空间 8 字**，看绿色实测轨迹沿虚线前进。按 **空格** 或 **Esc** 停止跟踪，伺服会保持当前位置。
