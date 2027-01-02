@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.16)
+project(ocs2_industrial_arm_controller LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+find_package(ament_cmake REQUIRED)
+find_package(Eigen3 REQUIRED)
+find_package(Boost REQUIRED COMPONENTS system filesystem log log_setup)
+find_package(ocs2_ddp REQUIRED)
+find_package(ocs2_mpc REQUIRED)
+find_package(urdf REQUIRED)
+find_package(kdl_parser REQUIRED)
+find_package(mujoco 4.2 CONFIG REQUIRED)
+find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Module)
+find_package(pybind11 CONFIG REQUIRED)
+
+add_library(industrial_mpc STATIC src/Model.cpp src/Mpc.cpp)
+target_include_directories(industrial_mpc PUBLIC include)
+ament_target_dependencies(industrial_mpc SYSTEM PUBLIC ocs2_ddp ocs2_mpc Eigen3)
+target_link_libraries(industrial_mpc PUBLIC urdf::urdf kdl_parser::kdl_parser Eigen3::Eigen)
+
+pybind11_add_module(industrial_arm_native NO_EXTRAS src/Bindings.cpp src/Plant.cpp)
+target_link_libraries(industrial_arm_native PRIVATE industrial_mpc mujoco::mujoco)
+
+# The solver and all numerical tests work without a display or graphics headers.
+find_library(EGL_LIBRARY EGL)
+find_path(EGL_INCLUDE EGL/egl.h)
+if(EGL_LIBRARY AND EGL_INCLUDE)
+  pybind11_add_module(industrial_arm_view NO_EXTRAS src/View.cpp)
+  target_include_directories(industrial_arm_view PRIVATE include "${EGL_INCLUDE}")
+  target_link_libraries(industrial_arm_view PRIVATE mujoco::mujoco Eigen3::Eigen ${EGL_LIBRARY})
+endif()

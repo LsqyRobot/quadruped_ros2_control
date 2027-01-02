@@ -1,0 +1,75 @@
+{
+  "ur_description": {
+    "upstream": "UniversalRobots/Universal_Robots_ROS2_Description",
+    "revision": "b8de82c3158ee0054d13e33bf4419806996674a1",
+    "prefix": "",
+    "files": {
+      "CHANGELOG.rst": "c19794a4e408c6260f6fd2fb7480d0380696f1e16ff399dfda0847f9cdddb342",
+      "LICENSE": "143077f9f6a8de5a99f78c2c2472801fb53cf240277ef661642f079b9acdfff8",
+      "README.md": "49dfea71a0c4e7d564694fea7261b14d4c562fec2e851c0992932dad860dd828",
+      "config/ur5/default_kinematics.yaml": "4559bd027c93ce7c0e2a343d6f71f742fe4a67ea9d7ef67535189f4efbe9c3ac",
+      "config/ur5/joint_limits.yaml": "279609c61e61c2097d3d7f47cc7fca1bfe66c939f1dc096eff8d140f9ec0e22f",
+      "config/ur5/physical_parameters.yaml": "58b2a17bc1e5be5cc0ee0f093b81d58bbab5784e2f795a7cd51cdf6c3e8d0dae",
+      "config/ur5/visual_parameters.yaml": "9dbb023fb35d688ac47fd69cf8f7f14c3e53a71dc11f713cc587965a7341ec80",
+      "meshes/ur5/collision/base.stl": "81c2ad265f7140313c305d9bfdf98d5b00f5978e9b01acbf12243602dc4dd151",
+      "meshes/ur5/collision/forearm.stl": "8e79aa80a532494ba5320c30b40363ff63d228e3d59e2904703dca341dcba2ac",
+      "meshes/ur5/collision/shoulder.stl": "1d62e23a8c3ff9e6334fb157c805e6202037bcfca65bc6a36c5c9ae866751b3b",
+      "meshes/ur5/collision/upperarm.stl": "55c11ac0ad1e144f230849b2033532e8b140b2e818ea497296d08dfb88757440",
+      "meshes/ur5/collision/wrist1.stl": "0a1fd12150140efdee91650dcb4c2d0443065551a9207a2d2dbde58ff1fb4eb7",
+      "meshes/ur5/collision/wrist2.stl": "c1d9f7843366068cb331f3f5c43fa716d3eceeb8c80216eccbbc878905dab123",
+      "meshes/ur5/collision/wrist3.stl": "cf7220397b56f1d3047be9465eea1181d471b40fc82728052e31c97588585b4b",
+      "meshes/ur5/visual/base.dae": "366e6cb99a2bf5027dae92d2bd428d27224b0a5af96ca9f1e68f5b92860c2011",
+      "meshes/ur5/visual/forearm.dae": "2fabc6738b33365b5c54b59304f128907c5e214d25d5e4cc40487b67718a3dbe",
+      "meshes/ur5/visual/shoulder.dae": "fd15be6d2edbc6403e00f4f6e00bd3970491d3d53cc77eeb55c98bcd8f6b49ca",
+      "meshes/ur5/visual/upperarm.dae": "06b46dce3dadb55a71dc55dc710a3a6206006a902e507f05267dde6ffe4c9c8c",
+      "meshes/ur5/visual/wrist1.dae": "3eb98c0a440ea8f4e91fd2cbb3bf39bd8b96acbb5ebdb697e64603395f1d0a79",
+      "meshes/ur5/visual/wrist2.dae": "2a60ae57fd85ee06e77482029b10fe09fd53dc68169138380e64d98d5f134f09",
+      "meshes/ur5/visual/wrist3.dae": "23430d8b8ec0c94c5a69fe5e70931399d3d8e07d40f277334fe62d82b959cef5",
+      "package.xml": "150db9754437d934926b9c980c1ffbab8de2aa2bb8ba11423f1a202fa2e5ad1b",
+      "urdf/inc/ur_common.xacro": "75e937278fb37995f7f7e745f2b16ce1d66563d4ddcf5acc91ff1f42f3e86f13",
+      "urdf/inc/ur_transmissions.xacro": "85096b2102ef26cb11313956e9ba737f3fae63a0b702108f8cf3253de1cdadf3",
+      "urdf/ur.ros2_control.xacro": "7fe14b97eff0139608b33651d7bc3c1437fa293b74c2754c1301e4951f817bfa",
+      "urdf/ur.urdf.xacro": "3e468cfa44230509f8112bb4cc0718b1f286bf3c86634aa0acfb21c4ba6b6f27",
+      "urdf/ur_macro.xacro": "25d2752e6effabde9c369dab90e671fbc36b810e0e77cdfe010a6b92efd46e0b"
+    }
+  },
+  "abb_irb120_support": {
+    "upstream": "ros-industrial/abb",
+    "revision": "45f4769d826cf3ac62a65495f2db67b78b0c81df",
+    "prefix": "abb_irb120_support/",
+    "files": {
+      "CHANGELOG.rst": "9d23df95a24cd0edc330b2e092ae5488950f4822b804ef8545abb90cd49c7be6",
+      "LICENSE": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+      "config/joint_names_irb120_3_58.yaml": "bb8e406c9024e7cadb862b892b25947ee0f947d7b0fd06e5f9b9141cd8b6b527",
+      "meshes/irb120_3_58/collision/base_link.stl": "fe507189533016be02488dafe07f281b8603ddbd12b4b39e45a8b3d2f8ea4da6",
+      "meshes/irb120_3_58/collision/link_1.stl": "82280b5d7be33053dd257ebec3f771c45937b38ce74f93f5799d8ec190bc1dff",
+      "meshes/irb120_3_58/collision/link_2.stl": "0a9d86abfce39f9f47191713062e2437e8ece5e9f9e0be50f429760b245fed06",
+      "meshes/irb120_3_58/collision/link_3.stl": "5dbaf0a52bd79927f2128805a9accdb9987b15fa97177e1270f3c04bf0646fe5",
+      "meshes/irb120_3_58/collision/link_4.stl": "39e826eaf499b64fc7026703707023b466153055620bca7792b091f80f4fb1ab",
+      "meshes/irb120_3_58/collision/link_5.stl": "272ccfcd4466fb7091ed7c67e520c2b6acf3291f6520333cfc2b65043dc6a7db",
+      "meshes/irb120_3_58/collision/link_6.stl": "ec4bf3ab06ba058537e3b75846499b0a8d0cf56cd03cfcfdacbd32ae414c19c8",
+      "meshes/irb120_3_58/visual/base_link.stl": "49a02590535dbfad67698375ee47f000ed078b8bb8594f9d4b1b083ee61a5223",
+      "meshes/irb120_3_58/visual/link_1.stl": "402c5fc5107fbea74a23d519267c79b1e4800683065468d7f27e2933f7720a9a",
+      "meshes/irb120_3_58/visual/link_2.stl": "e90166c9e96ccfbab5dd4d0e9d93a8826a5666b86fd91948412be52b4affecaa",
+      "meshes/irb120_3_58/visual/link_3.stl": "e110970dba3b4f437afb08a908cebfb56e4d4ca4475f4a44050198d42bf22d03",
+      "meshes/irb120_3_58/visual/link_4.stl": "09665ea995035a5e68d203d343cac7b78e5437d2ac7aa8c528dd6662700839b2",
+      "meshes/irb120_3_58/visual/link_5.stl": "693fd935384f0cbbd0acfd52a8a54f7311a8461ba523d889d793d2a2e0525ee1",
+      "meshes/irb120_3_58/visual/link_6.stl": "c38e09e1e787164fbeacb52105d0d3016a34eaa495063a474a64718647a6ffbc",
+      "package.xml": "1d15e0dc351c46c8cb5e2b8d0cec7377fd7589b7a57ef52643c0e9426d7781bb",
+      "urdf/irb120_3_58.xacro": "bf1b16b2eadb2db4812893f553a9ab40549fca5aed86a9625bf7c601f4c048a5",
+      "urdf/irb120_3_58_macro.xacro": "25f1b00a7388d02c35422b4a34b865a5f0ec1c76630edf6a613e56224bc74522"
+    }
+  },
+  "abb_resources": {
+    "upstream": "ros-industrial/abb",
+    "revision": "45f4769d826cf3ac62a65495f2db67b78b0c81df",
+    "prefix": "abb_resources/",
+    "files": {
+      "CHANGELOG.rst": "1a5d2b680a61035cf4467482c5c9799271ccb9d099457c028543ea9cbf4b0cd7",
+      "LICENSE": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+      "package.xml": "e0d41434e24de620014f22fd3ec59d2b1adc549ba9e35f9fc909e266115e6005",
+      "urdf/common_colours.xacro": "da5e23b29d6ee6a38ee85969f59310fad0dd6b5387e1d23516b2817882f0243a",
+      "urdf/common_materials.xacro": "4be8a1ba6cb0407d31c32143be106036777c74a869c2dc237f42704bc690d314"
+    }
+  }
+}

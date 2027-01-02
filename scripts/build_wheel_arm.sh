@@ -38,6 +38,9 @@ if [[ ! -f "$deps/install/lib/libocs2_ddp.so" || "$(cat "$deps/built" 2>/dev/nul
   echo "$revision" > "$deps/built"
 fi
 
+# Other isolated simulations may reuse this pinned OCS2 prefix without building AS2-W.
+if [[ "${1:-}" == --deps-only ]]; then exit 0; fi
+
 cmake -S controllers/ocs2_wheel_arm_controller -B "$root/build" \
   -DCMAKE_INSTALL_PREFIX="$root/install" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON -DBUILD_TESTING=ON \

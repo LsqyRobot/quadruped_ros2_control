@@ -26,6 +26,7 @@ StandUp Action 的 v0.0.6 验证见 [v0.0.6 验证记录](docs/validation/v0.0.6
 | **PS5 手柄控制 Go2（v0.0.8）** | [PS5 手柄控制](docs/joystick/ps5_joystick_contol.md) | Windows DualSense HID 桥 → WSL UDP → ROS2：L2+X 状态相关站立/趴下，摇杆 vx/vy/rz，完整启动/排错 |
 | 理解 RL 状态机 | [RL 状态机](docs/state_machine/README.md) | 3 状态、StandUp Action、command 表、门限、时序、已知问题、Excalidraw 图 |
 | **用轮子和机械臂开门** | [AS2-W 操作指南](controllers/ocs2_wheel_arm_controller/README.md) · [两套仿真实测](docs/rsi/wheel_arm.md) | `bash scripts/run_wheel_arm.sh --gui`，可同时驾驶和点动六轴臂，也可一键自动开门 |
+| **用 OCS2 控制 UR5 或 ABB** | [操作指南](controllers/ocs2_industrial_arm_controller/README.md) · [实测](docs/rsi/industrial_arms.md) | `bash scripts/run_industrial_arm.sh`，窗口切换机型、点动六轴或直接控制工具位姿 |
 | 选/写控制器 | [控制器索引](controllers/README.md) | RL / guide / OCS2 / leg PD、接口与启动差异、扩展方法 |
 | 用 rqt/键盘/Action | [commands/README.md](commands/README.md) | `/control_input`、StandUp Action、状态话题、rqt 与键盘/手柄 |
 | 构建/测试/验证 | [构建、测试与验证](docs/build_test.md) | build/test/probe/smoke/Conan 命令、当前验证摘要、维护约定 |
