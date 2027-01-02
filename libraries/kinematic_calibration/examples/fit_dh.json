@@ -1,0 +1,29 @@
+{
+  "model": {
+    "type": "dh",
+    "file": "irb120_dh.csv",
+    "tool": {
+      "xyz": [
+        0.015,
+        -0.023,
+        0.11
+      ],
+      "rpy": [
+        -0.06,
+        0.15,
+        -0.21
+      ]
+    }
+  },
+  "measurements": "irb120_samples.csv",
+  "parameters": [
+    "zero",
+    "length",
+    "tool-translation",
+    "tool-rotation"
+  ],
+  "options": {
+    "sigma_position": 5e-05,
+    "sigma_rotation": 0.00012
+  }
+}

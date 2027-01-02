@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>运动学标定 · 复核报告</title>
+<style>
+:root{--ink:#142e37;--muted:#496672;--line:#d6e2e6;--green:#087f70;--orange:#b34e20}
+*{box-sizing:border-box}body{margin:0;background:#f1f6f7;color:var(--ink);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1160px;margin:auto;padding:32px 26px 64px}h1{font-size:30px;letter-spacing:-1px;line-height:1.25;margin:5px 0 12px}h2{font-size:19px;margin:0}p{margin:6px 0;color:var(--muted)}
+header,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.tag{color:var(--green);font-size:13px;letter-spacing:.1em;font-weight:700}
+button,select,a{color:var(--green);background:white;border:1px solid #b5d2d2;padding:7px 12px;border-radius:6px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer}
+button:hover,a:hover{background:#e0f4f1}section,.box{background:white;border-radius:12px;border:1px solid var(--line);padding:20px;margin-top:16px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}strong{font-size:26px;display:block;color:var(--green);margin:4px 0}.bad,.bad strong{color:var(--orange)}
+small{font-size:13px;color:var(--muted)}.table{overflow-x:auto}table{width:100%;margin-top:12px;border-collapse:collapse;text-align:right;font-size:14px;white-space:nowrap}
+th,td{padding:8px;border-bottom:1px solid #e5edef}th{font-weight:500;background:#f1f6f7;color:var(--muted)}td:first-child,th:first-child{text-align:left}
+td:first-child{font-family:ui-monospace,monospace}td:nth-child(4){font-weight:bold;color:var(--green)}details{margin-top:16px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#curve{display:block;width:100%;height:250px}#sample{padding:7px 12px;background:#eef6f7;border-radius:6px;color:#294a55;min-height:36px;font-size:14px;overflow-wrap:anywhere}
+#message{overflow-wrap:anywhere}label{display:inline-flex;align-items:center;gap:6px;font-size:14px}.legend{display:flex;gap:18px;flex-wrap:wrap}
+@media(max-width:740px){main{padding:20px 12px}.grid{grid-template-columns:1fr;gap:0}section,.box{padding:14px;margin-top:12px}h1{font-size:25px}strong{font-size:23px}}
+@media print{body{background:white}.controls,header a,button{display:none}section,.box{break-inside:avoid}main{padding:5px}}
+</style></head><body>
+<main>
+<header><div><span class="tag" id="model"></span><h1>运动学标定复核</h1><p id="summary"></p></div>
+<nav class="controls"><a href="report.json">数值报告</a><a href="residuals.csv">逐样本误差</a><button id="print">打印</button></nav></header>
+<div class="grid" id="cards"></div>
+<section id="message" hidden></section>
+<section id="plots">
+<div class="row"><div><h2>逐样本误差</h2><p class="legend"><span style="color:var(--orange)">● 标定前</span><span style="color:var(--green)">● 标定后</span><small>纵轴为对数刻度</small></p></div>
+<div class="controls">
+<label>数据<select id="split"><option value="validation">留出集</option><option value="train">训练集</option></select></label>
+<label>指标<select id="unit"><option value="m">位置 · mm</option><option value="rad">姿态 · mrad</option></select></label>
+</div></div>
+<canvas id="curve" aria-label="逐样本误差图"></canvas><div id="sample"></div>
+<p><small>移动指针或轻触图表查看单点。位置取三维欧氏距离，姿态取相对旋转角。统计保留全部样本。</small></p>
+</section>
+<section id="parameters">
+<div class="row"><h2>参数修正量</h2><small>零偏按 q_sign × q + Δ 计算。模型文件已包含 Δ。</small></div>
+<div class="table"><table><thead><tr><th>参数</th><th>单位</th><th>名义值</th><th>Δ</th><th>校正值</th><th>近似标准差</th></tr></thead><tbody id="values"></tbody></table></div>
+<p><small>标准差为末次加权雅可比的局部线性近似。触及边界、欠秩或未收敛的求解不会输出补偿模型。</small></p></section>
+<section><h2>可观测性和数据来源</h2><p id="diagnostics"></p>
+<details><summary>奇异值与最弱参数组合</summary><pre id="svd"></pre></details>
+<details><summary>本次输入配置</summary><pre id="config"></pre></details>
+</section>
+<p><small>本页只报告指定数据集上的运动学误差。导出的模型用于离线复核，未执行硬件写入。</small></p>
+</main>
+<script>
+'use strict';
+const {fit,rows}=/*DATA*/;
+const $=id=>document.getElementById(id), put=(id,s)=>$(id).textContent=s;
+const fmt=(n,d=4)=>Number(n).toFixed(d);
+const d=fit.diagnostics, name=fit.config.model.file.split(/[\\/]/).pop();
+document.title=name+' · 运动学标定';
+put('model',fit.config.model.type.toUpperCase()+'   /   '+name);
+const status=fit.status==='converged_roundoff'?'数值精度收敛':(fit.accepted?'求解收敛':'未获得可用解');
+put('summary','训练 '+fit.before.train.position_m.count+' 条　留出 '+fit.before.validation.position_m.count+' 条　'+status);
+$('print').onclick=()=>window.print();
+function card(title,value,note,ok=true){
+ const box=document.createElement('div');box.className=ok?'box':'box bad';
+ for (const [tag,txt] of [['span',title],['strong',value],['small',note]]){const n=document.createElement(tag);n.textContent=txt;box.append(n)}
+ $('cards').append(box)
+}
+if(fit.accepted){
+ for(const [key,title,unit] of [['position_m','留出位置 RMSE','mm'],['rotation_rad','留出姿态 RMSE','mrad']]){
+  const a=fit.before.validation[key],b=fit.after.validation[key];
+  if(b)card(title,fmt(b.rmse*1000)+' '+unit,'标定前 '+fmt(a.rmse*1000)+'　校正后 P95 '+fmt(b.p95*1000),b.rmse<=a.rmse);
+  else card(title,'无数据','没有相应的留出测量')
+ }
+ for(const p of fit.parameters){
+  const tr=document.createElement('tr');
+  for(const value of [p.name,p.unit==='m'?'mm':'mrad',...[p.nominal,p.delta,p.calibrated,p.stddev].map(n=>n===null?'—':fmt(n*1000,5))]){
+   const td=document.createElement('td');td.textContent=value;tr.append(td)
+  }
+  $('values').append(tr)
+ }
+ if(!Object.values(fit.validation_improved).every(Boolean)){
+  $('message').hidden=false;$('message').className='bad';put('message','有留出指标未改善。请核对参数选择和测量不确定度，再决定是否使用校正值。')
+ }
+}else{
+ $('parameters').hidden=true;$('plots').hidden=true;$('message').hidden=false;$('message').className='bad';
+ put('message',fit.status+'　'+fit.reason)
+}
+card('测量雅可比秩',d.rank+' / '+d.columns,'条件数 '+(d.condition===null?'∞':fmt(d.condition,2)),d.rank===d.columns);
+put('diagnostics','迭代 '+fit.iterations+' 次。末次 Huber 降权 '+d.downweighted+' 条。秩由白化并按参数尺度缩放的测量雅可比计算。');
+put('svd',JSON.stringify(d,null,2));put('config',JSON.stringify(fit.config,null,2));
+const canvas=$('curve');
+function draw(){
+ if(!fit.accepted)return;
+ const unit=$('unit').value, a='before_'+unit,b='after_'+unit, label=unit==='m'?'mm':'mrad';
+ const data=rows.filter(r=>r.split===$('split').value&&r[b]!=='');
+ const w=canvas.clientWidth,h=canvas.clientHeight,pixel=window.devicePixelRatio||1;
+ canvas.width=w*pixel;canvas.height=h*pixel;
+ const ctx=canvas.getContext('2d');ctx.scale(pixel,pixel);ctx.font='12px system-ui';
+ if(!data.length){put('sample','本组没有姿态观测');canvas.onpointermove=null;return}
+ const log=n=>Math.log10(Math.max(1e-8,n*1000));
+ const vals=data.flatMap(r=>[log(r[a]),log(r[b])]);
+ const hi=Math.max(Math.ceil(Math.max(...vals)),0), lo=Math.min(Math.floor(Math.min(...vals)),hi-1);
+ const left=62,right=w-20,top=16,bottom=h-26;
+ const x=i=>left+(right-left)*(i+.5)/data.length,y=v=>top+(hi-v)*(bottom-top)/(hi-lo);
+ ctx.textAlign='right';ctx.fillStyle='#496672';ctx.strokeStyle='#dce8eb';
+ for(let v=hi;v>=lo;v-=Math.ceil((hi-lo)/6)){
+  ctx.fillText(v< -4?'1e'+v:String(10**v),left-8,y(v)+4);ctx.beginPath();ctx.moveTo(left,y(v));ctx.lineTo(right,y(v));ctx.stroke()
+ }
+ ctx.textAlign='center';
+ for(let i=0;i<data.length;i+=Math.max(1,Math.ceil(data.length/8)))ctx.fillText(i+1,x(i),bottom+20);
+ ctx.strokeStyle='#c4d6db';
+ data.forEach((r,i)=>{
+  ctx.beginPath();ctx.moveTo(x(i),y(log(r[a])));ctx.lineTo(x(i),y(log(r[b])));ctx.stroke();
+  for(const [key,color] of [[a,'#b34e20'],[b,'#087f70']]){
+   ctx.beginPath();ctx.fillStyle=color;ctx.arc(x(i),y(log(r[key])),Math.min(4,Math.max(2,(right-left)/data.length*.35)),0,2*Math.PI);ctx.fill()
+  }
+ });
+ function show(i){const r=data[i];put('sample',r.sample_id+'　'+r.frame+'　'+fmt(r[a]*1000,5)+' → '+fmt(r[b]*1000,5)+' '+label)}
+ canvas.onpointermove=e=>show(Math.min(data.length-1,Math.max(0,Math.floor((e.offsetX-left)*data.length/(right-left)))));
+ show(0)
+}
+$('split').onchange=$('unit').onchange=draw;
+window.addEventListener('resize',draw);draw();
+</script></body></html>

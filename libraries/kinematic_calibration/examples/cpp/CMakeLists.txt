@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+project(planar_calibration_example LANGUAGES CXX)
+find_package(kinematic_calibration CONFIG REQUIRED)
+add_executable(planar main.cpp)
+target_link_libraries(planar PRIVATE kinematic_calibration::kinematic_calibration)
